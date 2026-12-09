@@ -1,0 +1,33 @@
+{
+  "status": 200,
+  "body": {
+    "id": "demo-r-2025-02-2",
+    "invoice_number": "M-2025-006",
+    "customer_id": "demo-k-06",
+    "customer_name": "Beispiel Unternehmen 06",
+    "date": "2025-02-14",
+    "month": 2,
+    "year": 2025,
+    "brutto": 994.84,
+    "netto": 836.0,
+    "ust_amount": 158.84,
+    "ust_rate": 0.19,
+    "payment_status": "paid",
+    "description": "Webdesign und Betreuung 2025-02",
+    "notes": null,
+    "is_cancelled": false,
+    "created_at": "2025-02-14",
+    "positions": [
+      {
+        "id": "pos-demo-r-2025-02-2",
+        "position_nr": 1,
+        "description": "Webdesign und Betreuung",
+        "quantity": 1.0,
+        "unit_price_netto": 836.0,
+        "ust_rate": 0.19,
+        "total_netto": 836.0,
+        "total_brutto": 994.84
+      }
+    ]
+  }
+}

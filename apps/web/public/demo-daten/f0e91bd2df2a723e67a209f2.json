@@ -2,41 +2,31 @@
   "status": 200,
   "body": {
     "id": "btx-inv-demo-02",
-    "invoice_number": "2026-002",
-    "customer_id": "cust-demo-de",
-    "customer_name": "Demo Kunde DE",
-    "date": "2026-05-15",
-    "month": 5,
-    "year": 2026,
-    "brutto": 1547.0,
-    "netto": 1300.0,
-    "ust_amount": 247.0,
+    "invoice_number": "M-2025-002",
+    "customer_id": "demo-k-02",
+    "customer_name": "Beispiel Unternehmen 02",
+    "date": "2025-01-14",
+    "month": 1,
+    "year": 2025,
+    "brutto": 927.01,
+    "netto": 779.0,
+    "ust_amount": 148.01,
     "ust_rate": 0.19,
-    "payment_status": "open",
-    "description": "Beratung + Support Mai 2026",
+    "payment_status": "paid",
+    "description": "Webdesign und Betreuung 2025-01",
     "notes": null,
     "is_cancelled": false,
-    "created_at": "2026-12-09 14:08:00",
+    "created_at": "2025-01-14",
     "positions": [
       {
-        "id": "btp-inv02-p1",
+        "id": "pos-btx-inv-demo-02",
         "position_nr": 1,
-        "description": "Beratung Digitalisierung",
-        "quantity": 8.0,
-        "unit_price_netto": 100.0,
-        "ust_rate": 0.19,
-        "total_netto": 800.0,
-        "total_brutto": 952.0
-      },
-      {
-        "id": "btp-inv02-p2",
-        "position_nr": 2,
-        "description": "Support & Wartung (pauschal)",
+        "description": "Webdesign und Betreuung",
         "quantity": 1.0,
-        "unit_price_netto": 500.0,
+        "unit_price_netto": 779.0,
         "ust_rate": 0.19,
-        "total_netto": 500.0,
-        "total_brutto": 595.0
+        "total_netto": 779.0,
+        "total_brutto": 927.01
       }
     ]
   }

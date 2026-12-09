@@ -1,0 +1,33 @@
+{
+  "status": 200,
+  "body": {
+    "id": "demo-fall-2026-09",
+    "art": "fachlich",
+    "beleg_ids": [],
+    "beleg_anzeige": [],
+    "monat": null,
+    "dateien": [],
+    "frage": "Sind Anlass und Teilnehmer der Bewirtung dokumentiert?",
+    "optionen": [
+      "Nachweis ergänzen",
+      "Bereits dokumentiert",
+      "Rückfrage"
+    ],
+    "periode_von": "2026-09",
+    "periode_bis": "2026-09",
+    "status": "offen",
+    "vollziehbar": false,
+    "hinweis": "Erfundener Prüffall zur Rechnung demo-e-2026-09-8; keine externe Originaldatei",
+    "von_mensch": false,
+    "gruppe_vollstaendig": true,
+    "konflikt_grund": "",
+    "ergebnis": null,
+    "antwort_text": "",
+    "behalten_id": null,
+    "entfernen_ids": [],
+    "notiz": "",
+    "herkunft": null,
+    "entschieden_am": null,
+    "quellstaende": []
+  }
+}

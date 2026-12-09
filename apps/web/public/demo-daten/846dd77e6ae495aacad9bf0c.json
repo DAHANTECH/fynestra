@@ -2,15 +2,15 @@
   "status": 200,
   "body": {
     "invoice_id": "btx-inv-demo-02",
-    "invoice_number": "2026-002",
-    "amount": 1547.0,
+    "invoice_number": "M-2025-002",
+    "amount": 927.01,
     "currency": "EUR",
     "options": [
       {
         "kind": "sepa",
         "label": "Überweisen per Code",
         "subtitle": "Ganz bequem Code mit der Banking-App scannen.",
-        "payload": "BCD\n002\n1\nSCT\nCOBADEFFXXX\nDemo Einzelunternehmen\nDE89370400440532013000\nEUR1547.00\n\n\nRechnung 2026-002\n",
+        "payload": "BCD\n002\n1\nSCT\n\nMuster Webdesign und Onlinekurse, Einzelunternehmen\nDE89370400440532013000\nEUR927.01\n\n\nRechnung M-2025-002\n",
         "url": null,
         "enabled": true,
         "warning": null

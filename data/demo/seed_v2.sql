@@ -1,322 +1,292 @@
--- Demo-Seed v2 — synthetische, anonymisierte Testdaten
--- Keine echten Firmennamen, Personen oder realen Beträge.
--- Kompatibel mit apps/api/migrations/ (fynestra_v2.db-Schema, inkl. 010 bank_transaction).
--- Reihenfolge: category → vendor → expense → bank_transaction (FK-Abhängigkeit beachten).
+-- Vollständig erfundener Musterbetrieb: Max Mustermann, Webdesign und Onlinekurse.
+-- Zeitraum: Januar 2025 bis November 2026. Nur in eine frische Demo-DB laden.
+-- Geldbeträge entstehen in ganzen Cent; Steuer wird je Rechnung gerundet.
+-- Dieselbe Zahlung wird über Fremdschlüssel mit Rechnung, Beleg und Ausgabe verbunden.
+-- Interne Quellenkennungen sind Schemawerte, keine realen Anbieter des Musterbetriebs.
+--
+-- Datenquellen der Navigation (Registry und GET-Repositories geprüft):
+-- Cockpit: bank_transaction, finance_account_balance, finance_data_source,
+--   belegtransaktion + customer_order_snapshot (Umsatz nur Quelle woocommerce),
+--   vendor/category (Betriebsausgaben), finance_tax_liability, budget_item/setting.
+-- Geschäftsverlauf: Diagramm bekommt seine Werte aus /finance-cockpit/summary.
+-- Overview/Ausgaben: expense, vendor, category, receipt, bank_transaction.
+-- Kunden/Rechnungen/Einnahmen-Klärung: customer, customer_order_snapshot,
+--   belegtransaktion, belegtransaktion_position, product, tax_rate.
+-- Auswertungen/Abgeben/UVA: belegtransaktion, tax_rate, category_account_map,
+--   vat_entry; DATEV-Abgleich zusätzlich datev_* (ohne externe Quellen leer).
+-- Steuerpaket: dieselben Steuerdaten, bank_transaction, ustva_authority,
+--   tax_filing, tax_package_run; Datei-Ablagen werden nicht vorgetäuscht.
+-- Steuerkalender: company_profile, tax_filing; Fristen aus Anwendungsregeln.
+-- Belege/Bankzuordnung: bank_transaction, expense, receipt; externe Importläufe
+--   document_* / tax_package_* bleiben ohne echte Quelldateien leer.
+-- Belegprüfung: beleg_pruefung_fall/entscheidung/quelle, Monatsbilanz aus Bank.
+-- UStVA-Protokoll: ustva_authority mit ausdrücklich synthetischem Transferticket.
+-- Fahrten: fahrt, tankbuchung, bank_transaction.
+-- Break-Even: breakeven_firm_cost, breakeven_priv_cost, breakeven_setting.
+-- Einstellungen: company_profile, custom_field_definition, custom_connection.
+-- EÜR/BWA sind Platzhalter; Schnellzugriff/Finanzrechner haben keine Buchungstabelle.
 
--- ---------------------------------------------------------------
--- CATEGORIES (~7 Einträge, alle cost_types abgedeckt)
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO category (id, name, cost_type, tax_relevant, sort_order) VALUES
-    ('cat-01', 'Software & SaaS',         'BETRIEBSAUSG', 1, 10),
-    ('cat-02', 'Büro & IT-Ausstattung',   'BETRIEBSAUSG', 1, 20),
-    ('cat-03', 'Reisekosten',              'BETRIEBSAUSG', 1, 30),
-    ('cat-04', 'Kommunikation',            'BETRIEBSAUSG', 1, 40),
-    ('cat-05', 'Versicherung (privat)',    'PRIVATAUSG',   0, 50),
-    ('cat-06', 'Wohnen',                  'PRIVATAUSG',   0, 60),
-    ('cat-07', 'Homeoffice-Anteil',        'GEMISCHT',     1, 70);
+BEGIN;
+CREATE TEMP TABLE demo_monat AS
+WITH RECURSIVE monate(d) AS (
+    VALUES('2025-01-01') UNION ALL
+    SELECT date(d, '+1 month') FROM monate WHERE d < '2026-11-01'
+)
+SELECT d, substr(d,1,7) AS periode, CAST(substr(d,1,4) AS INTEGER) AS jahr,
+       CAST(substr(d,6,2) AS INTEGER) AS monat,
+       CASE CAST(substr(d,6,2) AS INTEGER)
+           WHEN 1 THEN 82 WHEN 2 THEN 88 WHEN 3 THEN 106 WHEN 4 THEN 98
+           WHEN 5 THEN 112 WHEN 6 THEN 104 WHEN 7 THEN 76 WHEN 8 THEN 84
+           WHEN 9 THEN 118 WHEN 10 THEN 128 WHEN 11 THEN 142 ELSE 116 END
+       + CASE WHEN substr(d,1,4)='2026' THEN 18 ELSE 0 END AS saison
+FROM monate;
 
--- ---------------------------------------------------------------
--- VENDORS (~12 Einträge, synthetische Namen)
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO vendor
-    (id, name, category_id, status, rhythm, price_netto, biz_share,
-     is_manual, price_is_manual, rhythm_is_manual, legacy_id)
-VALUES
-    ('v-01',  'Cloud-Hosting Demo',        'cat-01', 'active',    'monthly',  19.00,  1.0, 0, 0, 0, 'demo-1'),
-    ('v-02',  'SaaS-Abo Alpha',            'cat-01', 'active',    'monthly',   9.99,  1.0, 0, 0, 0, 'demo-2'),
-    ('v-03',  'SaaS-Abo Beta',             'cat-01', 'active',    'yearly',   99.00,  1.0, 0, 0, 0, 'demo-3'),
-    ('v-04',  'Design-Tool Demo',          'cat-01', 'active',    'monthly',  15.00,  1.0, 0, 0, 0, 'demo-4'),
-    ('v-05',  'Bürobedarf-Lieferant Demo', 'cat-02', 'active',    'yearly',  200.00,  1.0, 0, 0, 0, 'demo-5'),
-    ('v-06',  'Hardware-Shop Demo',        'cat-02', 'active',    'onetime', 499.00,  1.0, 1, 0, 0, 'demo-6'),
-    ('v-07',  'Bahn-Abo Demo',             'cat-03', 'active',    'monthly',  86.90,  0.8, 0, 0, 0, 'demo-7'),
-    ('v-08',  'Telefon-Provider Demo',     'cat-04', 'active',    'monthly',  24.99,  0.5, 0, 0, 0, 'demo-8'),
-    ('v-09',  'Internet-Provider Demo',    'cat-04', 'active',    'monthly',  39.99,  0.5, 0, 0, 0, 'demo-9'),
-    ('v-10',  'Versicherung Demo A',       'cat-05', 'active',    'yearly',  480.00,  0.0, 0, 0, 0, 'demo-10'),
-    ('v-11',  'Miete Demo-Wohnung',        'cat-06', 'active',    'monthly', 900.00,  0.0, 0, 0, 0, 'demo-11'),
-    ('v-12',  'Homeoffice-Pauschale Demo', 'cat-07', 'active',    'monthly',  50.00,  0.5, 1, 0, 0, 'demo-12');
+INSERT INTO category (id,name,cost_type,tax_relevant,sort_order) VALUES
+ ('demo-software','Software-Abos','BETRIEBSAUSG',1,1),
+ ('demo-raum','Arbeitszimmer','BETRIEBSAUSG',1,2),
+ ('demo-telefon','Telefon','BETRIEBSAUSG',1,3),
+ ('demo-versicherung','Betriebliche Versicherung','BETRIEBSAUSG',1,4),
+ ('demo-bildung','Fortbildung','BETRIEBSAUSG',1,5),
+ ('demo-bewirtung','Geschäftliche Bewirtung','BETRIEBSAUSG',1,6),
+ ('demo-hardware','Hardware und Bürobedarf','BETRIEBSAUSG',1,7),
+ ('demo-privat','Privater Lebensunterhalt','PRIVATAUSG',0,8);
 
--- ---------------------------------------------------------------
--- EXPENSES (~27 Einträge über Jan-Apr 2026)
--- Felder: id, vendor_id, category_id, amount_netto, vat_rate,
---         date, month, year, receipt_id, notes, import_key, legacy_id
--- ---------------------------------------------------------------
+CREATE TEMP TABLE demo_anbieter (nr INTEGER, name TEXT, kategorie TEXT, cent INTEGER, steuersatz INTEGER, konto TEXT);
+INSERT INTO demo_anbieter VALUES
+ (1,'Muster Hosting','demo-software',2900,19,'acc-6837'),
+ (2,'Beispiel Kursplattform','demo-software',4900,19,'acc-6837'),
+ (3,'Muster Gestaltungssoftware','demo-software',3500,19,'acc-6837'),
+ (4,'Beispiel Arbeitszimmervermietung','demo-raum',36000,0,'acc-6300'),
+ (5,'Muster Telefonbetrieb','demo-telefon',3200,19,'acc-6805'),
+ (6,'Beispiel Betriebshaftpflicht','demo-versicherung',4200,0,'acc-6300'),
+ (7,'Muster Bildungswerk','demo-bildung',12500,19,'acc-6300'),
+ (8,'Beispiel Gaststube','demo-bewirtung',5600,19,'acc-6300'),
+ (9,'Muster Büroausstattung','demo-hardware',48000,19,'acc-6815');
 
--- Januar 2026
-INSERT OR IGNORE INTO expense
-    (id, vendor_id, category_id, amount_netto, vat_rate, date, month, year,
-     receipt_id, notes, import_key, legacy_id)
-VALUES
-    ('e-0101', 'v-01', 'cat-01', 19.00, 0.19, '2026-01-01', 1, 2026, NULL, NULL, 'imp-2026-01-v01', NULL),
-    ('e-0102', 'v-02', 'cat-01',  9.99, 0.19, '2026-01-01', 1, 2026, NULL, NULL, 'imp-2026-01-v02', NULL),
-    ('e-0103', 'v-04', 'cat-01', 15.00, 0.19, '2026-01-01', 1, 2026, NULL, NULL, 'imp-2026-01-v04', NULL),
-    ('e-0104', 'v-07', 'cat-03', 86.90, 0.19, '2026-01-02', 1, 2026, NULL, NULL, 'imp-2026-01-v07', NULL),
-    ('e-0105', 'v-08', 'cat-04', 24.99, 0.19, '2026-01-05', 1, 2026, NULL, NULL, 'imp-2026-01-v08', NULL),
-    ('e-0106', 'v-09', 'cat-04', 39.99, 0.19, '2026-01-05', 1, 2026, NULL, NULL, 'imp-2026-01-v09', NULL),
-    ('e-0107', 'v-12', 'cat-07', 50.00, 0.19, '2026-01-31', 1, 2026, NULL, NULL, NULL,              'demo-e-107');
+INSERT INTO vendor (id,name,category_id,status,rhythm,price_netto,biz_share,land,created_at)
+SELECT 'demo-v-'||nr,name,kategorie,'active',CASE WHEN nr<=6 THEN 'monthly' ELSE 'onetime' END,
+       cent/100.0,1.0,'DE','2025-01-01 00:00:00' FROM demo_anbieter;
+INSERT INTO category_account_map (id,category_id,account_id,ustva_kz,is_default)
+SELECT 'demo-map-'||MIN(nr),kategorie,konto,CASE WHEN MAX(steuersatz)>0 THEN '66' ELSE NULL END,1
+FROM demo_anbieter GROUP BY kategorie;
 
--- Februar 2026
-INSERT OR IGNORE INTO expense
-    (id, vendor_id, category_id, amount_netto, vat_rate, date, month, year,
-     receipt_id, notes, import_key, legacy_id)
-VALUES
-    ('e-0201', 'v-01', 'cat-01', 19.00, 0.19, '2026-02-01', 2, 2026, NULL, NULL, 'imp-2026-02-v01', NULL),
-    ('e-0202', 'v-02', 'cat-01',  9.99, 0.19, '2026-02-01', 2, 2026, NULL, NULL, 'imp-2026-02-v02', NULL),
-    ('e-0203', 'v-04', 'cat-01', 15.00, 0.19, '2026-02-01', 2, 2026, NULL, NULL, 'imp-2026-02-v04', NULL),
-    ('e-0204', 'v-07', 'cat-03', 86.90, 0.19, '2026-02-02', 2, 2026, NULL, NULL, 'imp-2026-02-v07', NULL),
-    ('e-0205', 'v-08', 'cat-04', 24.99, 0.19, '2026-02-05', 2, 2026, NULL, NULL, 'imp-2026-02-v08', NULL),
-    ('e-0206', 'v-09', 'cat-04', 39.99, 0.19, '2026-02-05', 2, 2026, NULL, NULL, 'imp-2026-02-v09', NULL),
-    ('e-0207', 'v-12', 'cat-07', 50.00, 0.19, '2026-02-28', 2, 2026, NULL, NULL, NULL,              'demo-e-207');
+INSERT INTO company_profile
+ (id,legal_form,ust_mode,ust_rhythm,kleinunternehmer_19,dauerfristverlaengerung_aktiv,
+  oss_aktiv,gewst_active,gewst_hebesatz,skr_variant,company_name,inhaber,strasse,plz,ort,land,
+  email,website,iban,bank_name,finanzamt_name,created_at)
+VALUES ('default','EU','soll','m',0,0,0,1,400,'SKR04',
+ 'Muster Webdesign und Onlinekurse, Einzelunternehmen','Max Mustermann','Musterstraße 1',
+ '12345','Musterstadt','DE','max.mustermann@example.com','https://example.com',
+ 'DE89370400440532013000','Musterbank','Finanzamt Musterstadt','2025-01-01 00:00:00');
 
--- März 2026 (+ einmalige Hardware-Ausgabe)
-INSERT OR IGNORE INTO expense
-    (id, vendor_id, category_id, amount_netto, vat_rate, date, month, year,
-     receipt_id, notes, import_key, legacy_id)
-VALUES
-    ('e-0301', 'v-01', 'cat-01',  19.00, 0.19, '2026-03-01', 3, 2026, NULL, NULL, 'imp-2026-03-v01', NULL),
-    ('e-0302', 'v-02', 'cat-01',   9.99, 0.19, '2026-03-01', 3, 2026, NULL, NULL, 'imp-2026-03-v02', NULL),
-    ('e-0303', 'v-04', 'cat-01',  15.00, 0.19, '2026-03-01', 3, 2026, NULL, NULL, 'imp-2026-03-v04', NULL),
-    ('e-0304', 'v-06', 'cat-02', 499.00, 0.19, '2026-03-10', 3, 2026, NULL, 'Einmalkauf Hardware Demo', NULL, 'demo-e-304'),
-    ('e-0305', 'v-07', 'cat-03',  86.90, 0.19, '2026-03-02', 3, 2026, NULL, NULL, 'imp-2026-03-v07', NULL),
-    ('e-0306', 'v-08', 'cat-04',  24.99, 0.19, '2026-03-05', 3, 2026, NULL, NULL, 'imp-2026-03-v08', NULL),
-    ('e-0307', 'v-09', 'cat-04',  39.99, 0.19, '2026-03-05', 3, 2026, NULL, NULL, 'imp-2026-03-v09', NULL),
-    ('e-0308', 'v-12', 'cat-07',  50.00, 0.19, '2026-03-31', 3, 2026, NULL, NULL, NULL,              'demo-e-308');
+INSERT INTO customer (id,name,email,contact_person,strasse,plz,ort,land,status,notes,created_at,updated_at)
+WITH RECURSIVE kunden(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM kunden WHERE n<14)
+SELECT printf('demo-k-%02d',n),printf('Beispiel Unternehmen %02d',n),
+       printf('kunde%02d@example.com',n),'Erika Mustermann','Musterstraße '||(n+10),
+       '12345','Musterstadt',CASE WHEN n=14 THEN 'NL' ELSE 'DE' END,'active',
+       'Vollständig erfundener Demokunde','2025-01-01 00:00:00','2025-01-01 00:00:00'
+FROM kunden;
+UPDATE customer SET ust_idnr='NL000000000B00' WHERE id='demo-k-14';
 
--- April 2026 (+ jährliche Posten: SaaS Beta + Bürobedarf)
-INSERT OR IGNORE INTO expense
-    (id, vendor_id, category_id, amount_netto, vat_rate, date, month, year,
-     receipt_id, notes, import_key, legacy_id)
-VALUES
-    ('e-0401', 'v-01', 'cat-01',  19.00, 0.19, '2026-04-01', 4, 2026, NULL, NULL, 'imp-2026-04-v01', NULL),
-    ('e-0402', 'v-02', 'cat-01',   9.99, 0.19, '2026-04-01', 4, 2026, NULL, NULL, 'imp-2026-04-v02', NULL),
-    ('e-0403', 'v-03', 'cat-01',  99.00, 0.19, '2026-04-15', 4, 2026, NULL, 'Jahresabo Demo', 'imp-2026-04-v03', NULL),
-    ('e-0404', 'v-04', 'cat-01',  15.00, 0.19, '2026-04-01', 4, 2026, NULL, NULL, 'imp-2026-04-v04', NULL),
-    ('e-0405', 'v-05', 'cat-02', 200.00, 0.19, '2026-04-03', 4, 2026, NULL, 'Jahresbestellung Bürobedarf', NULL, 'demo-e-405'),
-    ('e-0406', 'v-07', 'cat-03',  86.90, 0.19, '2026-04-02', 4, 2026, NULL, NULL, 'imp-2026-04-v07', NULL),
-    ('e-0407', 'v-08', 'cat-04',  24.99, 0.19, '2026-04-05', 4, 2026, NULL, NULL, 'imp-2026-04-v08', NULL),
-    ('e-0408', 'v-09', 'cat-04',  39.99, 0.19, '2026-04-05', 4, 2026, NULL, NULL, 'imp-2026-04-v09', NULL),
-    ('e-0409', 'v-12', 'cat-07',  50.00, 0.19, '2026-04-30', 4, 2026, NULL, NULL, NULL,              'demo-e-409');
+-- EU-B2B-Ausgangsleistung: keine deutsche USt; NICHT §13b-Leistungsbezug.
+INSERT INTO tax_rate (id,label,rate,treatment,country,ustva_kz_base,valid_from)
+VALUES ('demo-rc-ausgang','EU-Dienstleistung: Steuerschuldnerschaft des Leistungsempfängers',0,'steuerfrei','NL','21','2025-01-01');
+INSERT INTO product (id,name,type,unit,default_price_netto,ust_rate,product_source,created_at) VALUES
+ ('demo-web','Webdesign und Betreuung','service','Projekt',1800,0.19,'manual','2025-01-01'),
+ ('demo-kurs','Onlinekurs Gestaltung','digital','Kurs',120,0.19,'shop_visible','2025-01-01');
 
--- ---------------------------------------------------------------
--- BANK_TRANSACTION (Bankbewegungen, ab G0 in v2)
--- Felder: id, date, month, year, counterparty, purpose, amount, vendor_id,
---         expense_id, status, source_file, import_key
--- Verteilung wie real: einige matched (FK auf vendor+expense), ein paar offene
--- (unmatched, kein FK) + ein ignored. amount = brutto (netto*1.19).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO bank_transaction
-    (id, date, month, year, counterparty, purpose, amount, vendor_id, expense_id, status, source_file, import_key)
-VALUES
-    ('bt-d01', '2026-01-01', 1, 2026, 'Cloud-Hosting Demo',  'Rechnung Januar',     22.61, 'v-01', 'e-0101', 'matched',   'demo_kontoauszug_2026-01.csv', 'demo-bt-01'),
-    ('bt-d02', '2026-01-01', 1, 2026, 'SaaS-Abo Alpha',      'Monatsabo',           11.89, 'v-02', 'e-0102', 'matched',   'demo_kontoauszug_2026-01.csv', 'demo-bt-02'),
-    ('bt-d03', '2026-01-02', 1, 2026, 'Bahn-Abo Demo',       'Monatskarte',        103.41, 'v-07', 'e-0104', 'matched',   'demo_kontoauszug_2026-01.csv', 'demo-bt-03'),
-    ('bt-d04', '2026-02-10', 2, 2026, 'Unbekannt GmbH',      'Zahlung ohne Beleg',  49.90, NULL,   NULL,     'unmatched', 'demo_kontoauszug_2026-02.csv', 'demo-bt-04'),
-    ('bt-d05', '2026-03-15', 3, 2026, 'Sammelposten Demo',   'noch zuzuordnen',    120.00, NULL,   NULL,     'unmatched', 'demo_kontoauszug_2026-03.csv', 'demo-bt-05'),
-    ('bt-d06', '2026-01-20', 1, 2026, 'Privatzahlung Demo',  'privat, ignoriert',   12.00, NULL,   NULL,     'ignored',   'demo_kontoauszug_2026-01.csv', 'demo-bt-06');
+-- Zwei manuelle Webdesign-Rechnungen und zwei unabhängige Kursbestellungen pro Monat.
+CREATE TEMP TABLE demo_rechnung AS
+SELECT CASE WHEN jahr=2025 AND monat=1 AND n<=2 THEN printf('btx-inv-demo-%02d',n)
+            ELSE 'demo-r-'||periode||'-'||n END AS id, m.* , n,
+       CASE WHEN n<=2 THEN 'manual' ELSE 'woocommerce' END AS quelle,
+       printf('demo-k-%02d',CASE WHEN jahr=2026 AND monat=5 AND n=2 THEN 14
+              ELSE ((monat-1)*4+n-1+(jahr-2025)*3)%13+1 END) AS kunde,
+       CASE WHEN jahr=2026 AND monat=5 AND n=2 THEN 0 ELSE 19 END AS satz,
+       saison * CASE n WHEN 1 THEN 1700 WHEN 2 THEN 950 WHEN 3 THEN 2100 ELSE 1650 END AS netto_cent,
+       periode||printf('-%02d',6+n*4) AS datum
+FROM demo_monat m CROSS JOIN (SELECT 1 n UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4);
+ALTER TABLE demo_rechnung ADD COLUMN ust_cent INTEGER;
+UPDATE demo_rechnung SET ust_cent=CAST(round(netto_cent*satz/100.0) AS INTEGER);
 
--- ---------------------------------------------------------------
--- CATEGORY_ACCOUNT_MAP (G1a) - Demo-Zuordnung Kategorie -> SKR04-Konto + UStVA-KZ
--- Betriebsausgaben/gemischt -> Vorsteuer-KZ 66; privat -> kein UStVA-Bezug (NULL).
--- account-Referenzdaten kommen aus Migration 011.
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO category_account_map (id, category_id, account_id, ustva_kz, is_default) VALUES
-    ('cam-01', 'cat-01', 'acc-6837', '66',  1),   -- Software & SaaS
-    ('cam-02', 'cat-02', 'acc-6815', '66',  1),   -- Büro & IT-Ausstattung
-    ('cam-03', 'cat-03', 'acc-6673', '66',  1),   -- Reisekosten -> Fahrtkosten
-    ('cam-04', 'cat-04', 'acc-6805', '66',  1),   -- Kommunikation
-    ('cam-05', 'cat-05', 'acc-2100', NULL,  1),   -- Versicherung (privat)
-    ('cam-06', 'cat-06', 'acc-2100', NULL,  1),   -- Wohnen (privat)
-    ('cam-07', 'cat-07', 'acc-6300', '66',  1);   -- Homeoffice-Anteil (gemischt) -> Sonstige betr. Aufw.
-
--- ---------------------------------------------------------------
--- COMPANY_PROFILE (G1c) - synthetisches Demo-Profil (KEINE echten Steuernummern!)
--- Einzelunternehmen, monatliche UStVA mit Dauerfrist, OSS aktiv, GewSt Berlin-Hebesatz.
--- gobd_stichtag NULL = keine Festschreibung (alles aenderbar).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO company_profile
-    (id, legal_form, ust_mode, ust_rhythm, kleinunternehmer_19, dauerfristverlaengerung_aktiv,
-     oss_aktiv, threshold_exceeded_previous_year, threshold_exceeded_current_year,
-     gewst_active, gewst_hebesatz, skr_variant, bundesland, gobd_stichtag,
-     finanzamt_nr, st_nr_de, ust_idnr)
-VALUES
-    ('default', 'EU', 'soll', 'm', 0, 1,
-     1, 1, 1,
-     1, 410.0, 'SKR04', 'BE', NULL,
-     'Demo-Finanzamt', '00/000/00000', 'DE000000000');
-
--- ---------------------------------------------------------------
--- DEMO-KUNDEN + EINNAHMEN (G1 - Einnahmen-Achse via tax_rate-Treatment)
--- Zeigt: income-belegtransaktion -> tax_rate (Behandlung), nicht nur roher Satz.
--- DE-Kunde -> Inland 19 % (tr-de-19); NL-Kunde -> OSS Niederlande 21 % (tr-oss-nl).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO customer (id, name, land, status) VALUES
-    ('cust-demo-de', 'Demo Kunde DE',  'DE', 'active'),
-    ('cust-demo-nl', 'Demo Klant NL',  'NL', 'active');
-
-INSERT OR IGNORE INTO belegtransaktion
-    (id, type, customer_id, date, month, year, brutto, netto, ust_amount, ust_rate,
-     beleg_classification, payment_status, source, tax_rate_id, description)
-VALUES
-    ('btx-inc-de', 'income', 'cust-demo-de', '2026-02-15', 2, 2026, 119.00, 100.00, 19.00, 0.190,
-     'rechnungsausgang', 'paid', 'woocommerce', 'tr-de-19',  'Demo-Erloes Inland 19%'),
-    ('btx-inc-nl', 'income', 'cust-demo-nl', '2026-03-10', 3, 2026, 121.00, 100.00, 21.00, 0.210,
-     'rechnungsausgang', 'paid', 'woocommerce', 'tr-oss-nl', 'Demo-Erloes OSS Niederlande 21%');
-
--- ---------------------------------------------------------------
--- ANLAGEVERMOEGEN (G1d) - Demo-Anlagegueter + materialisierte AfA-Reihe (linear)
--- fa-demo-smartphone: synthetischer Kauf im April, lineare Abschreibung über fünf Jahre.
--- fa-demo-stuhl: 600 EUR netto -> GWG (<=800), Sofortabschreibung im Anschaffungsjahr.
--- Betraege entsprechen app/services/afa.py (berechne_lineare_afa).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO fixed_asset
-    (id, bezeichnung, anschaffungsdatum, ak_hk_netto, nutzungsdauer_jahre, afa_methode, gwg_typ)
-VALUES
-    ('fa-demo-smartphone', 'Demo-Smartphone', '2026-04-01', 1200.00, 5, 'linear', 'kein'),
-    ('fa-demo-stuhl',      'Demo-Buerostuhl', '2026-03-15',  600.00, 13, 'linear', 'sofort');
-
-INSERT OR IGNORE INTO fixed_asset_afa
-    (id, fixed_asset_id, jahr, afa_betrag, restbuchwert_ende, regel_version) VALUES
-    ('faa-sp-2026', 'fa-demo-smartphone', 2026, 180.00, 1020.00, 'linear/ND5'),
-    ('faa-sp-2027', 'fa-demo-smartphone', 2027, 240.00,  780.00, 'linear/ND5'),
-    ('faa-sp-2028', 'fa-demo-smartphone', 2028, 240.00,  540.00, 'linear/ND5'),
-    ('faa-sp-2029', 'fa-demo-smartphone', 2029, 240.00,  300.00, 'linear/ND5'),
-    ('faa-sp-2030', 'fa-demo-smartphone', 2030, 240.00,   60.00, 'linear/ND5'),
-    ('faa-sp-2031', 'fa-demo-smartphone', 2031,  60.00,    0.00, 'linear/ND5'),
-    ('faa-stuhl-2026', 'fa-demo-stuhl',   2026, 600.00,    0.00, 'GWG-sofort');
-
--- ---------------------------------------------------------------
--- DEMO-LIEFERANTEN fuer Expense-Belegtransaktionen (drei neue Laender-Varianten)
--- Synthetische Namen, keine echten Firmen. land-Wert steuert Vorsteuer-Klassifikation.
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO vendor
-    (id, name, category_id, status, rhythm, price_netto, biz_share,
-     is_manual, price_is_manual, rhythm_is_manual, land, legacy_id)
-VALUES
-    ('v-exp-eu',  'EU-Dienstleister Demo',         NULL, 'active', 'monthly',  200.00, 1.0, 0, 0, 0, 'FR', 'demo-v-eu'),
-    ('v-exp-at',  'AT-Warenlieferant Demo',         NULL, 'active', 'yearly',   100.00, 0.5, 0, 0, 0, 'AT', 'demo-v-at'),
-    ('v-exp-lu',  'LU-Zahlungsdienstleister Demo',  NULL, 'active', 'monthly',   50.00, 1.0, 0, 0, 0, 'LU', 'demo-v-lu');
-
--- ---------------------------------------------------------------
--- EXPENSE-BELEGTRANSAKTIONEN (Demo, alle fuenf Vorsteuer-Status, Jahr 2026)
--- Alle source='lexoffice'; Daten passend zum Demo-Default-Jahr (getFullYear()=2026).
--- Abdeckung:
---   vorsteuer_inland (voll, biz_share=1)  : v-01  DE, ust_amount<>0, KZ 66
---   vorsteuer_inland (gemischt, biz=0,5)  : v-08  DE, ust_amount<>0, KZ 66 (gewichtet < voll)
---   reverse_charge_13b                    : v-exp-eu FR, tax_rate_id=tr-de-13b-eu, ust=0 netto gebucht
---   igerwerb_kz61                         : v-exp-at AT, tax_rate_id=tr-de-igerwerb, ust=0, KZ 61
---   review_auslands_ust                   : v-exp-lu LU, ust_amount<>0, land<>DE, nicht abziehbar
---   privat_ausgeschlossen                 : v-10   DE, biz_share=0, USt sichtbar aber kein Abzug
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO belegtransaktion
-    (id, type, vendor_id, customer_id, date, month, year, brutto, netto,
-     ust_amount, ust_rate, beleg_classification, payment_status, source, tax_rate_id, description)
-VALUES
-    -- vorsteuer_inland voll (biz_share=1): gewichtet 19 == voll 19
-    ('btx-exp-inl-voll', 'expense', 'v-01', NULL, '2026-01-15', 1, 2026,
-     119.00, 100.00, 19.00, 0.19, 'rechnungseingang', 'paid', 'lexoffice', NULL,
-     'Demo-Ausgabe Inland voll (KZ 66)'),
-    -- vorsteuer_inland gemischt (biz_share=0,5, v-08): gewichtet 9,50 / voll 19,00
-    ('btx-exp-inl-mix',  'expense', 'v-08', NULL, '2026-01-20', 1, 2026,
-     119.00, 100.00, 19.00, 0.19, 'rechnungseingang', 'paid', 'lexoffice', NULL,
-     'Demo-Ausgabe Inland gemischt 50 % biz (KZ 66)'),
-    -- reverse_charge_13b (netto gebucht, ust_amount=0)
-    ('btx-exp-13b',      'expense', 'v-exp-eu', NULL, '2026-02-10', 2, 2026,
-     200.00, 200.00, 0.00, 0.19, 'rechnungseingang', 'paid', 'lexoffice', 'tr-de-13b-eu',
-     'Demo-Ausgabe SS 13b EU-Dienstleistung (KZ 46/47, Vorsteuer KZ 66)'),
-    -- igerwerb_kz61 (netto gebucht, ust_amount=0, biz_share=0,5 -> gewichtet 9,50)
-    ('btx-exp-ige',      'expense', 'v-exp-at', NULL, '2026-02-15', 2, 2026,
-     100.00, 100.00, 0.00, 0.19, 'rechnungseingang', 'paid', 'lexoffice', 'tr-de-igerwerb',
-     'Demo-Ausgabe Innergemeinschaftlicher Erwerb AT (KZ 61)'),
-    -- review_auslands_ust (LU, ust_amount<>0, land<>DE -> nicht abziehbar, Klaerung)
-    ('btx-exp-ausland',  'expense', 'v-exp-lu', NULL, '2026-03-05', 3, 2026,
-      55.00,  50.00,  5.00, 0.10, 'rechnungseingang', 'paid', 'lexoffice', NULL,
-     'Demo-Ausgabe Auslands-USt LU (nicht abziehbar, Klaerung)'),
-    -- privat_ausgeschlossen (v-10 biz_share=0: USt sichtbar, Vorsteuer 0)
-    ('btx-exp-privat',   'expense', 'v-10', NULL, '2026-03-10', 3, 2026,
-      59.50,  50.00,  9.50, 0.19, 'rechnungseingang', 'paid', 'lexoffice', NULL,
-     'Demo-Ausgabe privat ausgeschlossen (biz_share 0, kein Vorsteuerabzug)');
-
--- ---------------------------------------------------------------
--- BANK_TRANSACTIONS fuer Expense-Belegtransaktionen (3 gematchte Eintraege)
--- Ergaenzt die bestehenden bt-d01..bt-d06; gibt dem Bookings-Modul mehr Varianz.
--- amount = brutto des korrespondierenden Belegs. expense_id NULL (FK zeigt auf expense-
--- Tabelle, nicht belegtransaktion - Matching via belegtransaktion.paid_via_bank_transaction_id).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO bank_transaction
-    (id, date, month, year, counterparty, purpose, amount, vendor_id, expense_id, status, source_file, import_key)
-VALUES
-    ('bt-exp-01', '2026-01-15', 1, 2026, 'Cloud-Hosting Demo',        'Rechnung 2026-01',  119.00, 'v-01',     NULL, 'matched',   'demo_kontoauszug_2026-01.csv', 'demo-bt-exp-01'),
-    ('bt-exp-02', '2026-02-10', 2, 2026, 'EU-Dienstleister Demo',     'Beratung Februar',  200.00, 'v-exp-eu', NULL, 'matched',   'demo_kontoauszug_2026-02.csv', 'demo-bt-exp-02'),
-    ('bt-exp-03', '2026-03-05', 3, 2026, 'LU-Zahlungsdienstleister',  'Gebuehr Maerz',      55.00, 'v-exp-lu', NULL, 'matched',   'demo_kontoauszug_2026-03.csv', 'demo-bt-exp-03');
-
--- ---------------------------------------------------------------
--- AUDIT_LOG (G1e) - Demo: zeigt Anlage + Aenderung einer Buchung (Nachvollziehbarkeit).
--- Geschaeftsdaten bleiben editierbar; das Log ist append-only (Trigger).
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO audit_log (id, entity_type, entity_id, action, actor, after_json, reason) VALUES
-    ('al-demo-1', 'belegtransaktion', 'btx-inc-de', 'create', 'demo',
-     '{"brutto":119.00,"tax_rate_id":"tr-de-19"}', 'Erloes erfasst');
-INSERT OR IGNORE INTO audit_log (id, entity_type, entity_id, action, actor, before_json, after_json, reason) VALUES
-    ('al-demo-2', 'belegtransaktion', 'btx-inc-de', 'update', 'demo',
-     '{"brutto":119.00}', '{"brutto":119.00,"description":"Demo-Erloes Inland 19%"}', 'Beschreibung ergaenzt');
-
--- ---------------------------------------------------------------
--- COMPANY_PROFILE - Rechnungsdaten ergaenzen (Migration 019)
--- Synthetische Demo-Firmendaten fuer Rechnungsvorschau + PDF-Header.
--- UPDATE statt INSERT OR IGNORE (Singleton 'default' ist bereits oben angelegt).
--- ---------------------------------------------------------------
-UPDATE company_profile SET
-    company_name = 'Demo Einzelunternehmen',
-    inhaber      = 'Max Mustermann',
-    strasse      = 'Musterstraße 42',
-    plz          = '10115',
-    ort          = 'Berlin',
-    land         = 'DE',
-    email        = 'demo@beispiel.de',
-    website      = 'https://demo.beispiel.de',
-    iban         = 'DE89 3704 0044 0532 0130 00',
-    bic          = 'COBADEFFXXX',
-    bank_name    = 'Demo Bank AG'
-WHERE id = 'default';
-
--- ---------------------------------------------------------------
--- DEMO-KUNDEN erweitern: volle Adresse fuer Rechnungsschreibung
--- ---------------------------------------------------------------
+INSERT INTO bank_transaction (id,date,month,year,counterparty,purpose,amount,status,source_file,import_key,direction,created_at)
+SELECT 'bank-'||r.id,datum,monat,jahr,c.name,'Zahlung Rechnung '||r.id,
+       (netto_cent+ust_cent)/100.0,'matched','musterkonto-'||periode||'.csv','bank-'||r.id,'inflow',datum
+FROM demo_rechnung r JOIN customer c ON c.id=r.kunde;
+INSERT INTO belegtransaktion
+ (id,type,customer_id,date,month,year,invoice_number,brutto,netto,ust_amount,ust_rate,
+  beleg_classification,payment_status,payment_date,paid_via_bank_transaction_id,source,
+  external_id,tax_rate_id,description,billing_land,realisiert_am,created_at)
+SELECT id,'income',kunde,datum,monat,jahr,printf('M-%d-%03d',jahr,(monat-1)*4+n),
+       (netto_cent+ust_cent)/100.0,netto_cent/100.0,ust_cent/100.0,satz/100.0,
+       'rechnungsausgang','paid',datum,'bank-'||id,quelle,id,
+       CASE WHEN satz=0 THEN 'demo-rc-ausgang' ELSE 'tr-de-19' END,
+       CASE WHEN satz=0 THEN 'Webdesign EU: Steuerschuldnerschaft des Leistungsempfängers'
+            WHEN n<=2 THEN 'Webdesign und Betreuung '||periode ELSE 'Onlinekurse '||periode END,
+       CASE WHEN satz=0 THEN 'NL' ELSE 'DE' END,datum,datum FROM demo_rechnung;
+INSERT INTO belegtransaktion_position
+ (id,belegtransaktion_id,product_id,position_nr,description,quantity,unit_price_netto,ust_rate,total_netto,total_brutto,created_at)
+SELECT 'pos-'||id,id,CASE WHEN n<=2 THEN 'demo-web' ELSE 'demo-kurs' END,1,
+       CASE WHEN n<=2 THEN 'Webdesign und Betreuung' ELSE 'Onlinekurse Gestaltung' END,
+       CASE WHEN n<=2 THEN 1 ELSE 10 END,
+       netto_cent/100.0/CASE WHEN n<=2 THEN 1 ELSE 10 END,satz/100.0,netto_cent/100.0,
+       (netto_cent+ust_cent)/100.0,datum FROM demo_rechnung;
+INSERT INTO customer_order_snapshot
+ (id,customer_id,source,external_order_id,order_number,date,status,paid,products_json,total_brutto,lieferland,created_at,updated_at)
+SELECT 'order-'||id,kunde,quelle,id,id,datum,'completed',1,
+       '[{"name":"Onlinekurse Gestaltung","quantity":10}]',(netto_cent+ust_cent)/100.0,'DE',datum,datum
+FROM demo_rechnung WHERE quelle='woocommerce';
 UPDATE customer SET
-    email          = 'kontakt@demo-kunde.de',
-    contact_person = 'Erika Muster',
-    strasse        = 'Kundenstraße 7',
-    plz            = '80331',
-    ort            = 'München',
-    ust_idnr       = 'DE111222333'
-WHERE id = 'cust-demo-de';
+ first_order_date=(SELECT MIN(date) FROM belegtransaktion b WHERE b.customer_id=customer.id),
+ last_order_date=(SELECT MAX(date) FROM belegtransaktion b WHERE b.customer_id=customer.id),
+ total_orders=(SELECT COUNT(*) FROM belegtransaktion b WHERE b.customer_id=customer.id),
+ total_revenue_netto=(SELECT round(SUM(netto),2) FROM belegtransaktion b WHERE b.customer_id=customer.id),
+ total_revenue_brutto=(SELECT round(SUM(brutto),2) FROM belegtransaktion b WHERE b.customer_id=customer.id);
 
--- ---------------------------------------------------------------
--- MANUELLE AUSGANGSRECHNUNGEN (source='manual') - Demo fuer Rechnungsschreibung
--- Zwei Beispiel-Rechnungen mit je 2 Positionen.
--- ---------------------------------------------------------------
-INSERT OR IGNORE INTO belegtransaktion
-    (id, type, customer_id, date, month, year, invoice_number,
-     brutto, netto, ust_amount, ust_rate,
-     beleg_classification, payment_status, source, description)
-VALUES
-    ('btx-inv-demo-01', 'income', 'cust-demo-de', '2026-04-10', 4, 2026, '2026-001',
-     2380.00, 2000.00, 380.00, 0.19,
-     'rechnungsausgang', 'paid', 'manual',
-     'Webentwicklung April 2026'),
-    ('btx-inv-demo-02', 'income', 'cust-demo-de', '2026-05-15', 5, 2026, '2026-002',
-     1547.00, 1300.00, 247.00, 0.19,
-     'rechnungsausgang', 'open', 'manual',
-     'Beratung + Support Mai 2026');
+-- Acht laufende Ausgaben je Monat, Hardware in März und September.
+-- Arbeitszimmermiete und Versicherung ohne Vorsteuer. Bewirtung mit voller
+-- ausgewiesener Vorsteuer; die ertragsteuerliche Kürzung bleibt Anwendungslogik.
+CREATE TEMP TABLE demo_ausgabe AS
+SELECT 'demo-e-'||periode||'-'||nr AS id, m.*, a.*,
+       cent + CASE WHEN jahr=2026 THEN cent/10 ELSE 0 END
+       + CASE WHEN nr=7 THEN (monat%4)*1700 WHEN nr=8 THEN (monat%3)*850 ELSE 0 END AS netto_cent,
+       periode||printf('-%02d',nr+1) AS datum
+FROM demo_monat m CROSS JOIN demo_anbieter a WHERE nr<=8 OR monat IN (3,9);
+ALTER TABLE demo_ausgabe ADD COLUMN ust_cent INTEGER;
+UPDATE demo_ausgabe SET ust_cent=CAST(round(netto_cent*steuersatz/100.0) AS INTEGER);
+INSERT INTO receipt (id,vendor_id,invoice_number,document_date,gross_amount,vat_amount,status,notes,document_type,created_at,updated_at)
+SELECT 'beleg-'||id,'demo-v-'||nr,id,datum,(netto_cent+ust_cent)/100.0,ust_cent/100.0,
+       'linked','Erfundener Belegdatensatz; keine externe Originaldatei','rechnungseingang',datum,datum FROM demo_ausgabe;
+INSERT INTO expense (id,vendor_id,category_id,amount_netto,vat_rate,date,month,year,receipt_id,notes,import_key,created_at)
+SELECT id,'demo-v-'||nr,kategorie,netto_cent/100.0,steuersatz/100.0,datum,monat,jahr,'beleg-'||id,
+       'Erfundene Betriebsausgabe '||periode,id,datum FROM demo_ausgabe;
+INSERT INTO bank_transaction
+ (id,date,month,year,counterparty,purpose,amount,vendor_id,expense_id,status,source_file,import_key,direction,created_at)
+SELECT 'bank-'||id,datum,monat,jahr,name,'Rechnung '||id,(netto_cent+ust_cent)/100.0,'demo-v-'||nr,id,
+       'matched','musterkonto-'||periode||'.csv','bank-'||id,'outflow',datum FROM demo_ausgabe;
+INSERT INTO belegtransaktion
+ (id,type,vendor_id,date,month,year,invoice_number,brutto,netto,ust_amount,ust_rate,
+  beleg_classification,payment_status,payment_date,paid_via_bank_transaction_id,source,description,created_at)
+SELECT id,'expense','demo-v-'||nr,datum,monat,jahr,id,(netto_cent+ust_cent)/100.0,netto_cent/100.0,ust_cent/100.0,
+       steuersatz/100.0,'rechnungseingang','paid',datum,'bank-'||id,'datev_import',name||' '||periode,datum
+FROM demo_ausgabe;
 
-INSERT OR IGNORE INTO belegtransaktion_position
-    (id, belegtransaktion_id, position_nr, description,
-     quantity, unit_price_netto, ust_rate, total_netto, total_brutto)
-VALUES
-    ('btp-inv01-p1', 'btx-inv-demo-01', 1, 'Frontend-Entwicklung React',
-     20.0, 90.00, 0.19, 1800.00, 2142.00),
-    ('btp-inv01-p2', 'btx-inv-demo-01', 2, 'Projektmanagement',
-     4.0, 50.00, 0.19, 200.00, 238.00),
-    ('btp-inv02-p1', 'btx-inv-demo-02', 1, 'Beratung Digitalisierung',
-     8.0, 100.00, 0.19, 800.00, 952.00),
-    ('btp-inv02-p2', 'btx-inv-demo-02', 2, 'Support & Wartung (pauschal)',
-     1.0, 500.00, 0.19, 500.00, 595.00);
+INSERT INTO vat_entry (id,belegtransaktion_id,jurisdiction,kennzahl,bemessung,steuer,role,period_year,period_quarter,created_at)
+SELECT 'vat-'||id,id,'DE',CASE WHEN satz=0 THEN '21' ELSE '81' END,netto_cent/100.0,ust_cent/100.0,
+       'output',jahr,(monat+2)/3,datum FROM demo_rechnung;
+INSERT INTO vat_entry (id,belegtransaktion_id,jurisdiction,kennzahl,bemessung,steuer,role,period_year,period_quarter,created_at)
+SELECT 'vat-'||id,id,'DE','66',netto_cent/100.0,ust_cent/100.0,'input',jahr,(monat+2)/3,datum
+FROM demo_ausgabe WHERE ust_cent>0;
+
+-- Private Planung, getrennt von den Betriebsausgaben.
+INSERT INTO breakeven_priv_cost (id,name,amt,position,created_at) VALUES
+ ('demo-priv-1','Miete Musterwohnung',850,1,'2025-01-01'),
+ ('demo-priv-2','Lebensmittel',320,2,'2025-01-01'),
+ ('demo-priv-3','Strom',65,3,'2025-01-01'),
+ ('demo-priv-4','Krankenversicherung',390,4,'2025-01-01'),
+ ('demo-priv-5','Private Haftpflicht',12,5,'2025-01-01'),
+ ('demo-priv-6','Freizeit und Rücklage',180,6,'2025-01-01');
+INSERT INTO breakeven_firm_cost
+ (id,name,category,m25,m26,position,vst,ctrl,mkey,freq_override,month_amounts,created_at)
+SELECT 'demo-fix-'||nr,name,kategorie,round(cent*(100+steuersatz)/10000.0,2),
+       round((cent+cent/10)*(100+steuersatz)/10000.0,2),nr,steuersatz>0,'pflicht','demo-v-'||nr,'mon',
+       json_object('25',json((SELECT json_group_array(round((netto_cent+ust_cent)/100.0,2))
+           FROM demo_ausgabe e WHERE e.nr=a.nr AND e.jahr=2025)),
+                   '26',json((SELECT json_group_array(round((netto_cent+ust_cent)/100.0,2))
+           FROM demo_ausgabe e WHERE e.nr=a.nr AND e.jahr=2026))), '2025-01-01'
+FROM demo_anbieter a WHERE nr<=6;
+UPDATE budget_setting SET manual_income=3200,created_at='2025-01-01' WHERE id='default';
+INSERT INTO breakeven_audit_marker (version,applied_at) VALUES ('audit-2026-06','2025-01-01');
+UPDATE budget_item SET amount=CASE label WHEN 'Miete' THEN 850 WHEN 'Lebensmittel' THEN 320
+ WHEN 'Auto' THEN 120 WHEN 'Strom' THEN 65 ELSE amount END,created_at='2025-01-01';
+INSERT INTO bank_transaction (id,date,month,year,counterparty,purpose,amount,status,source_file,import_key,direction,created_at)
+SELECT 'demo-entnahme-'||periode,periode||'-25',monat,jahr,'Max Mustermann',
+       'Privatentnahme Lebensunterhalt',1900+(jahr-2025)*150,'ignored','musterkonto-'||periode||'.csv',
+       'demo-entnahme-'||periode,'outflow',periode||'-25' FROM demo_monat;
+
+-- Fahrten mit privatem Pkw und Kilometerpauschale. Tankungen sind privat,
+-- keine zusätzliche Betriebsausgabe und kein Vorsteuerabzug.
+INSERT INTO fahrt (id,datum,abfahrt,ankunft,start,ziel,km,zweck,betrieblich,quelle,created_at,updated_at)
+SELECT 'demo-fahrt-'||periode||'-'||n,periode||printf('-%02d',10+n),'09:00','10:15',
+ 'Musterstraße 1, 12345 Musterstadt','Beispielweg 2, 12345 Beispielstadt',
+ 36+monat*2+n*8,'Kundentermin Webdesign, Hin- und Rückfahrt',1,'manuell',periode||'-15',periode||'-15'
+FROM demo_monat CROSS JOIN (SELECT 1 n UNION ALL SELECT 2);
+INSERT INTO bank_transaction (id,date,month,year,counterparty,purpose,amount,status,source_file,import_key,direction,created_at)
+SELECT 'demo-tank-'||periode,periode||'-15',monat,jahr,'Muster Tankstelle','Private Tankung',
+       45+monat*2+(jahr-2025)*5,'ignored','musterkonto-'||periode||'.csv','demo-tank-'||periode,'outflow',periode||'-15'
+FROM demo_monat;
+INSERT INTO tankbuchung (id,datum,buchungstag,ort,anbieter,plz,betrag,quelle,bank_transaction_id,klassifikation,notiz,created_at,updated_at)
+SELECT 'demo-tank-'||periode,periode||'-15',periode||'-15','Musterstadt','Muster Tankstelle','12345',
+       45+monat*2+(jahr-2025)*5,'bank','demo-tank-'||periode,'privat',
+       'Privater Pkw; betriebliche Fahrten über Kilometerpauschale',periode||'-15',periode||'-15' FROM demo_monat;
+
+-- Monats-USt aus denselben Rechnungen und Eingangsbelegen. Zahlung im Folgemonat;
+-- November 2026 bleibt offen, da der Datenbestand am 30.11.2026 endet.
+CREATE TEMP TABLE demo_ust AS
+SELECT m.*, (SELECT SUM(ust_cent) FROM demo_rechnung r WHERE r.periode=m.periode) AS ausgang,
+       (SELECT SUM(ust_cent) FROM demo_ausgabe e WHERE e.periode=m.periode) AS vorsteuer,
+       (SELECT SUM(netto_cent) FROM demo_rechnung r WHERE r.periode=m.periode AND satz=19) AS basis
+FROM demo_monat m;
+INSERT INTO bank_transaction (id,date,month,year,counterparty,purpose,amount,status,source_file,import_key,direction,created_at)
+SELECT 'demo-ust-'||periode,date(d,'+1 month','+9 days'),CAST(strftime('%m',date(d,'+1 month')) AS INTEGER),
+       CAST(strftime('%Y',date(d,'+1 month')) AS INTEGER),'Finanzamt Musterstadt','Umsatzsteuer '||periode,
+       (ausgang-vorsteuer)/100.0,'ignored','musterkonto-'||strftime('%Y-%m',date(d,'+1 month'))||'.csv',
+       'demo-ust-'||periode,'outflow',date(d,'+1 month','+9 days')
+FROM demo_ust WHERE periode<'2026-11';
+INSERT INTO bank_transaction (id,date,month,year,counterparty,purpose,amount,status,source_file,import_key,direction,created_at)
+SELECT 'demo-est-'||periode,periode||'-10',monat,jahr,'Finanzamt Musterstadt',
+       'Einkommensteuer Vorauszahlung Q'||((monat+2)/3)||' '||jahr,
+       900+(jahr-2025)*200,'ignored','musterkonto-'||periode||'.csv','demo-est-'||periode,'outflow',periode||'-10'
+FROM demo_monat WHERE monat IN (3,6,9,12);
+INSERT INTO finance_tax_liability (id,tax_year,kind,period_label,period_quarter,due_date,amount,source_label,confidence,notes,created_at)
+SELECT 'demo-est-'||periode,jahr,'est',jahr||'-Q'||((monat+2)/3),(monat+2)/3,periode||'-10',
+       900+(jahr-2025)*200,'Erfundener Vorauszahlungsbescheid','high','Nur synthetische Demodaten',periode||'-01'
+FROM demo_monat WHERE monat IN (3,6,9,12);
+INSERT INTO ustva_authority
+ (id,period_label,period_year,period_kind,period_month,period_start,period_end,source_kind,finality,
+  source_label,source_file,source_sha256,filed_at,confidence,kz81_base,kz81_tax,kz37_summe_ust,
+  kz66_vorsteuer,kz83_zahllast,transferticket,eingang_server_at,provenance_json,imported_at)
+SELECT 'demo-uva-'||periode,periode,jahr,'month',monat,d,date(d,'+1 month','-1 day'),
+       'ustva_filed','final','Erfundenes Demo-Protokoll','demo-protokoll-'||periode||'.pdf','',
+       date(d,'+1 month','+8 days'),'high',basis/100.0,ausgang/100.0,ausgang/100.0,
+       vorsteuer/100.0,(ausgang-vorsteuer)/100.0,'DEMO-'||periode,date(d,'+1 month','+8 days')||'T10:00:00',
+       '{"demo":true,"hinweis":"Erfunden; keine echte Übermittlung, keine Originaldatei"}',date(d,'+1 month','+8 days')
+FROM demo_ust WHERE periode<'2026-11';
+INSERT INTO tax_filing (id,idempotenz_key,country,kind,period_year,period_kind,period_index,status,erledigt_am,eingereicht_am,bezahlt_am,note,created_at)
+SELECT 'demo-filing-'||periode,'DE:uva:'||jahr||':M'||monat,'DE','uva',jahr,'monat',monat,'bezahlt',
+       date(d,'+1 month','+9 days'),date(d,'+1 month','+8 days'),date(d,'+1 month','+9 days'),
+       'Erfundene Demo-Meldung; kein echter Versand',date(d,'+1 month','+9 days')
+FROM demo_ust WHERE periode<'2026-11';
+
+-- Anfangssaldo plus alle Bewegungen: explizite Jahressalden verhindern eine
+-- Abhängigkeit von produktiven Bankdateinamen bei der Saldo-Fortschreibung.
+INSERT INTO finance_account_balance (id,account_label,iban,period_start,period_end,balance_date,balance,source_file,import_key,created_at)
+VALUES ('demo-saldo-start','Musterbank Hauptkonto','DE89370400440532013000',
+        '2025-01-01','2025-01-01','2025-01-01',12000,'musterkonto-anfang.csv','demo-saldo-start','2025-01-01');
+INSERT INTO finance_account_balance (id,account_label,iban,period_start,period_end,balance_date,balance,source_file,import_key,created_at)
+SELECT 'demo-saldo-'||jahr,'Musterbank Hauptkonto','DE89370400440532013000',jahr||'-01-01',ende,ende,
+       round(12000+(SELECT SUM(CASE direction WHEN 'inflow' THEN amount ELSE -amount END)
+                       FROM bank_transaction WHERE date<=ende),2),
+       'musterkonto-'||jahr||'.csv','demo-saldo-'||jahr,ende
+FROM (SELECT 2025 jahr,'2025-12-31' ende UNION ALL SELECT 2026,'2026-11-30');
+INSERT INTO finance_data_source (id,source_type,source_label,source_file,period_start,period_end,data_domain,confidence,import_status,notes,created_at)
+SELECT 'demo-quelle-'||jahr||'-'||domain,'db','Erfundener Musterbetrieb','data/demo/seed_v2.sql',
+       jahr||'-01-01',CASE jahr WHEN 2025 THEN '2025-12-31' ELSE '2026-11-30' END,domain,'high','imported',
+       'Synthetische Daten, kein produktiver Import','2025-01-01'
+FROM (SELECT 2025 jahr UNION ALL SELECT 2026)
+CROSS JOIN (SELECT 'bank_transactions' domain UNION ALL SELECT 'revenue' UNION ALL SELECT 'business_expenses'
+ UNION ALL SELECT 'receipts' UNION ALL SELECT 'fixed_costs' UNION ALL SELECT 'private_fixed_costs');
+
+INSERT INTO beleg_pruefung_fall
+ (id,art,beleg_ids_json,dateien_json,frage,optionen_json,periode_von,periode_bis,status,vollziehbar,hinweis,erstellt_am)
+SELECT 'demo-fall-'||periode,'fachlich','[]','[]','Sind Anlass und Teilnehmer der Bewirtung dokumentiert?',
+       '["Nachweis ergänzen","Bereits dokumentiert","Rückfrage"]',periode,periode,'offen',0,
+       'Erfundener Prüffall zur Rechnung demo-e-'||periode||'-8; keine externe Originaldatei',periode||'-28'
+FROM demo_monat WHERE monat IN (3,6,9,11);
+
+DROP TABLE demo_ust;
+DROP TABLE demo_ausgabe;
+DROP TABLE demo_rechnung;
+DROP TABLE demo_anbieter;
+DROP TABLE demo_monat;
+COMMIT;

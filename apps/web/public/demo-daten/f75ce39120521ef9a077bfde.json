@@ -2,20 +2,68 @@
   "status": 200,
   "body": {
     "year": 2026,
-    "status": "payments_only",
+    "status": "partial",
     "payment_source_available": true,
-    "liabilities": [],
+    "liabilities": [
+      {
+        "id": "demo-est-2026-03",
+        "tax_year": 2026,
+        "kind": "est",
+        "period_label": "2026-Q1",
+        "period_month": null,
+        "period_quarter": 1,
+        "due_date": "2026-03-10",
+        "amount": 1100.0,
+        "credited_amount": 0.0,
+        "source_label": "Erfundener Vorauszahlungsbescheid",
+        "source_file": "",
+        "confidence": "high",
+        "notes": "Nur synthetische Demodaten"
+      },
+      {
+        "id": "demo-est-2026-06",
+        "tax_year": 2026,
+        "kind": "est",
+        "period_label": "2026-Q2",
+        "period_month": null,
+        "period_quarter": 2,
+        "due_date": "2026-06-10",
+        "amount": 1100.0,
+        "credited_amount": 0.0,
+        "source_label": "Erfundener Vorauszahlungsbescheid",
+        "source_file": "",
+        "confidence": "high",
+        "notes": "Nur synthetische Demodaten"
+      },
+      {
+        "id": "demo-est-2026-09",
+        "tax_year": 2026,
+        "kind": "est",
+        "period_label": "2026-Q3",
+        "period_month": null,
+        "period_quarter": 3,
+        "due_date": "2026-09-10",
+        "amount": 1100.0,
+        "credited_amount": 0.0,
+        "source_label": "Erfundener Vorauszahlungsbescheid",
+        "source_file": "",
+        "confidence": "high",
+        "notes": "Nur synthetische Demodaten"
+      }
+    ],
     "summary": [
       {
         "kind": "est",
-        "liability": 0.0,
+        "liability": 3300.0,
         "credited": 0.0,
-        "paid": 0.0,
+        "paid": 3300.0,
         "refunded": 0.0,
-        "net_paid": 0.0,
-        "open_amount": null,
-        "confidence": "low",
-        "source_labels": []
+        "net_paid": 3300.0,
+        "open_amount": 0.0,
+        "confidence": "high",
+        "source_labels": [
+          "Erfundener Vorauszahlungsbescheid"
+        ]
       },
       {
         "kind": "gewst",
@@ -40,15 +88,15 @@
         "source_labels": []
       }
     ],
-    "total_liability": null,
+    "total_liability": 3300.0,
     "total_credited": 0.0,
-    "total_paid": 0.0,
+    "total_paid": 3300.0,
     "total_refunded": 0.0,
-    "total_net_paid": 0.0,
+    "total_net_paid": 3300.0,
     "total_open": null,
     "data_notes": [
       "Gesamtsteuer umfasst ESt, Gewerbesteuer und Soli. USt/OSS bleiben in der Umsatzsteuer-Kachel.",
-      "Keine Steuerlastquelle für 2026 hinterlegt; sichtbar sind nur echte Bankzahlungen."
+      "Unvollstaendige Steuerlastquelle fuer 2026: GEWST, SOLI fehlt."
     ]
   }
 }

@@ -1,9 +1,9 @@
 {
   "status": 200,
   "body": {
-    "gesamt": 0,
+    "gesamt": 8,
     "erledigt": 0,
-    "offen": 0,
+    "offen": 8,
     "konflikt": 0,
     "vertagt": 0
   }

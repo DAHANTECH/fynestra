@@ -2,10 +2,10 @@
   "status": 200,
   "body": {
     "year": 2025,
-    "gesamt": 0,
+    "gesamt": 24,
     "herkunft_offen": 0,
     "herkunft_fibu_gesperrt": 0,
-    "herkunft_unbestimmt": 0,
+    "herkunft_unbestimmt": 24,
     "zu_pruefen": 0,
     "steuerdrift": 0,
     "steuerdrift_unbestimmt": 0

@@ -2,53 +2,60 @@
   "status": 200,
   "body": [
     {
-      "id": "cat-01",
-      "name": "Software & SaaS",
+      "id": "demo-software",
+      "name": "Software-Abos",
       "cost_type": "BETRIEBSAUSG",
       "tax_relevant": true,
-      "sort_order": 10
+      "sort_order": 1
     },
     {
-      "id": "cat-02",
-      "name": "Büro & IT-Ausstattung",
+      "id": "demo-raum",
+      "name": "Arbeitszimmer",
       "cost_type": "BETRIEBSAUSG",
       "tax_relevant": true,
-      "sort_order": 20
+      "sort_order": 2
     },
     {
-      "id": "cat-03",
-      "name": "Reisekosten",
+      "id": "demo-telefon",
+      "name": "Telefon",
       "cost_type": "BETRIEBSAUSG",
       "tax_relevant": true,
-      "sort_order": 30
+      "sort_order": 3
     },
     {
-      "id": "cat-04",
-      "name": "Kommunikation",
+      "id": "demo-versicherung",
+      "name": "Betriebliche Versicherung",
       "cost_type": "BETRIEBSAUSG",
       "tax_relevant": true,
-      "sort_order": 40
+      "sort_order": 4
     },
     {
-      "id": "cat-05",
-      "name": "Versicherung (privat)",
+      "id": "demo-bildung",
+      "name": "Fortbildung",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 5
+    },
+    {
+      "id": "demo-bewirtung",
+      "name": "Geschäftliche Bewirtung",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 6
+    },
+    {
+      "id": "demo-hardware",
+      "name": "Hardware und Bürobedarf",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 7
+    },
+    {
+      "id": "demo-privat",
+      "name": "Privater Lebensunterhalt",
       "cost_type": "PRIVATAUSG",
       "tax_relevant": false,
-      "sort_order": 50
-    },
-    {
-      "id": "cat-06",
-      "name": "Wohnen",
-      "cost_type": "PRIVATAUSG",
-      "tax_relevant": false,
-      "sort_order": 60
-    },
-    {
-      "id": "cat-07",
-      "name": "Homeoffice-Anteil",
-      "cost_type": "GEMISCHT",
-      "tax_relevant": true,
-      "sort_order": 70
+      "sort_order": 8
     }
   ]
 }

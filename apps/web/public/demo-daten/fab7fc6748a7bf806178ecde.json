@@ -9,17 +9,31 @@
       "von": "2025-04-01",
       "bis": "2025-07-01"
     },
-    "total": 0,
-    "classified": 0,
-    "unclassified": 0,
+    "total": 36,
+    "classified": 12,
+    "unclassified": 24,
     "cancelled": 0,
-    "coverage_pct": 0.0,
-    "by_treatment": [],
-    "by_open_reason": [],
+    "coverage_pct": 33.3,
+    "by_treatment": [
+      {
+        "treatment": "inland_regelsatz",
+        "label": "Inland 19 % (Ausgangsumsatz, KZ 81)",
+        "count": 12,
+        "netto_sum": 20096.0,
+        "ust_sum": 3818.24
+      }
+    ],
+    "by_open_reason": [
+      {
+        "key": "vorsteuer_pfad",
+        "label": "Ausgaben - Vorsteuer laeuft ueber Konto-Mapping",
+        "count": 24
+      }
+    ],
     "vorsteuer": {
       "inland": {
-        "count": 0,
-        "vst_sum": 0.0
+        "count": 18,
+        "vst_sum": 200.36
       },
       "reverse_charge_13b": {
         "count": 0,
@@ -29,7 +43,7 @@
         "count": 0,
         "ust_sum": 0.0
       },
-      "kz66_total": 0.0,
+      "kz66_total": 200.36,
       "land_unbekannt": {
         "count": 0,
         "vst_sum": 0.0
@@ -47,7 +61,19 @@
       }
     },
     "ustva": {
-      "ausgang": [],
+      "ausgang": [
+        {
+          "kz_base": "81",
+          "kz_tax": null,
+          "label": "Inland 19 % - Lieferungen/Leistungen (KZ 81)",
+          "kategorie": "steuerpflichtig",
+          "count": 12,
+          "bemessung": 20096.0,
+          "steuer": 3818.24,
+          "ust_gebucht": 3818.24,
+          "in_zahllast": true
+        }
+      ],
       "oss": {
         "count": 0,
         "bemessung": 0.0,
@@ -55,12 +81,12 @@
         "kz": "45"
       },
       "summen": {
-        "ausgangs_ust": 0.0,
-        "vorsteuer_kz66": 0.0,
+        "ausgangs_ust": 3818.24,
+        "vorsteuer_kz66": 200.36,
         "vorsteuer_kz67": 0.0,
         "igerwerb_vorsteuer_kz61": 0.0,
-        "vorsteuer_total": 0.0,
-        "zahllast": 0.0
+        "vorsteuer_total": 200.36,
+        "zahllast": 3617.88
       }
     },
     "ausgang_luecke": {

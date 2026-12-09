@@ -1,7 +1,38 @@
 {
   "status": 200,
   "body": {
-    "zeilen": [],
-    "ungeklaert": 0
+    "zeilen": [
+      {
+        "tankbuchung": {
+          "id": "demo-tank-2025-08",
+          "datum": "2025-08-15",
+          "uhrzeit": null,
+          "buchungstag": "2025-08-15",
+          "ort": "Musterstadt",
+          "anbieter": "Muster Tankstelle",
+          "plz": "12345",
+          "betrag": 61.0,
+          "waehrung": "EUR",
+          "quelle": "bank",
+          "bank_transaction_id": "demo-tank-2025-08",
+          "import_key": null,
+          "klassifikation": "privat",
+          "bestaetigte_fahrt_id": null,
+          "bestaetigte_fahrt_updated_at": null,
+          "erledigt": 0,
+          "notiz": "Privater Pkw; betriebliche Fahrten über Kilometerpauschale",
+          "created_at": "2025-08-15",
+          "updated_at": "2025-08-15"
+        },
+        "status": "WIDERSPRUCH",
+        "grund": "Keine Fahrt am Kartendatum",
+        "fahrt": null,
+        "kandidaten": [],
+        "km_seit": null,
+        "bestaetigt": false,
+        "ungeklaert": true
+      }
+    ],
+    "ungeklaert": 1
   }
 }

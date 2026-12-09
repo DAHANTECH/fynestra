@@ -12,10 +12,10 @@
   </rsm:ExchangedDocumentContext>
 
   <rsm:ExchangedDocument>
-    <ram:ID>2026-002</ram:ID>
+    <ram:ID>M-2025-002</ram:ID>
     <ram:TypeCode>380</ram:TypeCode>
     <ram:IssueDateTime>
-      <udt:DateTimeString format="102">20260515</udt:DateTimeString>
+      <udt:DateTimeString format="102">20250114</udt:DateTimeString>
     </ram:IssueDateTime>
   </rsm:ExchangedDocument>
 
@@ -25,37 +25,11 @@
         <ram:LineID>1</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>Beratung Digitalisierung</ram:Name>
+        <ram:Name>Webdesign und Betreuung</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:NetPriceProductTradePrice>
-          <ram:ChargeAmount currencyID="EUR">100.00</ram:ChargeAmount>
-        </ram:NetPriceProductTradePrice>
-      </ram:SpecifiedLineTradeAgreement>
-      <ram:SpecifiedLineTradeDelivery>
-        <ram:BilledQuantity unitCode="C62">8.00</ram:BilledQuantity>
-      </ram:SpecifiedLineTradeDelivery>
-      <ram:SpecifiedLineTradeSettlement>
-        <ram:ApplicableTradeTax>
-          <ram:TypeCode>VAT</ram:TypeCode>
-          <ram:CategoryCode>S</ram:CategoryCode>
-          <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
-        </ram:ApplicableTradeTax>
-        <ram:SpecifiedTradeSettlementLineMonetarySummation>
-          <ram:LineTotalAmount currencyID="EUR">800.00</ram:LineTotalAmount>
-        </ram:SpecifiedTradeSettlementLineMonetarySummation>
-      </ram:SpecifiedLineTradeSettlement>
-    </ram:IncludedSupplyChainTradeLineItem>
-    <ram:IncludedSupplyChainTradeLineItem>
-      <ram:AssociatedDocumentLineDocument>
-        <ram:LineID>2</ram:LineID>
-      </ram:AssociatedDocumentLineDocument>
-      <ram:SpecifiedTradeProduct>
-        <ram:Name>Support &amp; Wartung (pauschal)</ram:Name>
-      </ram:SpecifiedTradeProduct>
-      <ram:SpecifiedLineTradeAgreement>
-        <ram:NetPriceProductTradePrice>
-          <ram:ChargeAmount currencyID="EUR">500.00</ram:ChargeAmount>
+          <ram:ChargeAmount currencyID="EUR">779.00</ram:ChargeAmount>
         </ram:NetPriceProductTradePrice>
       </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
@@ -68,62 +42,53 @@
           <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
-          <ram:LineTotalAmount currencyID="EUR">500.00</ram:LineTotalAmount>
+          <ram:LineTotalAmount currencyID="EUR">779.00</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
       </ram:SpecifiedLineTradeSettlement>
     </ram:IncludedSupplyChainTradeLineItem>
     <ram:ApplicableHeaderTradeAgreement>
     <ram:SellerTradeParty>
-      <ram:Name>Demo Einzelunternehmen</ram:Name>
+      <ram:Name>Muster Webdesign und Onlinekurse, Einzelunternehmen</ram:Name>
       <ram:PostalTradeAddress>
-        <ram:LineOne>Musterstraße 42</ram:LineOne>
-        <ram:PostcodeCode>10115</ram:PostcodeCode>
-        <ram:CityName>Berlin</ram:CityName>
+        <ram:LineOne>Musterstraße 1</ram:LineOne>
+        <ram:PostcodeCode>12345</ram:PostcodeCode>
+        <ram:CityName>Musterstadt</ram:CityName>
         <ram:CountryID>DE</ram:CountryID>
       </ram:PostalTradeAddress>
-      <ram:SpecifiedTaxRegistration>
-        <ram:ID schemeID="VA">DE000000000</ram:ID>
-      </ram:SpecifiedTaxRegistration>
-      <ram:SpecifiedTaxRegistration>
-        <ram:ID schemeID="FC">00/000/00000</ram:ID>
-      </ram:SpecifiedTaxRegistration>
     </ram:SellerTradeParty>
     <ram:BuyerTradeParty>
-      <ram:Name>Demo Kunde DE</ram:Name>
+      <ram:Name>Beispiel Unternehmen 02</ram:Name>
       <ram:PostalTradeAddress>
-        <ram:LineOne>Kundenstraße 7</ram:LineOne>
-        <ram:PostcodeCode>80331</ram:PostcodeCode>
-        <ram:CityName>München</ram:CityName>
+        <ram:LineOne>Musterstraße 12</ram:LineOne>
+        <ram:PostcodeCode>12345</ram:PostcodeCode>
+        <ram:CityName>Musterstadt</ram:CityName>
         <ram:CountryID>DE</ram:CountryID>
       </ram:PostalTradeAddress>
-      <ram:SpecifiedTaxRegistration>
-        <ram:ID schemeID="VA">DE111222333</ram:ID>
-      </ram:SpecifiedTaxRegistration>
     </ram:BuyerTradeParty>
     </ram:ApplicableHeaderTradeAgreement>
     <ram:ApplicableHeaderTradeDelivery/>
     <ram:ApplicableHeaderTradeSettlement>
-      <ram:PaymentReference>2026-002</ram:PaymentReference>
+      <ram:PaymentReference>M-2025-002</ram:PaymentReference>
       <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount currencyID="EUR">247.00</ram:CalculatedAmount>
+        <ram:CalculatedAmount currencyID="EUR">148.01</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount currencyID="EUR">1300.00</ram:BasisAmount>
+        <ram:BasisAmount currencyID="EUR">779.00</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode>
         <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
       <ram:SpecifiedTradePaymentTerms>
         <ram:Description>Zahlbar innerhalb von 14 Tagen ohne Abzug</ram:Description>
         <ram:DueDateDateTime>
-          <udt:DateTimeString format="102">20260529</udt:DateTimeString>
+          <udt:DateTimeString format="102">20250128</udt:DateTimeString>
         </ram:DueDateDateTime>
       </ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount currencyID="EUR">1300.00</ram:LineTotalAmount>
-        <ram:TaxBasisTotalAmount currencyID="EUR">1300.00</ram:TaxBasisTotalAmount>
-        <ram:TaxTotalAmount currencyID="EUR">247.00</ram:TaxTotalAmount>
-        <ram:GrandTotalAmount currencyID="EUR">1547.00</ram:GrandTotalAmount>
-        <ram:DuePayableAmount currencyID="EUR">1547.00</ram:DuePayableAmount>
+        <ram:LineTotalAmount currencyID="EUR">779.00</ram:LineTotalAmount>
+        <ram:TaxBasisTotalAmount currencyID="EUR">779.00</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="EUR">148.01</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount currencyID="EUR">927.01</ram:GrandTotalAmount>
+        <ram:DuePayableAmount currencyID="EUR">927.01</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>

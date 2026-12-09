@@ -8,22 +8,22 @@
       2025
     ],
     "gesamt": {
-      "count": 2,
-      "netto": 3300.0,
-      "ust": 627.0,
+      "count": 0,
+      "netto": 0.0,
+      "ust": 0.0,
       "count_ohne_netto": 0,
       "brutto_ohne_netto": null,
-      "netto_belege": 2,
+      "netto_belege": 0,
       "netto_vollstaendig": true,
       "ust_vollstaendig": true
     },
     "bearbeitbar": {
-      "count": 2,
-      "netto": 3300.0,
-      "ust": 627.0,
+      "count": 0,
+      "netto": 0.0,
+      "ust": 0.0,
       "count_ohne_netto": 0,
       "brutto_ohne_netto": null,
-      "netto_belege": 2,
+      "netto_belege": 0,
       "netto_vollstaendig": true,
       "ust_vollstaendig": true
     },

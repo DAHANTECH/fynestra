@@ -1,6 +1,10 @@
 {
   "status": 200,
   "body": {
-    "status": "fehlt"
+    "transferticket": "DEMO-2026-01",
+    "eingang_server_at": "2026-02-09T10:00:00",
+    "drive_link": null,
+    "datei": "UStVA_2026-01_Uebertragungsprotokoll_DEMO-2026-01.pdf",
+    "status": "link folgt"
   }
 }

@@ -1,7 +1,15 @@
 {
   "status": 200,
   "body": {
-    "jurisdictions": [],
+    "jurisdictions": [
+      {
+        "jurisdiction": "DE",
+        "count": 92,
+        "bemessung": 165760.0,
+        "steuer": 31259.75,
+        "einreichbar": true
+      }
+    ],
     "hinweis": "AT/OSS = nur Ausgangsseite (Abgleich, NICHT einreichbar) - AT-Vorsteuer folgt in Stufe 2."
   }
 }

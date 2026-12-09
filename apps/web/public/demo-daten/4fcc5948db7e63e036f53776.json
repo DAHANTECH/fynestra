@@ -1,0 +1,29 @@
+{
+  "status": 200,
+  "body": {
+    "invoice_id": "demo-r-2026-05-2",
+    "invoice_number": "M-2026-018",
+    "amount": 1235.0,
+    "currency": "EUR",
+    "options": [
+      {
+        "kind": "sepa",
+        "label": "Überweisen per Code",
+        "subtitle": "Ganz bequem Code mit der Banking-App scannen.",
+        "payload": "BCD\n002\n1\nSCT\n\nMuster Webdesign und Onlinekurse, Einzelunternehmen\nDE89370400440532013000\nEUR1235.00\n\n\nRechnung M-2026-018\n",
+        "url": null,
+        "enabled": true,
+        "warning": null
+      },
+      {
+        "kind": "paypal",
+        "label": "Bezahlen per PayPal",
+        "subtitle": "Ganz bequem Code scannen oder Link verwenden.",
+        "payload": null,
+        "url": null,
+        "enabled": false,
+        "warning": "PayPal.Me-Name fehlt im Firmenprofil."
+      }
+    ]
+  }
+}

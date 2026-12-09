@@ -3,39 +3,39 @@
   "body": {
     "items": [
       {
-        "category_id": "cat-01",
-        "category_name": "Software & SaaS",
+        "category_id": "demo-software",
+        "category_name": "Software-Abos",
         "cost_type": "BETRIEBSAUSG",
         "datev_konto": "6837",
         "datev_konto_name": "Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen, Konzessionen)"
       },
       {
-        "category_id": "cat-02",
-        "category_name": "Büro & IT-Ausstattung",
-        "cost_type": "BETRIEBSAUSG",
-        "datev_konto": "6815",
-        "datev_konto_name": "Bürobedarf"
-      },
-      {
-        "category_id": "cat-03",
-        "category_name": "Reisekosten",
-        "cost_type": "BETRIEBSAUSG",
-        "datev_konto": "6673",
-        "datev_konto_name": "Reisekosten Unternehmer (Fahrtkosten)"
-      },
-      {
-        "category_id": "cat-04",
-        "category_name": "Kommunikation",
+        "category_id": "demo-telefon",
+        "category_name": "Telefon",
         "cost_type": "BETRIEBSAUSG",
         "datev_konto": "6805",
         "datev_konto_name": "Telefon"
       },
       {
-        "category_id": "cat-07",
-        "category_name": "Homeoffice-Anteil",
-        "cost_type": "GEMISCHT",
+        "category_id": "demo-bildung",
+        "category_name": "Fortbildung",
+        "cost_type": "BETRIEBSAUSG",
         "datev_konto": "6300",
         "datev_konto_name": "Sonstige betriebliche Aufwendungen"
+      },
+      {
+        "category_id": "demo-bewirtung",
+        "category_name": "Geschäftliche Bewirtung",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6300",
+        "datev_konto_name": "Sonstige betriebliche Aufwendungen"
+      },
+      {
+        "category_id": "demo-hardware",
+        "category_name": "Hardware und Bürobedarf",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6815",
+        "datev_konto_name": "Bürobedarf"
       }
     ],
     "note": "Nur bestehende aktive Default-SKR04-Mappings mit Vorsteuer-Kennziffer; es werden keine Konten, BU-Schluessel oder Steuer-KZ erzeugt."

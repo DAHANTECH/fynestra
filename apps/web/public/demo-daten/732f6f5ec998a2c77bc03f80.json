@@ -9,67 +9,48 @@
       "von": "2026-01-01",
       "bis": "2027-01-01"
     },
-    "total": 10,
-    "classified": 4,
-    "unclassified": 6,
+    "total": 134,
+    "classified": 44,
+    "unclassified": 90,
     "cancelled": 0,
-    "coverage_pct": 40.0,
+    "coverage_pct": 32.8,
     "by_treatment": [
-      {
-        "treatment": "reverse_charge_13b",
-        "label": "Reverse Charge § 13b",
-        "count": 1,
-        "netto_sum": 200.0,
-        "ust_sum": 0.0
-      },
-      {
-        "treatment": "oss",
-        "label": "OSS EU-B2C (separate OSS-Meldung via BZSt, keine deutsche UStVA-Steuer)",
-        "count": 1,
-        "netto_sum": 100.0,
-        "ust_sum": 21.0
-      },
-      {
-        "treatment": "innergem_erwerb",
-        "label": "Innergemeinschaftlicher Erwerb",
-        "count": 1,
-        "netto_sum": 100.0,
-        "ust_sum": 0.0
-      },
       {
         "treatment": "inland_regelsatz",
         "label": "Inland 19 % (Ausgangsumsatz, KZ 81)",
+        "count": 43,
+        "netto_sum": 84269.0,
+        "ust_sum": 16011.11
+      },
+      {
+        "treatment": "steuerfrei",
+        "label": "Steuerfrei (Ausfuhr KZ 43 / i.g. Lieferung KZ 41)",
         "count": 1,
-        "netto_sum": 100.0,
-        "ust_sum": 19.0
+        "netto_sum": 1235.0,
+        "ust_sum": 0.0
       }
     ],
     "by_open_reason": [
       {
-        "key": "lexoffice_blind",
-        "label": "lexoffice-Belege ohne Steuerdaten (nur Brutto)",
-        "count": 4
-      },
-      {
-        "key": "klaerung_offen",
-        "label": "Fachliche Klaerung offen (EU-B2B, abw. Satz, 0 %)",
-        "count": 2
+        "key": "vorsteuer_pfad",
+        "label": "Ausgaben - Vorsteuer laeuft ueber Konto-Mapping",
+        "count": 90
       }
     ],
     "vorsteuer": {
       "inland": {
-        "count": 2,
-        "vst_sum": 28.5
+        "count": 68,
+        "vst_sum": 1027.72
       },
       "reverse_charge_13b": {
-        "count": 1,
-        "vst_sum": 38.0
+        "count": 0,
+        "vst_sum": 0.0
       },
       "review_auslands_ust": {
-        "count": 1,
-        "ust_sum": 5.0
+        "count": 0,
+        "ust_sum": 0.0
       },
-      "kz66_total": 28.5,
+      "kz66_total": 1027.72,
       "land_unbekannt": {
         "count": 0,
         "vst_sum": 0.0
@@ -89,25 +70,25 @@
     "ustva": {
       "ausgang": [
         {
-          "kz_base": "46",
-          "kz_tax": "47",
-          "label": "§ 13b EU-Leistung - Steuerschuld (KZ 46/47)",
-          "kategorie": "reverse_charge",
+          "kz_base": "21",
+          "kz_tax": null,
+          "label": "demo-rc-ausgang",
+          "kategorie": "steuerfrei",
           "count": 1,
-          "bemessung": 200.0,
-          "steuer": 38.0,
+          "bemessung": 1235.0,
+          "steuer": 0.0,
           "ust_gebucht": 0.0,
-          "in_zahllast": true
+          "in_zahllast": false
         },
         {
-          "kz_base": "89",
+          "kz_base": "81",
           "kz_tax": null,
-          "label": "Innergemeinschaftlicher Erwerb (KZ 89/61)",
-          "kategorie": "igerwerb",
-          "count": 1,
-          "bemessung": 100.0,
-          "steuer": 19.0,
-          "ust_gebucht": 0.0,
+          "label": "Inland 19 % - Lieferungen/Leistungen (KZ 81)",
+          "kategorie": "steuerpflichtig",
+          "count": 43,
+          "bemessung": 84269.0,
+          "steuer": 16011.11,
+          "ust_gebucht": 16011.11,
           "in_zahllast": true
         }
       ],
@@ -118,12 +99,12 @@
         "kz": "45"
       },
       "summen": {
-        "ausgangs_ust": 57.0,
-        "vorsteuer_kz66": 28.5,
-        "vorsteuer_kz67": 38.0,
-        "igerwerb_vorsteuer_kz61": 9.5,
-        "vorsteuer_total": 76.0,
-        "zahllast": -19.0
+        "ausgangs_ust": 16011.11,
+        "vorsteuer_kz66": 1027.72,
+        "vorsteuer_kz67": 0.0,
+        "igerwerb_vorsteuer_kz61": 0.0,
+        "vorsteuer_total": 1027.72,
+        "zahllast": 14983.39
       }
     },
     "ausgang_luecke": {
@@ -133,54 +114,23 @@
         "netto": 0.0
       },
       "aktuell": {
-        "count": 2,
-        "netto": 3300.0,
-        "ust": 627.0,
-        "by_muster": [
-          {
-            "key": "de_regelsatz",
-            "label": "Inland 19 %/7 % - sollte klassifizierbar sein (Daten/Datum pruefen)",
-            "count": 2,
-            "netto": 3300.0,
-            "ust": 627.0
-          }
-        ],
+        "count": 0,
+        "netto": 0.0,
+        "ust": 0.0,
+        "by_muster": [],
         "betrag_unbekannt": {
           "count": 0,
           "brutto": 0.0
         }
       }
     },
-    "oss_by_country": [
-      {
-        "land": "NL",
-        "bemessung_eur": 100.0,
-        "ust_bestimmungsland_eur": 21.0,
-        "anzahl_belege": 1
-      }
-    ],
+    "oss_by_country": [],
     "sperrbefund": {
-      "offen": 1,
-      "nicht_bestimmt": 2,
-      "gesperrt": true,
-      "zeilen": [
-        "1 Eingangsrechnung(en) mit ausländischer Umsatzsteuer (5,00 EUR) - kein deutscher Vorsteuerabzug, Behandlung offen.",
-        "2 Ausgangsumsatz/Ausgangsumsätze mit ausgewiesener Umsatzsteuer ohne steuerliche Klassifizierung - die Bemessungsgrundlage dieser Umsätze fehlt in der Meldung."
-      ],
-      "gruende": [
-        {
-          "art": "auslands_ust",
-          "text": "1 Eingangsrechnung(en) mit ausländischer Umsatzsteuer (5,00 EUR) - kein deutscher Vorsteuerabzug, Behandlung offen.",
-          "periode": null,
-          "in_einnahmen_klaerung": null
-        },
-        {
-          "art": "ausgang_mit_ust",
-          "text": "2 Ausgangsumsatz/Ausgangsumsätze mit ausgewiesener Umsatzsteuer ohne steuerliche Klassifizierung - die Bemessungsgrundlage dieser Umsätze fehlt in der Meldung.",
-          "periode": null,
-          "in_einnahmen_klaerung": true
-        }
-      ]
+      "offen": 0,
+      "nicht_bestimmt": 0,
+      "gesperrt": false,
+      "zeilen": [],
+      "gruende": []
     }
   }
 }

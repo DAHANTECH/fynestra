@@ -1,7 +1,284 @@
 {
   "status": 200,
   "body": {
-    "items": [],
-    "audit_synced": false
+    "items": [
+      {
+        "id": "demo-fix-1",
+        "name": "Muster Hosting",
+        "category": "demo-software",
+        "m24": 0.0,
+        "m25": 34.51,
+        "m26": 37.96,
+        "active": true,
+        "position": 1,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-1",
+        "vst": true,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51,
+            34.51
+          ],
+          "26": [
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96,
+            37.96
+          ]
+        }
+      },
+      {
+        "id": "demo-fix-2",
+        "name": "Beispiel Kursplattform",
+        "category": "demo-software",
+        "m24": 0.0,
+        "m25": 58.31,
+        "m26": 64.14,
+        "active": true,
+        "position": 2,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-2",
+        "vst": true,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31,
+            58.31
+          ],
+          "26": [
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14,
+            64.14
+          ]
+        }
+      },
+      {
+        "id": "demo-fix-3",
+        "name": "Muster Gestaltungssoftware",
+        "category": "demo-software",
+        "m24": 0.0,
+        "m25": 41.65,
+        "m26": 45.81,
+        "active": true,
+        "position": 3,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-3",
+        "vst": true,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65,
+            41.65
+          ],
+          "26": [
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82,
+            45.82
+          ]
+        }
+      },
+      {
+        "id": "demo-fix-4",
+        "name": "Beispiel Arbeitszimmervermietung",
+        "category": "demo-raum",
+        "m24": 0.0,
+        "m25": 360.0,
+        "m26": 396.0,
+        "active": true,
+        "position": 4,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-4",
+        "vst": false,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0,
+            360.0
+          ],
+          "26": [
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0,
+            396.0
+          ]
+        }
+      },
+      {
+        "id": "demo-fix-5",
+        "name": "Muster Telefonbetrieb",
+        "category": "demo-telefon",
+        "m24": 0.0,
+        "m25": 38.08,
+        "m26": 41.89,
+        "active": true,
+        "position": 5,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-5",
+        "vst": true,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08,
+            38.08
+          ],
+          "26": [
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89,
+            41.89
+          ]
+        }
+      },
+      {
+        "id": "demo-fix-6",
+        "name": "Beispiel Betriebshaftpflicht",
+        "category": "demo-versicherung",
+        "m24": 0.0,
+        "m25": 42.0,
+        "m26": 46.2,
+        "active": true,
+        "position": 6,
+        "created_at": "2025-01-01",
+        "updated_at": null,
+        "once": false,
+        "ctrl": "pflicht",
+        "mkey": "demo-v-6",
+        "vst": false,
+        "freq_override": "mon",
+        "month_amounts": {
+          "25": [
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0,
+            42.0
+          ],
+          "26": [
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2,
+            46.2
+          ]
+        }
+      }
+    ],
+    "audit_synced": true
   }
 }

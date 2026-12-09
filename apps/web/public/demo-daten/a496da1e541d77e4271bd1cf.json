@@ -1,0 +1,95 @@
+{
+  "status": 200,
+  "body": {
+    "id": "demo-k-01",
+    "name": "Beispiel Unternehmen 01",
+    "display_name": null,
+    "email": "kunde01@example.com",
+    "merged_into_customer_id": null,
+    "external_source": null,
+    "external_id": null,
+    "contact_person": "Erika Mustermann",
+    "phone": null,
+    "ust_idnr": null,
+    "strasse": "Musterstraße 11",
+    "plz": "12345",
+    "ort": "Musterstadt",
+    "land": "DE",
+    "status": "active",
+    "testimonial_status": "unknown",
+    "notes": "Vollständig erfundener Demokunde",
+    "url": null,
+    "first_order_date": "2025-01-10",
+    "order_count": 3,
+    "revenue_netto": 7099.0,
+    "revenue_brutto": 8447.81,
+    "last_order_date": "2026-10-10",
+    "products": [
+      "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+    ],
+    "product_types": {},
+    "sha_version": null,
+    "sha_version_auto": null,
+    "sha_version_override": null,
+    "order_history": [
+      {
+        "id": "order-demo-r-2026-06-4",
+        "external_order_id": "demo-r-2026-06-4",
+        "order_number": "demo-r-2026-06-4",
+        "date": "2026-06-22",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 2395.47,
+        "currency": "EUR",
+        "product_version": null
+      },
+      {
+        "id": "order-demo-r-2026-03-3",
+        "external_order_id": "demo-r-2026-03-3",
+        "order_number": "demo-r-2026-03-3",
+        "date": "2026-03-18",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 3098.76,
+        "currency": "EUR",
+        "product_version": null
+      },
+      {
+        "id": "order-demo-r-2025-10-4",
+        "external_order_id": "demo-r-2025-10-4",
+        "order_number": "demo-r-2025-10-4",
+        "date": "2025-10-22",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 2513.28,
+        "currency": "EUR",
+        "product_version": null
+      },
+      {
+        "id": "order-demo-r-2025-07-3",
+        "external_order_id": "demo-r-2025-07-3",
+        "order_number": "demo-r-2025-07-3",
+        "date": "2025-07-18",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 1899.24,
+        "currency": "EUR",
+        "product_version": null
+      }
+    ],
+    "testimonials": [],
+    "review_history": []
+  }
+}

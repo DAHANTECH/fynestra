@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "to_email": "kunde01@example.com",
+    "subject": "Rechnung M-2025-014 von Muster Webdesign und Onlinekurse, Einzelunternehmen",
+    "body": "Sehr geehrte Damen und Herren,\n\nim Anhang finden Sie Ihre Rechnung M-2025-014 vom 14.04.2025.\n\nBei Fragen stehen wir Ihnen gerne zur Verfügung.\n\nMit freundlichen Grüßen\n\nMax Mustermann",
+    "filename": "Rechnung_M-2025-014_2025-04-14.pdf",
+    "e_invoice_filename": "E-Rechnung_M-2025-014.xml"
+  }
+}

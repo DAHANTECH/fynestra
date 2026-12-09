@@ -1,0 +1,67 @@
+{
+  "status": 200,
+  "body": {
+    "id": "demo-k-12",
+    "name": "Beispiel Unternehmen 12",
+    "display_name": null,
+    "email": "kunde12@example.com",
+    "merged_into_customer_id": null,
+    "external_source": null,
+    "external_id": null,
+    "contact_person": "Erika Mustermann",
+    "phone": null,
+    "ust_idnr": null,
+    "strasse": "Musterstraße 22",
+    "plz": "12345",
+    "ort": "Musterstadt",
+    "land": "DE",
+    "status": "active",
+    "testimonial_status": "unknown",
+    "notes": "Vollständig erfundener Demokunde",
+    "url": null,
+    "first_order_date": "2025-03-22",
+    "order_count": 6,
+    "revenue_netto": 10380.0,
+    "revenue_brutto": 12352.2,
+    "last_order_date": "2026-09-18",
+    "products": [
+      "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+    ],
+    "product_types": {},
+    "sha_version": null,
+    "sha_version_auto": null,
+    "sha_version_override": null,
+    "order_history": [
+      {
+        "id": "order-demo-r-2026-09-3",
+        "external_order_id": "demo-r-2026-09-3",
+        "order_number": "demo-r-2026-09-3",
+        "date": "2026-09-18",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 3398.64,
+        "currency": "EUR",
+        "product_version": null
+      },
+      {
+        "id": "order-demo-r-2025-03-4",
+        "external_order_id": "demo-r-2025-03-4",
+        "order_number": "demo-r-2025-03-4",
+        "date": "2025-03-22",
+        "status": "completed",
+        "paid": true,
+        "products": [
+          "{'name': 'Onlinekurse Gestaltung', 'quantity': 10}"
+        ],
+        "total_brutto": 2081.31,
+        "currency": "EUR",
+        "product_version": null
+      }
+    ],
+    "testimonials": [],
+    "review_history": []
+  }
+}

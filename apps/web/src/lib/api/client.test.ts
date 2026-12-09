@@ -32,7 +32,7 @@ describe('Demo-Client', () => {
     const { apiClient } = await import('./client')
     const vendors = await apiClient.get<Array<{ name: string }>>('/vendors?year=2026')
     expect(vendors.length).toBeGreaterThan(0)
-    expect(vendors.some(v => v.name.includes('Demo'))).toBe(true)
+    expect(vendors.some(v => v.name.includes('Beispiel'))).toBe(true)
     const a = await apiClient.get('/tax-report/belegliste?year=2026&month=1')
     const b = await apiClient.get('/tax-report/belegliste?month=1&year=2026')
     expect(a).toEqual(b)
@@ -43,7 +43,7 @@ describe('Demo-Client', () => {
     '/vendors?year=2026&date_from=2026-01-01&date_to=2026-12-31',
     '/invoices?year=2026&state=active',
     '/customers?year=2026&limit=5000&sort=last_order_date&direction=desc',
-    '/expenses?vendor_id=v-01&year=2026&limit=100',
+    '/expenses?vendor_id=demo-v-1&year=2026&limit=100',
     '/bookings?year=2026&status=matched',
     '/belegpruefung/faelle?limit=1000',
   ])('deckt die Standardauswahl der Seite ab: %s', async path => {

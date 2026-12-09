@@ -2,8 +2,8 @@
   "status": 200,
   "body": {
     "open_vendors": [],
-    "total_belege": 2,
-    "resolved_belege": 2,
+    "total_belege": 0,
+    "resolved_belege": 0,
     "open_belege": 0
   }
 }

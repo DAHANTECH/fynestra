@@ -4,7 +4,9 @@ import {
   RefreshCw, X, Maximize2, ChevronDown,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api/client'
+import { geschaeftsverlaufDaten, geschaeftsverlaufJahre, type GeschaeftsverlaufDaten } from './geschaeftsverlaufDaten'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useTheme } from '@/app/providers/ThemeProvider'
 import { useOverviewQuery } from '@/lib/api/overview'
@@ -1664,8 +1666,8 @@ export function chartFrameSource(view: ChartView, modal = false) {
     : `${CHART_BASE}/_Cockpit_Steuerquote_final_v2.html#embed`
 }
 
-export function chartBridgePayload(year: Year, theme: ChartThemePayload) {
-  return { cwYear: year, cwTheme: theme }
+export function chartBridgePayload(year: Year, theme: ChartThemePayload, daten?: GeschaeftsverlaufDaten) {
+  return { cwYear: year, cwTheme: theme, ...(daten ? { cwData: daten } : {}) }
 }
 
 function ChartFrame({
@@ -1681,6 +1683,16 @@ function ChartFrame({
   const { accent, isDark } = useTheme()
   const [frameHeight, setFrameHeight] = useState(view === 'gv' ? 620 : 560)
   const src = chartFrameSource(view, modal)
+  const chartYears = geschaeftsverlaufJahre(YEARS, year)
+  const chartData = useQueries({
+    queries: view === 'gv' ? chartYears.map(chartYear => ({
+      queryKey: ['finance-cockpit', 'summary', chartYear],
+      queryFn: ({ signal }: { signal: AbortSignal }) => apiClient.get<FinanceCockpitSummaryResponse>(
+        `/finance-cockpit/summary?year=${encodeURIComponent(chartYear)}`, signal),
+    })) : [],
+    combine: results => geschaeftsverlaufDaten(chartYears,
+      Object.fromEntries(results.map((result, index) => [chartYears[index], result.data]))),
+  })
 
   useEffect(() => {
     setFrameHeight(view === 'gv' ? 620 : 560)
@@ -1710,7 +1722,7 @@ function ChartFrame({
         chartHalo: token('--color-surface'),
         chartPoint: token('--color-surface'),
       }
-      frame.contentWindow?.postMessage(chartBridgePayload(year, theme), '*')
+      frame.contentWindow?.postMessage(chartBridgePayload(year, theme, view === 'gv' ? chartData : undefined), window.location.origin)
     }
     const scheduleSync = () => {
       sync()
@@ -1730,11 +1742,11 @@ function ChartFrame({
       timers.forEach(window.clearTimeout)
       animationFrames.forEach(cancelAnimationFrame)
     }
-  }, [accent, isDark, year, src])
+  }, [accent, isDark, year, src, view, chartData])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow) return
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== window.location.origin) return
       const nextHeight = Number(event.data?.cwChartHeight)
       if (!Number.isFinite(nextHeight) || nextHeight <= 0 || modal) return
       setFrameHeight(Math.max(360, Math.ceil(nextHeight)))
@@ -2705,7 +2717,9 @@ export default function FinanzCockpitPage() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (!event.data) return
+      if (event.origin !== window.location.origin || !event.data) return
+      const chartFrames = document.querySelectorAll<HTMLIFrameElement>('.fc-chart-iframe')
+      if (![...chartFrames].some(frame => frame.contentWindow === event.source)) return
       if (event.data.cwFullscreen) setModal('gv')
       if (event.data.cwYearFromModule && YEARS.includes(event.data.cwYearFromModule)) {
         changeGlobalYear(event.data.cwYearFromModule)

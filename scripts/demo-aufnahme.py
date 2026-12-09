@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import calendar
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+import fnmatch
 import hashlib
 import itertools
 import json
@@ -114,6 +115,9 @@ def query_variants(route, schema: dict, ids: dict) -> list[dict]:
     if 'zeitraum' in params:
         periods = [str(y) for y in YEARS] + [f'{y}-Q{q}' for y in YEARS for q in range(1, 5)]
         periods += [f'{y}-{m:02}' for y in YEARS for m in range(1, 13)]
+        pattern = params['zeitraum']['schema'].get('pattern')
+        if pattern:
+            periods = [p for p in periods if re.fullmatch(pattern, p)]
         variants = [{'zeitraum': p} for p in periods]
         variants += [{'zeitraum': p, 'monat_aus_quartal': 'true'} for p in periods if re.fullmatch(r'\d{4}-\d{2}', p)]
     if 'monat' in params:
@@ -171,26 +175,29 @@ def concrete_paths(route, ids: dict) -> list[str]:
         values = ids['invoice']
     elif path.startswith('/api/customers/'):
         values = ids['customer']
+    elif path.startswith('/api/receipts/'):
+        values = ids['receipt']
+    elif path.startswith('/api/belegpruefung/faelle/'):
+        values = ids['case']
     elif path.startswith('/api/einnahmen-klaerung/'):
         values = ids['income']
     else:
-        # Seed enthält keine DATEV-Arbeitslisten, Belegprüffälle oder Belegdateien.
+        # Kein belegter Schlüssel für weitere externe Arbeitslisten oder Dateien.
         return []
     if len(names) != 1:
         return []
     return [path.replace('{' + names[0] + '}', quote(value, safe='')) for value in values]
 
 
-def main() -> None:
-    for required in (SEED, WEB / 'node_modules/typescript/lib/typescript.js', API / 'app/main.py'):
-        if not required.is_file():
-            raise FileNotFoundError(f'Benötigte Eingabedatei fehlt: {required.relative_to(ROOT)}')
-    if not list((API / 'migrations').glob('*.sql')):
-        raise FileNotFoundError('Keine Migrationen vorhanden')
-    prefixes = frontend_paths()
+@contextmanager
+def isolated_demo():
+    """Aufnahme und Abnahmetest nutzen dieselbe abgeschottete DB samt Migrationen.
+
+    In einem frischen Prozess vor dem ersten App-Import aufrufen. Netzwerk,
+    Produktiv-DBs, .env und Zugriffe auf private Ablagen sind technisch gesperrt.
+    """
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(API))
-    from fastapi.testclient import TestClient
     from pydantic_settings.sources import DotEnvSettingsSource
 
     with tempfile.TemporaryDirectory(prefix='fynestra-demo-') as temporary:
@@ -250,74 +257,122 @@ def main() -> None:
                 raise RuntimeError('Demo-Isolation fehlgeschlagen')
             asyncio.run(init_db())
             with sqlite3.connect(settings.db_path) as db:
+                db.execute('PRAGMA foreign_keys = ON')
                 db.executescript(SEED.read_text(encoding='utf-8'))
                 ids = {
                     'vendor': [r[0] for r in db.execute('SELECT id FROM vendor')],
                     'customer': [r[0] for r in db.execute('SELECT id FROM customer')],
-                    'income': [r[0] for r in db.execute("SELECT id FROM belegtransaktion WHERE type='income'")],
+                    'income': [r[0] for r in db.execute("SELECT id FROM belegtransaktion WHERE type='income' AND tax_rate_id IS NULL")],
+                    'receipt': [r[0] for r in db.execute('SELECT id FROM receipt')],
+                    'case': [r[0] for r in db.execute('SELECT id FROM beleg_pruefung_fall')],
                     'invoice': [r[0] for r in db.execute("SELECT id FROM belegtransaktion WHERE type='income' AND source='manual'")],
                 }
-            schema = app.openapi()['paths']
-            routes = [r for r in app.routes if 'GET' in getattr(r, 'methods', set()) and any(
-                r.path == '/api' + prefix or (prefix.endswith('/') and r.path.startswith('/api' + prefix))
-                for prefix in prefixes)]
-            unmatched = [p for p in prefixes if not any(r.path == '/api' + p or
-                         (p.endswith('/') and r.path.startswith('/api' + p)) for r in routes)]
-            if unmatched:
-                raise ValueError(f'Frontend-Pfade ohne GET-Route: {unmatched}')
-            requests = set()
-            omitted = {}
-            for route in routes:
-                if '/oauth/' in route.path or '/source-search' in route.path:
-                    omitted[route.path] = 'Externe Anmeldung oder Suche in der Demo deaktiviert'
-                    continue
-                paths = concrete_paths(route, ids)
-                if not paths:
-                    omitted[route.path] = 'Kein zugehöriger Datensatz im Demo-Seed'
-                    continue
-                for path, query in itertools.product(paths, query_variants(route, schema[route.path]['get'], ids)):
-                    requests.add(path + ('?' + urlencode(sorted(query.items())) if query else ''))
+            yield app, settings.db_path, ids, violations
 
-            index, payloads, errors = {}, {}, {}
-            with TestClient(app, raise_server_exceptions=False) as client:
-                for number, path in enumerate(sorted(requests), 1):
-                    response = client.get(path, follow_redirects=False)
-                    key = 'GET ' + path.removeprefix('/api')
-                    mime = response.headers.get('content-type', '')
-                    suffix = 'pdf' if mime.startswith('application/pdf') else 'xml' if 'xml' in mime else 'json'
-                    if response.status_code >= 400:
-                        errors[key] = response.status_code
-                    if suffix == 'json':
-                        try:
-                            body = response.json()
-                        except ValueError:
-                            body = {'detail': 'Demo: Diese Ansicht ist mit dem mitgelieferten Seed nicht verfügbar'}
-                        if response.status_code >= 500:
-                            body = {'detail': 'Demo: Diese Ansicht ist mit dem mitgelieferten Seed nicht verfügbar'}
-                        # Nur temporäre Laufzeitpfade normalisieren, Geschäftswerte bleiben unverändert.
-                        text = json.dumps({'status': response.status_code, 'body': body}, ensure_ascii=False, indent=2)
-                        text = text.replace(str(data), '/demo')
-                        content = (text + '\n').encode()
-                    else:
-                        content = response.content
-                    filename = hashlib.sha256(key.encode()).hexdigest()[:24] + '.' + suffix
-                    index[key] = filename
-                    payloads[filename] = content
-                    if number % 100 == 0:
-                        print(f'{number}/{len(requests)} GET-Antworten aufgenommen', flush=True)
-            if violations:
-                raise RuntimeError('Aufnahme wegen einer verletzten Isolationsgrenze verworfen: ' + ', '.join(sorted(set(violations))))
-            # Erst nach vollständiger Aufnahme ausgeben; bestehende fremde Dateien nie löschen.
-            OUTPUT.mkdir(parents=True, exist_ok=True)
-            for filename, content in payloads.items():
-                (OUTPUT / filename).write_bytes(content)
-            (OUTPUT / 'index.json').write_text(json.dumps(index, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-            (OUTPUT / 'aufnahme.json').write_text(json.dumps({
-                'frontend_prefixes': prefixes, 'get_routes': [r.path for r in routes],
-                'nicht_aufgezeichnet': omitted, 'fehlerantworten': errors,
-                'jahre': YEARS, 'quelle': 'Migrationen und data/demo/seed_v2.sql',
-            }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-            print(f'{len(index)} Antworten, {len(errors)} klare Fehlerantworten, {len(omitted)} Pfade ohne Seed-Datensatz oder externen Zugriff.')
+
+def main() -> None:
+    for required in (SEED, WEB / 'node_modules/typescript/lib/typescript.js', API / 'app/main.py'):
+        if not required.is_file():
+            raise FileNotFoundError(f'Benötigte Eingabedatei fehlt: {required.relative_to(ROOT)}')
+    if not list((API / 'migrations').glob('*.sql')):
+        raise FileNotFoundError('Keine Migrationen vorhanden')
+    # Bestehende Freigaben nur lesen; keine neuen Binär-Ausnahmen hinzufügen.
+    pdf_allow = [line[5:] for line in (ROOT / '.leak-allow').read_text(encoding='utf-8').splitlines()
+                 if line.startswith('pfad:')]
+    prefixes = frontend_paths()
+    from fastapi.testclient import TestClient
+
+    with isolated_demo() as (app, db_path, ids, violations):
+        data = db_path.parent.parent
+        schema = app.openapi()['paths']
+        routes = [r for r in app.routes if 'GET' in getattr(r, 'methods', set()) and any(
+            r.path == '/api' + prefix or (prefix.endswith('/') and r.path.startswith('/api' + prefix))
+            for prefix in prefixes)]
+        unmatched = [p for p in prefixes if not any(r.path == '/api' + p or
+                     (p.endswith('/') and r.path.startswith('/api' + p)) for r in routes)]
+        if unmatched:
+            raise ValueError(f'Frontend-Pfade ohne GET-Route: {unmatched}')
+        requests = set()
+        omitted = {}
+        for route in routes:
+            if '/oauth/' in route.path or '/source-search' in route.path:
+                omitted[route.path] = 'Externe Anmeldung oder Suche in der Demo deaktiviert'
+                continue
+            paths = concrete_paths(route, ids)
+            if not paths:
+                omitted[route.path] = 'Kein zugehöriger Datensatz im Demo-Seed'
+                continue
+            for path, query in itertools.product(paths, query_variants(route, schema[route.path]['get'], ids)):
+                requests.add(path + ('?' + urlencode(sorted(query.items())) if query else ''))
+
+        index, payloads, errors = {}, {}, {}
+        with TestClient(app, raise_server_exceptions=False) as client:
+            for number, path in enumerate(sorted(requests), 1):
+                response = client.get(path, follow_redirects=False)
+                key = 'GET ' + path.removeprefix('/api')
+                mime = response.headers.get('content-type', '')
+                suffix = 'pdf' if mime.startswith('application/pdf') else 'xml' if 'xml' in mime else 'json'
+                if suffix == 'pdf':
+                    pdf_name = hashlib.sha256(key.encode()).hexdigest()[:24] + '.pdf'
+                    relative = 'apps/web/public/demo-daten/' + pdf_name
+                    if not any(fnmatch.fnmatch(relative, pattern) for pattern in pdf_allow):
+                        omitted[key] = 'PDF nicht aufgezeichnet: kein freigegebener Binärpfad in .leak-allow'
+                        continue
+                if response.status_code >= 400:
+                    errors[key] = response.status_code
+                if suffix == 'json':
+                    try:
+                        body = response.json()
+                    except ValueError:
+                        body = {'detail': 'Demo: Diese Ansicht ist mit dem mitgelieferten Seed nicht verfügbar'}
+                    if response.status_code >= 500:
+                        body = {'detail': 'Demo: Diese Ansicht ist mit dem mitgelieferten Seed nicht verfügbar'}
+                    # Nur temporäre Laufzeitpfade normalisieren, Geschäftswerte bleiben unverändert.
+                    text = json.dumps({'status': response.status_code, 'body': body}, ensure_ascii=False, indent=2)
+                    text = text.replace(str(data), '/demo')
+                    content = (text + '\n').encode()
+                else:
+                    content = response.content
+                filename = hashlib.sha256(key.encode()).hexdigest()[:24] + '.' + suffix
+                index[key] = filename
+                payloads[filename] = content
+                if number % 100 == 0:
+                    print(f'{number}/{len(requests)} GET-Antworten aufgenommen', flush=True)
+        if violations:
+            raise RuntimeError('Aufnahme wegen einer verletzten Isolationsgrenze verworfen: ' + ', '.join(sorted(set(violations))))
+        # Löschumfang: nur nicht mehr erzeugte Hash-Dateien aus dem alten Index.
+        # ok_-Dateien, fremde Dateien und Symlinks bleiben geschützt. Erst nach
+        # vollständiger Aufnahme ersetzen, damit ein Abbruch den Bestand erhält.
+        old_index = OUTPUT / 'index.json'
+        previous = json.loads(old_index.read_text(encoding='utf-8')) if old_index.exists() else {}
+        obsolete = sorted(set(previous.values()) - set(payloads))
+        for filename in obsolete:
+            if not re.fullmatch(r'[0-9a-f]{24}\.(json|pdf|xml)', filename):
+                raise ValueError(f'Nicht erzeugter Dateiname im alten Index: {filename}')
+            target = OUTPUT / filename
+            if target.is_symlink():
+                raise ValueError(f'Symlink statt Demo-Antwort: {filename}')
+        print(f'{len(obsolete)} veraltete, zuvor erzeugte Antworten werden entfernt.', flush=True)
+        OUTPUT.mkdir(parents=True, exist_ok=True)
+        for filename, content in payloads.items():
+            (OUTPUT / filename).write_bytes(content)
+        (OUTPUT / 'index.json').write_text(json.dumps(index, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        (OUTPUT / 'aufnahme.json').write_text(json.dumps({
+            'frontend_prefixes': prefixes, 'get_routes': [r.path for r in routes],
+            'nicht_aufgezeichnet': omitted, 'fehlerantworten': errors,
+            'jahre': YEARS, 'quelle': 'Migrationen und data/demo/seed_v2.sql',
+            'datenstand': '2026-11-30',
+            'bekannte_grenzen': [
+                'Die Steuerquote ist eine eingebettete HTML-Datei mit festen Beispielwerten, ohne API-Anbindung.',
+                'EÜR und BWA sind Platzhalter im Anwendungscode.',
+                'Externe Originalbelege, DATEV-Arbeitslisten und Fristenquelle sind nicht Teil des SQL-Seeds.',
+                'Rechnungs-PDFs nur für die zwei bereits in .leak-allow freigegebenen Beispielpfade.',
+                'Cockpit-Umsatz umfasst nur Onlinekurse mit interner Quelle woocommerce; manuelle Webdesign-Rechnungen stehen separat.',
+            ],
+        }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        for filename in obsolete:
+            (OUTPUT / filename).unlink(missing_ok=True)
+        print(f'{len(index)} Antworten, {len(errors)} klare Fehlerantworten, {len(omitted)} Pfade ohne Seed-Datensatz oder externen Zugriff.')
 
 
 if __name__ == '__main__':

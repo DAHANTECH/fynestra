@@ -3,99 +3,99 @@
   "body": {
     "year": 2026,
     "source": "woocommerce",
-    "total_brutto": 0.0,
-    "total_netto": 0.0,
-    "total_ust_amount": 0.0,
-    "total_orders": 0,
-    "total_quantity": 0.0,
+    "total_brutto": 59619.0,
+    "total_netto": 50100.0,
+    "total_ust_amount": 9519.0,
+    "total_orders": 22,
+    "total_quantity": 220.0,
     "months": [
       {
         "month": 1,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 4462.5,
+        "netto": 3750.0,
+        "ust_amount": 712.5,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 2,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 4730.25,
+        "netto": 3975.0,
+        "ust_amount": 755.25,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 3,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 5533.5,
+        "netto": 4650.0,
+        "ust_amount": 883.5,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 4,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 5176.5,
+        "netto": 4350.0,
+        "ust_amount": 826.5,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 5,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 5801.25,
+        "netto": 4875.0,
+        "ust_amount": 926.25,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 6,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 5444.25,
+        "netto": 4575.0,
+        "ust_amount": 869.25,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 7,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 4194.75,
+        "netto": 3525.0,
+        "ust_amount": 669.75,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 8,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 4551.75,
+        "netto": 3825.0,
+        "ust_amount": 726.75,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 9,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 6069.0,
+        "netto": 5100.0,
+        "ust_amount": 969.0,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 10,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 6515.25,
+        "netto": 5475.0,
+        "ust_amount": 1040.25,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 11,
-        "brutto": 0.0,
-        "netto": 0.0,
-        "ust_amount": 0.0,
-        "orders": 0,
-        "quantity": 0.0
+        "brutto": 7140.0,
+        "netto": 6000.0,
+        "ust_amount": 1140.0,
+        "orders": 2,
+        "quantity": 20.0
       },
       {
         "month": 12,
@@ -106,19 +106,115 @@
         "quantity": 0.0
       }
     ],
-    "products": [],
+    "products": [
+      {
+        "label": "Onlinekurs Gestaltung",
+        "quantity": 220.0,
+        "brutto": 59619.0,
+        "netto": 50100.0,
+        "orders": 22
+      }
+    ],
     "monthly_products": {
-      "1": [],
-      "2": [],
-      "3": [],
-      "4": [],
-      "5": [],
-      "6": [],
-      "7": [],
-      "8": [],
-      "9": [],
-      "10": [],
-      "11": [],
+      "1": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 4462.5,
+          "netto": 3750.0,
+          "orders": 2
+        }
+      ],
+      "2": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 4730.25,
+          "netto": 3975.0,
+          "orders": 2
+        }
+      ],
+      "3": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 5533.5,
+          "netto": 4650.0,
+          "orders": 2
+        }
+      ],
+      "4": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 5176.5,
+          "netto": 4350.0,
+          "orders": 2
+        }
+      ],
+      "5": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 5801.25,
+          "netto": 4875.0,
+          "orders": 2
+        }
+      ],
+      "6": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 5444.25,
+          "netto": 4575.0,
+          "orders": 2
+        }
+      ],
+      "7": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 4194.75,
+          "netto": 3525.0,
+          "orders": 2
+        }
+      ],
+      "8": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 4551.75,
+          "netto": 3825.0,
+          "orders": 2
+        }
+      ],
+      "9": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 6069.0,
+          "netto": 5100.0,
+          "orders": 2
+        }
+      ],
+      "10": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 6515.25,
+          "netto": 5475.0,
+          "orders": 2
+        }
+      ],
+      "11": [
+        {
+          "label": "Onlinekurs Gestaltung",
+          "quantity": 20.0,
+          "brutto": 7140.0,
+          "netto": 6000.0,
+          "orders": 2
+        }
+      ],
       "12": []
     }
   }

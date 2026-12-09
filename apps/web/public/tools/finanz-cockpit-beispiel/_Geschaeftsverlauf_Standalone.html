@@ -1,82 +1,360 @@
-<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geschäftsverlauf · Beispieldaten</title>
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geschäftsverlauf - Standalone</title>
 <style>
-:root { color-scheme: light dark; --text: #263238; --bg: #fff; --border: #bbb; --accent: #52707c; }
-body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; color: var(--text); background: var(--bg); }
-h1 { margin: 0 0 8px; font-size: 18px; }
-p { line-height: 1.5; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: 10px 0; text-align: left; border-bottom: 1px solid var(--border); }
-td:last-child, th:last-child { text-align: right; }
-.bar { height: 12px; background: var(--accent); margin: 6px 0; }
-</style>
-</head>
+:root{
+  --accent:#B57FB0; --accent-hover:#9b5f90; --accent-bg:rgba(181,127,176,.12);
+  --bg:#f3f4f6; --card:#fff; --border:#e5e7eb; --soft:#f1f2f4;
+  --text:#111827; --muted:#6b7280; --faint:#9ca3af;
+  --green:#10b981; --greenDark:#047857; --red:#ef4444; --chart-grid:#f1f2f4; --chart-axis:#9ca3af; --chart-halo:#fff; --chart-point:#fff;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;line-height:1.4;-webkit-font-smoothing:antialiased;padding:18px}
+.wrap{max-width:880px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:15px 17px}
+.cardhd{display:flex;align-items:flex-start;gap:10px}
+h3{font-size:14px;font-weight:800;margin:0}
+.csub{font-size:9.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin:2px 0 9px}
+.fsbtn{flex-shrink:0;font-size:10px;font-weight:600;color:var(--accent-hover);background:var(--card);border:1px solid var(--border);border-radius:7px;padding:5px 9px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.fsbtn:hover{border-color:var(--accent)}
+.fsbtn svg{width:12px;height:12px}
+.ovh{display:flex;gap:20px;margin:6px 0 10px;align-items:center}
+.ovh .ertragblk{display:none;margin-left:auto;border:1.5px solid var(--greenDark);border-radius:9px;padding:4px 13px;background:var(--card)}
+.ovh .ertragblk.on{display:block}
+.ovh .ertragblk .v{color:var(--greenDark)}
+.ovh .blk .l{font-size:10.5px;color:var(--muted);font-weight:600}
+.ovh .blk .l .d{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+.ovh .blk .v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap}
+.ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--border);border-radius:7px;padding:2px}
+.seg button{border:none;background:none;font-family:inherit;font-size:10.5px;font-weight:600;color:var(--faint);padding:4px 11px;border-radius:5px;cursor:pointer}
+.seg button.on{background:var(--accent-hover);color:#fff}
+.yr{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--border);border-radius:7px;padding:3px 6px;background:var(--card)}
+.yr button{width:20px;height:20px;border:1px solid var(--border);background:var(--card);border-radius:5px;cursor:pointer;color:var(--muted);font-size:12px;line-height:1;padding:0}
+.yr button:hover:not(:disabled){border-color:var(--accent);color:var(--accent-hover)}
+.yr button:disabled{opacity:.3;cursor:default}
+.yr #yLbl{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none;border:1px solid var(--border);border-radius:7px;padding:4px 10px;background:var(--card)}
+.chk input{accent-color:var(--accent-hover);cursor:pointer;margin:0}
+.chtype{display:inline-flex;align-items:center;justify-content:center;width:30px;height:26px;border:1px solid var(--border);background:var(--card);border-radius:7px;cursor:pointer;color:var(--muted);padding:0}
+.chtype:hover{border-color:var(--accent);color:var(--accent-hover)}
+.chtype svg{width:15px;height:15px}
+.basis{font-size:10px;color:var(--faint);margin-left:auto}
+.chartwrap{position:relative}
+svg.chart{width:100%;aspect-ratio:8/4.4;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--card);font-size:10px;line-height:1.5;padding:6px 9px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);opacity:0;transition:opacity .1s;white-space:nowrap;z-index:6;transform:translate(-50%,-115%)}
+.tip .tl{font-weight:700;margin-bottom:3px}
+.tip .tr{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.tip .tr i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+.tip .tr b{font-variant-numeric:tabular-nums}
+.guide{position:absolute;top:0;bottom:24px;width:1px;background:var(--accent);opacity:0;pointer-events:none}
+.leg{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:9px;padding-top:9px;border-top:1px solid var(--soft);font-size:10px;color:var(--muted)}
+.leg .tog{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;transition:opacity .12s}
+.leg .tog:hover{border-color:var(--accent)}
+.leg .tog.off{opacity:.42}
+.leg .tog b{font-weight:600;color:var(--text)}
+.leg .cb{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border:1.5px solid var(--accent-hover);border-radius:3px;font-size:9px;color:#fff;font-weight:800;line-height:1}
+.leg .cb.on{background:var(--accent-hover)}
+.leg .ex{color:var(--faint);margin-left:2px}
+.note{margin-top:11px;font-size:10.5px;color:var(--muted);background:var(--soft);border:1px solid var(--border);border-radius:8px;padding:9px 11px;line-height:1.5}
+.note b{color:var(--text)}
+
+body.embed{padding:0;background:var(--card)}
+body.embednofs .fsbtn{display:none}
+body.embed .card{border:none;border-radius:0}
+body.embed .cardhd{display:none}
+body.embed .ovh{margin-top:0}
+
+
+body.embed .ovh{gap:12px;flex-wrap:wrap}
+body.embed .ovh .blk .v{font-size:15px}
+body.embed .ovh .blk .l{font-size:9.5px}
+body.embed .ovh .ertragblk{padding:3px 9px}
+body.embed h3{font-size:13px}
+body.embed .csub{margin-bottom:6px}
+.tog{font:inherit;background:var(--card);color:var(--text)}
+:fullscreen{background:var(--card);overflow:auto}
+:fullscreen .wrap{max-width:none}
+@media(max-width:480px){body{padding:0}.card{padding:8px}.ovh{flex-wrap:wrap;gap:8px}.ovh .blk .v{font-size:15px}.ovh .ertragblk{margin-left:0}.seg button{padding:4px 8px}}
+</style></head>
 <body>
-<h1>Geschäftsverlauf <span id="year"></span></h1>
-<p><strong>Erfundene Beispieldaten.</strong> Diese Ansicht enthält keine Zahlen deines Unternehmens.</p>
-<table aria-label="Geschäftsverlauf mit erfundenen Beispieldaten">
-<thead><tr><th>Position</th><th>Betrag</th></tr></thead>
-<tbody id="values"></tbody>
-</table>
-<p id="note"></p>
+<div class="wrap">
+  <div class="card">
+    <div class="cardhd">
+      <div style="flex:1"><h3>Geschäftsverlauf</h3><div class="csub" id="csub"></div></div>
+      <button class="fsbtn" onclick="fsOpen()" title="Vollbild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Vollbild</button>
+    </div>
+
+    <div class="ovh" id="ovh">
+      <div class="blk"><div class="l"><span class="d" style="background:var(--green)"></span><span id="lblEin">Einnahmen</span> <span id="ovScope" style="color:var(--faint);font-weight:700"></span></div><div class="v" id="ovEin">-</div></div>
+      <div class="blk"><div class="l"><span class="d" style="background:var(--red)"></span><span id="lblAus">Ausgaben</span></div><div class="v" id="ovAus">-</div></div>
+      <div class="blk"><div class="l"><span class="d" style="background:var(--greenDark)"></span><span id="lblGew">Gewinn</span></div><div class="v" id="ovGew">-</div></div>
+      <div class="blk ertragblk" id="ertragBlk"><div class="l"><span class="d" style="background:var(--greenDark)"></span>Geschäftsgewinn <span id="ertragYr" style="color:var(--faint);font-weight:700"></span></div><div class="v" id="ovErtrag">-</div></div>
+    </div>
+
+    <div class="ctrl">
+      <span class="seg"><button id="m-monate" class="on" onclick="setMode('monate')">Monate</button><button id="m-quartale" onclick="setMode('quartale')">Quartale</button><button id="m-jahre" onclick="setMode('jahre')">Jahre</button></span>
+      <span class="yr" id="yrBox"><button id="yPrev" aria-label="Vorheriges Jahr" onclick="stepYear(-1)">‹</button><span id="yLbl">-</span><button id="yNext" aria-label="Nächstes Jahr" onclick="stepYear(1)">›</button></span>
+      <span style="margin-left:auto;display:inline-flex;gap:8px;align-items:center">
+        <label class="chk"><input type="checkbox" id="nettoChk" onchange="setSteuer(this.checked?'nach':'vor')"> Nach Steuern</label>
+        <button class="chtype" id="chTypeBtn" onclick="toggleType()" title="Balken/Linie umschalten"></button>
+      </span>
+    </div>
+
+    <div class="chartwrap">
+      <svg role="img" aria-label="Geschäftsverlauf" class="chart" id="chart" viewBox="0 0 800 440" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="guide" id="guide"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="leg" id="leg"></div>
+    <div class="note" id="note"></div>
+
+  </div>
+</div>
+
 <script>
 'use strict';
-const kind = 'business';
-// Unabhängig erfundene Jahreswerte: Umsatz, Ausgaben, Steuerbetrag.
-const examples = {
-  2023: [180000, 125000, 11000],
-  2024: [210000, 145000, 15600],
-  2025: [240000, 160000, 20000],
-  2026: [270000, 175000, 24700],
-};
-const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-function render(year) {
-  const data = examples[year];
-  document.getElementById('year').textContent = String(year);
-  const body = document.getElementById('values');
-  body.replaceChildren();
-  if (!data) {
-    document.getElementById('note').textContent = 'Für dieses Jahr sind keine Beispieldaten hinterlegt.';
-    return;
-  }
-  const [revenue, expenses, tax] = data;
-  const profit = revenue - expenses;
-  const rows = kind === 'business'
-    ? [['Umsatz', revenue], ['Ausgaben', expenses], ['Ergebnis vor Steuern', profit]]
-    : [['Ergebnis vor Steuern', profit], ['Beispiel-Steuerbetrag', tax], ['Ergebnis nach Steuern', profit - tax]];
-  for (const [label, value] of rows) {
-    const row = document.createElement('tr');
-    const name = document.createElement('td');
-    const amount = document.createElement('td');
-    const bar = document.createElement('div');
-    name.textContent = label;
-    amount.textContent = money.format(value);
-    bar.className = 'bar';
-    bar.style.width = `${100 * value / rows[0][1]}%`;
-    name.append(bar);
-    row.append(name, amount);
-    body.append(row);
-  }
-  document.getElementById('note').textContent = kind === 'tax'
-    ? `Beispielquote: ${(tax / profit * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %. Keine Steuerberechnung.`
-    : 'Alle Beträge sind frei erfunden und dienen nur zur Veranschaulichung.';
-  if (parent !== window) parent.postMessage({ cwChartHeight: document.documentElement.scrollHeight }, location.origin);
+var JAHR = {}, FLUSS = {}, YEARS = [];
+var MLAB = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+var GREEN = 'var(--green)', GREEN_D = 'var(--greenDark)', RED = 'var(--red)', GRID = 'var(--chart-grid)', AXIS = 'var(--chart-axis)', HALO = 'var(--chart-halo)', POINT = 'var(--chart-point)';
+var st = { mode: 'monate', year: null, type: 'line', steuer: 'vor', show: { ein: true, aus: true, gewinn: true } };
+var CT = null;
+var money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+var compact = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 });
+function finite(v) { return typeof v === 'number' && Number.isFinite(v); }
+function amount(v) { return finite(v) ? money.format(v) : 'Keine Daten'; }
+function gcol(v) { return v >= 0 ? GREEN_D : RED; }
+function sum(a) { return a.length && a.every(finite) ? a.reduce(function(x, y) { return x + y; }, 0) : null; }
+function quarters(a) { var q = []; for (var i = 0; i < a.length; i += 3) q.push(sum(a.slice(i, i + 3))); return q; }
+function gew(y) {
+  var d = JAHR[y];
+  if (!d || !finite(d.gewinn)) return null;
+  return st.steuer === 'nach' ? (finite(d.steuer) ? d.gewinn - d.steuer : null) : d.gewinn;
 }
-window.addEventListener('message', event => {
-  if (event.source !== parent || event.origin !== location.origin) return;
-  const data = event.data;
-  if (!data || typeof data !== 'object') return;
-  for (const key of ['text', 'bg', 'border', 'accent']) {
-    const value = data.cwTheme?.[key];
-    if (typeof value === 'string' && CSS.supports('color', value)) document.documentElement.style.setProperty(`--${key}`, value);
+function setMode(m) {
+  st.mode = m;
+  ['monate', 'quartale', 'jahre'].forEach(function(x) { document.getElementById('m-' + x).classList.toggle('on', m === x); });
+  render();
+}
+function stepYear(d) {
+  var i = YEARS.indexOf(st.year) + d;
+  if (i < 0 || i >= YEARS.length) return;
+  st.year = YEARS[i]; render();
+  if (parent !== window) parent.postMessage({ cwYearFromModule: st.year }, location.origin);
+}
+var BAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+var LINE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 4 8-9"/></svg>';
+function toggleType() { st.type = st.type === 'line' ? 'bar' : 'line'; render(); }
+function setSteuer(m) { st.steuer = m; render(); }
+function toggleSeries(k) {
+  if (st.show[k] && Object.values(st.show).filter(Boolean).length <= 1) return;
+  st.show[k] = !st.show[k]; render();
+}
+var lastHeight = 0;
+function postHeight() {
+  if (parent === window) return;
+  var height = Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height);
+  if (height !== lastHeight) { lastHeight = height; parent.postMessage({ cwChartHeight: height }, location.origin); }
+}
+function hideTip() { document.getElementById('tip').style.opacity = '0'; document.getElementById('guide').style.opacity = '0'; }
+function render() {
+  hideTip(); CT = null;
+  var monatlich = st.mode !== 'jahre', y = st.year, d = JAHR[y], f = FLUSS[y];
+  var b = document.getElementById('chTypeBtn');
+  b.innerHTML = st.type === 'line' ? BAR_ICON : LINE_ICON;
+  b.title = st.type === 'line' ? 'Als Balken anzeigen' : 'Als Linie anzeigen';
+  b.setAttribute('aria-label', b.title);
+  document.getElementById('yLbl').textContent = y === null ? '-' : y;
+  document.getElementById('yPrev').disabled = YEARS.indexOf(y) <= 0;
+  document.getElementById('yNext').disabled = YEARS.indexOf(y) < 0 || YEARS.indexOf(y) >= YEARS.length - 1;
+  document.getElementById('nettoChk').disabled = monatlich || !YEARS.some(function(jahr) { return JAHR[jahr] && finite(JAHR[jahr].steuer); });
+  var einLbl = monatlich ? 'Zufluss' : 'Einnahmen (netto)';
+  var ausLbl = monatlich ? 'Abfluss' : 'Ausgaben (netto)';
+  var lineLbl = monatlich ? 'Konto-Veränderung' : (st.steuer === 'nach' ? 'Gewinn nach Steuern' : 'Gewinn vor Steuern');
+  document.getElementById('lblEin').textContent = einLbl;
+  document.getElementById('lblAus').textContent = ausLbl;
+  document.getElementById('lblGew').textContent = lineLbl;
+  document.getElementById('ovScope').textContent = y === null ? '' : y;
+  document.getElementById('csub').textContent = monatlich ? 'Kontofluss' : 'Geschäftsergebnis';
+  var labels = [], einA = [], ausA = [], lineA = [];
+  if (monatlich && f) {
+    einA = f.ein; ausA = f.aus;
+    if (st.mode === 'quartale') { einA = quarters(einA); ausA = quarters(ausA); labels = ['Q1', 'Q2', 'Q3', 'Q4'].slice(0, einA.length); }
+    else labels = MLAB.slice(0, einA.length);
+    lineA = einA.map(function(v, i) { return finite(v) && finite(ausA[i]) ? v - ausA[i] : null; });
+  } else if (!monatlich) {
+    labels = YEARS.map(String);
+    einA = YEARS.map(function(jahr) { return JAHR[jahr] ? JAHR[jahr].ein : null; });
+    ausA = YEARS.map(function(jahr) { return JAHR[jahr] ? JAHR[jahr].aus : null; });
+    lineA = YEARS.map(gew);
   }
-  if (Number.isInteger(data.cwYear)) render(data.cwYear);
+  var ein = monatlich ? sum(einA) : d && d.ein;
+  var aus = monatlich ? sum(ausA) : d && d.aus;
+  var gewinn = monatlich ? (finite(ein) && finite(aus) ? ein - aus : null) : gew(y);
+  [['ovEin', ein, 'ein'], ['ovAus', aus, 'aus'], ['ovGew', gewinn, 'gewinn']].forEach(function(item) {
+    var el = document.getElementById(item[0]); el.textContent = amount(item[1]); el.style.opacity = st.show[item[2]] ? '1' : '.35';
+  });
+  document.getElementById('ovGew').style.color = finite(gewinn) ? gcol(gewinn) : 'var(--muted)';
+  document.getElementById('ertragBlk').classList.toggle('on', monatlich && !!d);
+  document.getElementById('ertragYr').textContent = y === null ? '' : y;
+  document.getElementById('ovErtrag').textContent = amount(d && d.gewinn);
+  var note = monatlich ? 'Monate und Quartale zeigen den Kontofluss. Das Geschäftsergebnis steht in der Jahresansicht.' : 'Jahreswerte zeigen Nettoeinnahmen, Nettoausgaben und das Ergebnis aus der App.';
+  var bis = monatlich ? (f && f.ein.length < 12 ? f.ein.length : null) : d && d.teiljahr_bis;
+  if (monatlich && bis) note += ' Teiljahr bis ' + MONATE[bis - 1] + '.';
+  if (!monatlich) {
+    var teiljahre = YEARS.filter(function(jahr) { return JAHR[jahr] && JAHR[jahr].teiljahr_bis; });
+    if (teiljahre.length) note += ' ' + teiljahre.map(function(jahr) { return jahr + ': Teiljahr bis ' + MONATE[JAHR[jahr].teiljahr_bis - 1]; }).join('; ') + '.';
+    if (!d) note += ' Keine Jahresdaten für das gewählte Jahr.';
+    if (st.steuer === 'nach' && (!d || !finite(d.steuer))) note += ' Keine Steuerdaten für das gewählte Jahr.';
+  }
+  if (einA.concat(ausA, lineA).some(function(v) { return v === null; })) note += ' Fehlende Werte bleiben als Lücken sichtbar.';
+  var hasData = einA.concat(ausA, lineA).some(finite);
+  if (!hasData) {
+    var empty = !YEARS.length ? 'Noch keine Daten vorhanden' : monatlich ? 'Keine Bankdaten für dieses Jahr' : 'Keine Jahresdaten vorhanden';
+    document.getElementById('chart').innerHTML = '<text x="400" y="220" font-size="15" fill="' + AXIS + '" text-anchor="middle">' + empty + '</text>';
+    document.getElementById('leg').replaceChildren(); note = empty + '.';
+  } else drawChart(labels, einA, ausA, lineA, einLbl, ausLbl, lineLbl);
+  document.getElementById('note').textContent = note;
+  postHeight();
+}
+
+function drawChart(labels, einA, ausA, lineA, einLbl, ausLbl, lineLbl) {
+  var n = labels.length, W = 800, H = 440, pl = 58, pr = 18, pt = 34, pb = 30, cw = W - pl - pr, cht = H - pt - pb;
+  var sh = st.show, values = [];
+  if (sh.ein) values = values.concat(einA);
+  if (sh.aus) values = values.concat(ausA);
+  if (sh.gewinn) values = values.concat(lineA);
+  values = values.filter(finite);
+  var rawmax = Math.max.apply(null, values.concat([0])), rawmin = Math.min.apply(null, values.concat([0]));
+  var stepv = Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(rawmin), rawmax, 1))));
+  var mx = Math.ceil(rawmax / stepv * 1.08) * stepv || 1;
+  var mn = rawmin < 0 ? Math.floor(rawmin / stepv * 1.1) * stepv : 0;
+  function Xc(i) { return pl + (i + 0.5) * cw / n; }
+  function Xl(i) { return pl + (n <= 1 ? cw / 2 : i * cw / (n - 1)); }
+  function Y(v) { return pt + cht * (1 - (v - mn) / (mx - mn)); }
+  var X = st.type === 'bar' ? Xc : Xl, z = Y(0), s = '';
+  for (var g = 0; g <= 4; g++) {
+    var val = mn + (mx - mn) * g / 4, yy = Y(val);
+    s += '<line x1="' + pl + '" y1="' + yy + '" x2="' + (W - pr) + '" y2="' + yy + '" stroke="' + GRID + '"/>';
+    s += '<text x="' + (pl - 7) + '" y="' + (yy + 3) + '" font-size="10" fill="' + AXIS + '" text-anchor="end">' + compact.format(val) + '</text>';
+  }
+  if (mn < 0) s += '<line x1="' + pl + '" y1="' + z + '" x2="' + (W - pr) + '" y2="' + z + '" stroke="' + AXIS + '"/>';
+  function line(arr, color, profit, fill) {
+    var segments = [], segment = [];
+    arr.forEach(function(v, i) {
+      if (finite(v)) segment.push([X(i), Y(v)]);
+      else if (segment.length) { segments.push(segment); segment = []; }
+    });
+    if (segment.length) segments.push(segment);
+    segments.forEach(function(points) {
+      if (points.length < 2) return;
+      var pts = points.map(function(p) { return p.join(','); }).join(' ');
+      if (fill) s += '<polygon points="' + points[0][0] + ',' + z + ' ' + pts + ' ' + points[points.length - 1][0] + ',' + z + '" fill="' + color + '" opacity=".12"/>';
+      if (profit) s += '<polyline points="' + pts + '" fill="none" stroke="' + HALO + '" stroke-width="5" opacity=".6"/>';
+      s += '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round"/>';
+    });
+    arr.forEach(function(v, i) {
+      if (!finite(v)) return;
+      s += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="3" fill="' + (profit ? POINT : color) + '" stroke="' + (profit ? gcol(v) : color) + '" stroke-width="2"/>';
+      if (n <= 12) s += '<text x="' + X(i) + '" y="' + (Y(v) + (color === RED ? 14 : -9)) + '" font-size="9" fill="' + color + '" text-anchor="middle">' + compact.format(v) + '</text>';
+    });
+  }
+  if (st.type === 'bar') {
+    var series = [];
+    if (sh.ein) series.push([einA, GREEN]);
+    if (sh.aus) series.push([ausA, RED]);
+    var bw = Math.min(30, cw / n * (series.length === 2 ? .32 : .42)), gap = 4;
+    series.forEach(function(seriesItem, index) {
+      seriesItem[0].forEach(function(v, i) {
+        if (!finite(v)) return;
+        var x = Xc(i) - (series.length * bw + (series.length - 1) * gap) / 2 + index * (bw + gap);
+        s += '<rect x="' + x + '" y="' + Math.min(z, Y(v)) + '" width="' + bw + '" height="' + Math.abs(z - Y(v)) + '" rx="2.5" fill="' + seriesItem[1] + '"/>';
+        if (n <= 12) s += '<text x="' + (x + bw / 2) + '" y="' + (Y(v) + (v < 0 ? 13 : -4)) + '" font-size="8.5" fill="' + seriesItem[1] + '" text-anchor="middle">' + compact.format(v) + '</text>';
+      });
+    });
+  } else {
+    if (sh.ein) line(einA, GREEN, false, true);
+    if (sh.aus) line(ausA, RED, false, false);
+  }
+  if (sh.gewinn) line(lineA, GREEN_D, true, false);
+  labels.forEach(function(label, i) { s += '<text x="' + X(i) + '" y="' + (H - 9) + '" font-size="10.5" fill="' + AXIS + '" text-anchor="middle">' + label + '</text>'; });
+  document.getElementById('chart').innerHTML = s;
+  CT = { n: n, W: W, H: H, Yf: Y, centers: labels.map(function(_, i) { return X(i); }), labels: labels,
+    ein: einA, aus: ausA, line: lineA, einLbl: einLbl, ausLbl: ausLbl, lineLbl: lineLbl };
+  function tog(key, color, label) {
+    var on = sh[key];
+    return '<button type="button" class="tog' + (on ? '' : ' off') + '" aria-pressed="' + on + '" onclick="toggleSeries(\'' + key + '\')"><span class="cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><svg width="15" height="9"><line x1="0" y1="4.5" x2="15" y2="4.5" stroke="' + color + '" stroke-width="2.4"/></svg><b>' + label + '</b></button>';
+  }
+  document.getElementById('leg').innerHTML = tog('ein', GREEN, einLbl) + tog('aus', RED, ausLbl) + tog('gewinn', GREEN_D, lineLbl) + '<span class="ex">Werte in Euro</span>';
+}
+
+(function() {
+  var svg = document.getElementById('chart'), tip = document.getElementById('tip'), guide = document.getElementById('guide');
+  svg.addEventListener('pointermove', function(e) {
+    if (!CT || !CT.n) return;
+    var r = svg.getBoundingClientRect(); if (!r.width) return;
+    var vbX = (e.clientX - r.left) / r.width * CT.W, bi = 0, bd = Infinity;
+    for (var i = 0; i < CT.n; i++) { var dd = Math.abs(CT.centers[i] - vbX); if (dd < bd) { bd = dd; bi = i; } }
+    var rows = '', visible = [];
+    [[st.show.ein, CT.ein[bi], CT.einLbl, GREEN], [st.show.aus, CT.aus[bi], CT.ausLbl, RED], [st.show.gewinn, CT.line[bi], CT.lineLbl, GREEN_D]].forEach(function(item) {
+      if (!item[0]) return;
+      if (finite(item[1])) visible.push(item[1]);
+      rows += '<div class="tr"><span><i style="background:' + item[3] + '"></i>' + item[2] + '</span><b>' + amount(item[1]) + '</b></div>';
+    });
+    var pxX = CT.centers[bi] / CT.W * r.width, pxY = CT.Yf(Math.max.apply(null, visible.concat([0]))) / CT.H * r.height;
+    tip.innerHTML = '<div class="tl">' + CT.labels[bi] + '</div>' + rows;
+    var half = tip.offsetWidth / 2;
+    tip.style.left = Math.max(half, Math.min(r.width - half, pxX)) + 'px';
+    tip.style.top = Math.max(tip.offsetHeight * 1.2, pxY) + 'px'; tip.style.opacity = '1';
+    guide.style.left = pxX + 'px'; guide.style.opacity = '1';
+  });
+  svg.addEventListener('pointerleave', hideTip);
+})();
+function fsOpen() {
+  if (parent !== window) { parent.postMessage({ cwFullscreen: true }, location.origin); return; }
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function() {});
+}
+if (/embed/.test(location.hash)) document.body.classList.add('embed');
+if (/nofs/.test(location.hash)) document.body.classList.add('embednofs');
+if ('ResizeObserver' in window) new ResizeObserver(postHeight).observe(document.body);
+function applyCockpitTheme(t) {
+  if (!t || typeof t !== 'object') return;
+  var keys = { accent: 'accent', accentHover: 'accent-hover', accentBg: 'accent-bg', bg: 'bg', card: 'card', border: 'border', soft: 'soft', text: 'text', muted: 'muted', faint: 'faint', chartGrid: 'chart-grid', chartAxis: 'chart-axis', chartHalo: 'chart-halo', chartPoint: 'chart-point' };
+  Object.keys(keys).forEach(function(key) {
+    if (typeof t[key] === 'string' && CSS.supports('color', t[key])) document.documentElement.style.setProperty('--' + keys[key], t[key]);
+  });
+}
+function receiveData(data) {
+  JAHR = {}; FLUSS = {}; YEARS = [];
+  if (!data || !Array.isArray(data.years)) return;
+  YEARS = Array.from(new Set(data.years.filter(function(y) { return Number.isInteger(y) && y > 0; }))).sort(function(a, b) { return a - b; });
+  YEARS.forEach(function(y) {
+    var d = data.jahre && data.jahre[y], f = data.monate && data.monate[y];
+    if (d && typeof d === 'object') {
+      JAHR[y] = {};
+      ['ein', 'aus', 'gewinn', 'steuer'].forEach(function(k) { JAHR[y][k] = finite(d[k]) ? d[k] : null; });
+      JAHR[y].teiljahr_bis = Number.isInteger(d.teiljahr_bis) && d.teiljahr_bis > 0 && d.teiljahr_bis < 12 ? d.teiljahr_bis : null;
+    }
+    if (f && Array.isArray(f.ein) && Array.isArray(f.aus)) {
+      var length = Math.min(12, Math.max(f.ein.length, f.aus.length));
+      if (length) FLUSS[y] = { ein: Array.from({ length: length }, function(_, i) { return finite(f.ein[i]) ? f.ein[i] : null; }), aus: Array.from({ length: length }, function(_, i) { return finite(f.aus[i]) ? f.aus[i] : null; }) };
+    }
+  });
+  if (st.year === null && YEARS.length) st.year = YEARS[YEARS.length - 1];
+}
+window.addEventListener('message', function(event) {
+  if (event.source !== parent || event.origin !== location.origin) return;
+  var data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (Object.prototype.hasOwnProperty.call(data, 'cwData')) receiveData(data.cwData);
+  applyCockpitTheme(data.cwTheme);
+  if (Number.isInteger(data.cwYear)) st.year = data.cwYear;
+  render();
 });
-render(2026);
+render();
 </script>
-</body>
-</html>
+</body></html>

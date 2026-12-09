@@ -1,15 +1,48 @@
 {
   "status": 200,
   "body": {
-    "fahrten": [],
-    "km_gesamt": "0",
+    "fahrten": [
+      {
+        "id": "demo-fahrt-2026-10-1",
+        "datum": "2026-10-11",
+        "abfahrt": "09:00",
+        "ankunft": "10:15",
+        "start": "Musterstraße 1, 12345 Musterstadt",
+        "ziel": "Beispielweg 2, 12345 Beispielstadt",
+        "km": 64.0,
+        "zweck": "Kundentermin Webdesign, Hin- und Rückfahrt",
+        "betrieblich": 1,
+        "quelle": "manuell",
+        "quelldatei": "",
+        "import_key": null,
+        "created_at": "2026-10-15",
+        "updated_at": "2026-10-15"
+      },
+      {
+        "id": "demo-fahrt-2026-10-2",
+        "datum": "2026-10-12",
+        "abfahrt": "09:00",
+        "ankunft": "10:15",
+        "start": "Musterstraße 1, 12345 Musterstadt",
+        "ziel": "Beispielweg 2, 12345 Beispielstadt",
+        "km": 72.0,
+        "zweck": "Kundentermin Webdesign, Hin- und Rückfahrt",
+        "betrieblich": 1,
+        "quelle": "manuell",
+        "quelldatei": "",
+        "import_key": null,
+        "created_at": "2026-10-15",
+        "updated_at": "2026-10-15"
+      }
+    ],
+    "km_gesamt": "136.0",
     "pauschale": {
       "monat": "2026-10",
-      "anzahl": 0,
-      "km": null,
+      "anzahl": 2,
+      "km": "136.0",
       "satz": "0.30",
-      "pauschale": null,
-      "hinweis": "Keine Fahrten erfasst"
+      "pauschale": "40.80",
+      "hinweis": ""
     }
   }
 }

@@ -1,4 +1,13 @@
 {
   "status": 200,
-  "body": []
+  "body": [
+    {
+      "id": "demo-kurs",
+      "name": "Onlinekurs Gestaltung",
+      "sku": null,
+      "unit": "Kurs",
+      "default_price_netto": 120.0,
+      "ust_rate": 0.19
+    }
+  ]
 }

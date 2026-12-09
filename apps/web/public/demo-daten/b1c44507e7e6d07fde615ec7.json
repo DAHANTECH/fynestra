@@ -5,33 +5,33 @@
       {
         "id": "bi-seed-miete",
         "label": "Miete",
-        "amount": 0,
+        "amount": 850,
         "position": 0,
-        "created_at": "2026-12-09 14:08:00",
+        "created_at": "2025-01-01",
         "updated_at": null
       },
       {
         "id": "bi-seed-lebensmittel",
         "label": "Lebensmittel",
-        "amount": 0,
+        "amount": 320,
         "position": 1,
-        "created_at": "2026-12-09 14:08:00",
+        "created_at": "2025-01-01",
         "updated_at": null
       },
       {
         "id": "bi-seed-auto",
         "label": "Auto",
-        "amount": 0,
+        "amount": 120,
         "position": 2,
-        "created_at": "2026-12-09 14:08:00",
+        "created_at": "2025-01-01",
         "updated_at": null
       },
       {
         "id": "bi-seed-strom",
         "label": "Strom",
-        "amount": 0,
+        "amount": 65,
         "position": 3,
-        "created_at": "2026-12-09 14:08:00",
+        "created_at": "2025-01-01",
         "updated_at": null
       }
     ]

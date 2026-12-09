@@ -6,18 +6,128 @@
     "summary": {
       "in_datev": 0,
       "wahrscheinlich": 0,
-      "fehlt": 1,
-      "total": 1
+      "fehlt": 12,
+      "total": 12
     },
     "fehlt_items": [
       {
-        "id": "btx-inv-demo-01",
-        "invoice_number": "2026-001",
-        "brutto": 2380.0,
+        "id": "demo-e-2026-04-1",
+        "invoice_number": "demo-e-2026-04-1",
+        "brutto": 37.96,
+        "date": "2026-04-02",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Hosting 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-2",
+        "invoice_number": "demo-e-2026-04-2",
+        "brutto": 64.14,
+        "date": "2026-04-03",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Kursplattform 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-3",
+        "invoice_number": "demo-e-2026-04-3",
+        "brutto": 45.82,
+        "date": "2026-04-04",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Gestaltungssoftware 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-4",
+        "invoice_number": "demo-e-2026-04-4",
+        "brutto": 396.0,
+        "date": "2026-04-05",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Arbeitszimmervermietung 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-5",
+        "invoice_number": "demo-e-2026-04-5",
+        "brutto": 41.89,
+        "date": "2026-04-06",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Telefonbetrieb 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-6",
+        "invoice_number": "demo-e-2026-04-6",
+        "brutto": 46.2,
+        "date": "2026-04-07",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Betriebshaftpflicht 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-7",
+        "invoice_number": "demo-e-2026-04-7",
+        "brutto": 163.63,
+        "date": "2026-04-08",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Bildungswerk 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-04-8",
+        "invoice_number": "demo-e-2026-04-8",
+        "brutto": 83.42,
+        "date": "2026-04-09",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Gaststube 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-04-1",
+        "invoice_number": "M-2026-013",
+        "brutto": 2346.68,
         "date": "2026-04-10",
         "classification": "rechnungsausgang",
         "source": "manual",
-        "description": "Webentwicklung April 2026",
+        "description": "Webdesign und Betreuung 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-04-2",
+        "invoice_number": "M-2026-014",
+        "brutto": 1311.38,
+        "date": "2026-04-14",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-04-3",
+        "invoice_number": "M-2026-015",
+        "brutto": 2898.84,
+        "date": "2026-04-18",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2026-04",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-04-4",
+        "invoice_number": "M-2026-016",
+        "brutto": 2277.66,
+        "date": "2026-04-22",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2026-04",
         "has_beleg": false
       }
     ],

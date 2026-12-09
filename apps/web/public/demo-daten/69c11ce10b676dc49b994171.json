@@ -6,10 +6,141 @@
     "summary": {
       "in_datev": 0,
       "wahrscheinlich": 0,
-      "fehlt": 0,
-      "total": 0
+      "fehlt": 13,
+      "total": 13
     },
-    "fehlt_items": [],
+    "fehlt_items": [
+      {
+        "id": "demo-e-2025-03-1",
+        "invoice_number": "demo-e-2025-03-1",
+        "brutto": 34.51,
+        "date": "2025-03-02",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Hosting 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-2",
+        "invoice_number": "demo-e-2025-03-2",
+        "brutto": 58.31,
+        "date": "2025-03-03",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Kursplattform 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-3",
+        "invoice_number": "demo-e-2025-03-3",
+        "brutto": 41.65,
+        "date": "2025-03-04",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Gestaltungssoftware 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-4",
+        "invoice_number": "demo-e-2025-03-4",
+        "brutto": 360.0,
+        "date": "2025-03-05",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Arbeitszimmervermietung 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-5",
+        "invoice_number": "demo-e-2025-03-5",
+        "brutto": 38.08,
+        "date": "2025-03-06",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Telefonbetrieb 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-6",
+        "invoice_number": "demo-e-2025-03-6",
+        "brutto": 42.0,
+        "date": "2025-03-07",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Betriebshaftpflicht 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-7",
+        "invoice_number": "demo-e-2025-03-7",
+        "brutto": 209.44,
+        "date": "2025-03-08",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Bildungswerk 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-8",
+        "invoice_number": "demo-e-2025-03-8",
+        "brutto": 66.64,
+        "date": "2025-03-09",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Gaststube 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-03-9",
+        "invoice_number": "demo-e-2025-03-9",
+        "brutto": 571.2,
+        "date": "2025-03-10",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Büroausstattung 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-03-1",
+        "invoice_number": "M-2025-009",
+        "brutto": 2144.38,
+        "date": "2025-03-10",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-03-2",
+        "invoice_number": "M-2025-010",
+        "brutto": 1198.33,
+        "date": "2025-03-14",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-03-3",
+        "invoice_number": "M-2025-011",
+        "brutto": 2648.94,
+        "date": "2025-03-18",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2025-03",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-03-4",
+        "invoice_number": "M-2025-012",
+        "brutto": 2081.31,
+        "date": "2025-03-22",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2025-03",
+        "has_beleg": false
+      }
+    ],
     "datev_rows_total": 0,
     "datev_rows_ohne_betrag": 0
   }

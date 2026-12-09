@@ -1,0 +1,29 @@
+{
+  "status": 200,
+  "body": {
+    "id": "beleg-demo-e-2026-04-5",
+    "vendor_id": "demo-v-5",
+    "vendor_name": "Muster Telefonbetrieb",
+    "document_type": "rechnungseingang",
+    "file_path": null,
+    "mime_type": null,
+    "invoice_number": "demo-e-2026-04-5",
+    "document_date": "2026-04-06",
+    "gross_amount": 41.89,
+    "vat_amount": 6.69,
+    "status": "linked",
+    "notes": "Erfundener Belegdatensatz; keine externe Originaldatei",
+    "created_at": "2026-04-06",
+    "upload_context": null,
+    "booking_context": {
+      "booking_id": "bank-demo-e-2026-04-5",
+      "expense_id": "demo-e-2026-04-5",
+      "booking_date": "2026-04-06",
+      "counterparty": "Muster Telefonbetrieb",
+      "purpose": "Rechnung demo-e-2026-04-5",
+      "amount": 41.89,
+      "status": "matched"
+    },
+    "booking_link_status": null
+  }
+}

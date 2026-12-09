@@ -6,10 +6,131 @@
     "summary": {
       "in_datev": 0,
       "wahrscheinlich": 0,
-      "fehlt": 0,
-      "total": 0
+      "fehlt": 12,
+      "total": 12
     },
-    "fehlt_items": [],
+    "fehlt_items": [
+      {
+        "id": "demo-e-2025-05-1",
+        "invoice_number": "demo-e-2025-05-1",
+        "brutto": 34.51,
+        "date": "2025-05-02",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Hosting 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-2",
+        "invoice_number": "demo-e-2025-05-2",
+        "brutto": 58.31,
+        "date": "2025-05-03",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Kursplattform 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-3",
+        "invoice_number": "demo-e-2025-05-3",
+        "brutto": 41.65,
+        "date": "2025-05-04",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Gestaltungssoftware 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-4",
+        "invoice_number": "demo-e-2025-05-4",
+        "brutto": 360.0,
+        "date": "2025-05-05",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Arbeitszimmervermietung 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-5",
+        "invoice_number": "demo-e-2025-05-5",
+        "brutto": 38.08,
+        "date": "2025-05-06",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Telefonbetrieb 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-6",
+        "invoice_number": "demo-e-2025-05-6",
+        "brutto": 42.0,
+        "date": "2025-05-07",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Betriebshaftpflicht 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-7",
+        "invoice_number": "demo-e-2025-05-7",
+        "brutto": 168.98,
+        "date": "2025-05-08",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Bildungswerk 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2025-05-8",
+        "invoice_number": "demo-e-2025-05-8",
+        "brutto": 86.87,
+        "date": "2025-05-09",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Gaststube 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-05-1",
+        "invoice_number": "M-2025-017",
+        "brutto": 2265.76,
+        "date": "2025-05-10",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-05-2",
+        "invoice_number": "M-2025-018",
+        "brutto": 1266.16,
+        "date": "2025-05-14",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-05-3",
+        "invoice_number": "M-2025-019",
+        "brutto": 2798.88,
+        "date": "2025-05-18",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2025-05",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2025-05-4",
+        "invoice_number": "M-2025-020",
+        "brutto": 2199.12,
+        "date": "2025-05-22",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2025-05",
+        "has_beleg": false
+      }
+    ],
     "datev_rows_total": 0,
     "datev_rows_ohne_betrag": 0
   }

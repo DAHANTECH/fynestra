@@ -6,37 +6,94 @@
       {
         "key": "plan_monthly_biz",
         "label": "Plan: Monatliche Kosten",
-        "value": 170.92,
-        "subtitle": "2.051 EUR / Jahr (Hochrechnung)",
+        "value": 547.0,
+        "subtitle": "6.564 EUR / Jahr (Hochrechnung)",
         "format": "currency"
       },
       {
         "key": "plan_active_vendors",
         "label": "Aktive Lieferanten",
-        "value": 15.0,
+        "value": 9.0,
         "subtitle": "0 gekundigt, 0 pausiert",
         "format": "number"
       }
     ],
     "actual_metrics": [
       {
-        "key": "actual_no_data",
-        "label": "Ist 2025: Keine Daten",
-        "value": 0.0,
-        "subtitle": "Noch keine Buchungen fuer 2025 erfasst",
+        "key": "actual_biz_ytd",
+        "label": "Ist: Betriebsausgaben Jan-Dez 2025",
+        "value": 10104.0,
+        "subtitle": "98 Buchungen, 12 Monate mit Daten",
         "format": "currency"
       }
     ],
-    "operational_metrics": [],
+    "operational_metrics": [
+      {
+        "key": "unmatched_bookings",
+        "label": "Offene Buchungen",
+        "value": 0.0,
+        "subtitle": "Alle zugeordnet",
+        "format": "number"
+      }
+    ],
     "comparison_metrics": [
       {
         "key": "over_plan_vendors",
         "label": "Jahresbudget bereits überschritten",
-        "value": 0.0,
-        "subtitle": "von 9 Biz-Vendors mit Plan > 0",
+        "value": 3.0,
+        "subtitle": "von 9 Biz-Vendors mit Plan > 0 (Jan-Dez)",
         "format": "number"
       }
     ],
-    "monthly_ist": []
+    "monthly_ist": [
+      {
+        "month": 1,
+        "ist_biz": 753.5
+      },
+      {
+        "month": 2,
+        "ist_biz": 779.0
+      },
+      {
+        "month": 3,
+        "ist_biz": 1259.0
+      },
+      {
+        "month": 4,
+        "ist_biz": 736.5
+      },
+      {
+        "month": 5,
+        "ist_biz": 762.0
+      },
+      {
+        "month": 6,
+        "ist_biz": 762.0
+      },
+      {
+        "month": 7,
+        "ist_biz": 787.5
+      },
+      {
+        "month": 8,
+        "ist_biz": 745.0
+      },
+      {
+        "month": 9,
+        "ist_biz": 1225.0
+      },
+      {
+        "month": 10,
+        "ist_biz": 770.5
+      },
+      {
+        "month": 11,
+        "ist_biz": 796.0
+      },
+      {
+        "month": 12,
+        "ist_biz": 728.0
+      }
+    ]
   }
 }

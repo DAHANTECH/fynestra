@@ -1,0 +1,29 @@
+{
+  "status": 200,
+  "body": {
+    "id": "beleg-demo-e-2025-07-3",
+    "vendor_id": "demo-v-3",
+    "vendor_name": "Muster Gestaltungssoftware",
+    "document_type": "rechnungseingang",
+    "file_path": null,
+    "mime_type": null,
+    "invoice_number": "demo-e-2025-07-3",
+    "document_date": "2025-07-04",
+    "gross_amount": 41.65,
+    "vat_amount": 6.65,
+    "status": "linked",
+    "notes": "Erfundener Belegdatensatz; keine externe Originaldatei",
+    "created_at": "2025-07-04",
+    "upload_context": null,
+    "booking_context": {
+      "booking_id": "bank-demo-e-2025-07-3",
+      "expense_id": "demo-e-2025-07-3",
+      "booking_date": "2025-07-04",
+      "counterparty": "Muster Gestaltungssoftware",
+      "purpose": "Rechnung demo-e-2025-07-3",
+      "amount": 41.65,
+      "status": "matched"
+    },
+    "booking_link_status": null
+  }
+}

@@ -6,28 +6,128 @@
     "summary": {
       "in_datev": 0,
       "wahrscheinlich": 0,
-      "fehlt": 2,
-      "total": 2
+      "fehlt": 12,
+      "total": 12
     },
     "fehlt_items": [
       {
-        "id": "btx-exp-inl-voll",
-        "invoice_number": null,
-        "brutto": 119.0,
-        "date": "2026-01-15",
+        "id": "demo-e-2026-01-1",
+        "invoice_number": "demo-e-2026-01-1",
+        "brutto": 37.96,
+        "date": "2026-01-02",
         "classification": "rechnungseingang",
-        "source": "lexoffice",
-        "description": "Demo-Ausgabe Inland voll (KZ 66)",
+        "source": "datev_import",
+        "description": "Muster Hosting 2026-01",
         "has_beleg": false
       },
       {
-        "id": "btx-exp-inl-mix",
-        "invoice_number": null,
-        "brutto": 119.0,
-        "date": "2026-01-20",
+        "id": "demo-e-2026-01-2",
+        "invoice_number": "demo-e-2026-01-2",
+        "brutto": 64.14,
+        "date": "2026-01-03",
         "classification": "rechnungseingang",
-        "source": "lexoffice",
-        "description": "Demo-Ausgabe Inland gemischt 50 % biz (KZ 66)",
+        "source": "datev_import",
+        "description": "Beispiel Kursplattform 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-3",
+        "invoice_number": "demo-e-2026-01-3",
+        "brutto": 45.82,
+        "date": "2026-01-04",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Gestaltungssoftware 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-4",
+        "invoice_number": "demo-e-2026-01-4",
+        "brutto": 396.0,
+        "date": "2026-01-05",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Arbeitszimmervermietung 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-5",
+        "invoice_number": "demo-e-2026-01-5",
+        "brutto": 41.89,
+        "date": "2026-01-06",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Telefonbetrieb 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-6",
+        "invoice_number": "demo-e-2026-01-6",
+        "brutto": 46.2,
+        "date": "2026-01-07",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Betriebshaftpflicht 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-7",
+        "invoice_number": "demo-e-2026-01-7",
+        "brutto": 183.86,
+        "date": "2026-01-08",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Muster Bildungswerk 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-e-2026-01-8",
+        "invoice_number": "demo-e-2026-01-8",
+        "brutto": 83.42,
+        "date": "2026-01-09",
+        "classification": "rechnungseingang",
+        "source": "datev_import",
+        "description": "Beispiel Gaststube 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-01-1",
+        "invoice_number": "M-2026-001",
+        "brutto": 2023.0,
+        "date": "2026-01-10",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-01-2",
+        "invoice_number": "M-2026-002",
+        "brutto": 1130.5,
+        "date": "2026-01-14",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webdesign und Betreuung 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-01-3",
+        "invoice_number": "M-2026-003",
+        "brutto": 2499.0,
+        "date": "2026-01-18",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2026-01",
+        "has_beleg": false
+      },
+      {
+        "id": "demo-r-2026-01-4",
+        "invoice_number": "M-2026-004",
+        "brutto": 1963.5,
+        "date": "2026-01-22",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Onlinekurse 2026-01",
         "has_beleg": false
       }
     ],
