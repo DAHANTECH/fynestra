@@ -96,8 +96,11 @@ def prüfe_demo():
                 saldo = 1200000 + sum(cent(b['amount']) * (1 if b['direction'] == 'inflow' else -1)
                                       for b in buchungen if b['year'] <= jahr)
                 assert cent(cockpit['current_balance']) == saldo
-                shop = zeilen("SELECT brutto FROM belegtransaktion WHERE year=? AND source='woocommerce'", (jahr,))
-                assert cent(cockpit['total_revenue_brutto']) == sum(cent(r['brutto']) for r in shop)
+                # Umsatz = alle Ausgangsbelege (Shop und manuelle Rechnungen), wie Kz81 und EÜR.
+                ausgang = zeilen("SELECT brutto, source FROM belegtransaktion WHERE year=? AND type='income' "
+                                 "AND COALESCE(is_cancelled, 0)=0", (jahr,))
+                assert {r['source'] for r in ausgang} == {'woocommerce', 'manual'}
+                assert cent(cockpit['total_revenue_brutto']) == sum(cent(r['brutto']) for r in ausgang)
 
                 overview = get(f'/overview?year={jahr}')
                 assert len(overview['monthly_ist']) == anzahl_monate

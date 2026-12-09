@@ -110,7 +110,7 @@ class DocumentFyrstImportDraftSummary(BaseModel):
     filename: str
     file_sha256: str
     target_year: Optional[int] = None
-    format: Literal['fyrst_raw', 'fyrst_categorized', 'datev_kontobewegungen']
+    format: Literal['fyrst_raw', 'fyrst_categorized', 'datev_kontobewegungen', 'bank_standard']
     status: Literal['validated', 'has_errors', 'invalid']
     row_count: int
     valid_count: int

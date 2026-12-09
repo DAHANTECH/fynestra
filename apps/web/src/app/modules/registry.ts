@@ -3,7 +3,7 @@ import { lazy } from 'react'
 import {
   LayoutDashboard, BarChart3, Building2, Users, Folder,
   Calendar, Package, Receipt, Calculator, Settings, FileText, FilePlus2, FileSpreadsheet, Scale,
-  ListChecks,
+  ListChecks, Upload,
 } from 'lucide-react'
 import type { ModuleManifest } from './types'
 
@@ -37,6 +37,7 @@ export const MODULES: ModuleManifest[] = [
   { id: 'tax',          label: 'Abgeben & Abschluss',   route: 'tax',          icon: Receipt,         navSection: 'STEUER_ABGABE',      requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/tax')) },
   { id: 'einnahmen-klaerung', label: 'Einnahmen-Klärung', route: 'einnahmen-klaerung', icon: ListChecks, navSection: 'STEUER_ABGABE',      requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/einnahmen-klaerung')) },
   // TOOLS
+  { id: 'import',       label: 'Daten importieren',     route: 'import',       icon: Upload,          navSection: 'TOOLS',              requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/import')) },
   { id: 'quick-access', label: 'Schnellzugriff',         route: 'quick-access', icon: Package,         navSection: 'TOOLS',              requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/quick-access')) },
   { id: 'calculator',   label: 'Finanzrechner',         route: 'calculator',   icon: Calculator,      navSection: 'TOOLS',              requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/calculator')) },
   { id: 'breakeven',    label: 'Fixkosten & Break-Even', route: 'breakeven',   icon: Scale,           navSection: 'TOOLS',              requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/breakeven')) },

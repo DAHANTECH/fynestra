@@ -269,8 +269,13 @@ async def fetch_woocommerce_revenue_summary(
     db: aiosqlite.Connection,
     year: int,
     product_limit: int = 8,
+    alle_quellen: bool = False,
 ) -> WooCommerceRevenueSummary:
-    """Liest echte WooCommerce-Umsaetze. Kopfwerte sind Umsatzwahrheit, Positionen Produktmix."""
+    """Liest echte WooCommerce-Umsaetze. Kopfwerte sind Umsatzwahrheit, Positionen Produktmix.
+
+    alle_quellen=True: Kopfwerte (Monate, Summen, Belege) zaehlen jeden realisierten
+    Ausgangsbeleg, auch manuelle Rechnungen - dieselbe Basis wie Kz81 und EUeR
+    (income_realisierungs_filter ohne Quellenfilter). Der Produktmix bleibt WooCommerce."""
     months = {
         month: RevenueMonthSummary(month=month, brutto=0.0, netto=0.0, ust_amount=0.0, orders=0, quantity=0.0)
         for month in range(1, 13)
@@ -293,6 +298,7 @@ async def fetch_woocommerce_revenue_summary(
     # die UVA (Kz81) / EUeR, damit das Cockpit nicht offene processing/on-hold-Orders als Umsatz
     # ausweist. EINE Quelle: income_realisierungs_filter (Alias bt). Stornos via is_cancelled.
     realis_filter = income_realisierungs_filter(await _has_order_snapshot(db), alias='bt', has_positions=await _table_exists(db, 'belegtransaktion_position'))
+    quellen_filter = '' if alle_quellen else "AND bt.source = 'woocommerce'"
 
     async with db.execute(
         f"""
@@ -305,7 +311,7 @@ async def fetch_woocommerce_revenue_summary(
             COALESCE(SUM(bt.ust_amount), 0.0) AS ust_amount
           FROM belegtransaktion bt
          WHERE bt.type = 'income'
-           AND bt.source = 'woocommerce'
+           {quellen_filter}
            AND bt.year = :year
            AND COALESCE(bt.is_cancelled, 0) = 0
            {realis_filter}

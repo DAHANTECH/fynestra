@@ -6,7 +6,7 @@ export interface FyrstImportDraftSummary {
   filename: string
   file_sha256: string
   target_year: number | null
-  format: 'fyrst_raw' | 'fyrst_categorized' | 'datev_kontobewegungen'
+  format: 'fyrst_raw' | 'fyrst_categorized' | 'datev_kontobewegungen' | 'bank_standard'
   status: 'validated' | 'has_errors' | 'invalid'
   row_count: number
   valid_count: number

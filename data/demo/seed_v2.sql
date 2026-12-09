@@ -6,7 +6,7 @@
 --
 -- Datenquellen der Navigation (Registry und GET-Repositories geprüft):
 -- Cockpit: bank_transaction, finance_account_balance, finance_data_source,
---   belegtransaktion + customer_order_snapshot (Umsatz nur Quelle woocommerce),
+--   belegtransaktion + customer_order_snapshot (Umsatz: Shop und manuelle Rechnungen),
 --   vendor/category (Betriebsausgaben), finance_tax_liability, budget_item/setting.
 -- Geschäftsverlauf: Diagramm bekommt seine Werte aus /finance-cockpit/summary.
 -- Overview/Ausgaben: expense, vendor, category, receipt, bank_transaction.

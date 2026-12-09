@@ -84,7 +84,10 @@ def create_app() -> FastAPI:
         title='Fynestra API v2',
         version='0.1.0',
         lifespan=lifespan,
-        docs_url='/docs' if settings.app_env != 'live' else None,
+        # Unter /api, damit der Webserver im Docker-Betrieb sie mit durchreicht
+        # (http://127.0.0.1:8080/api/docs). Siehe docs/API.md.
+        docs_url='/api/docs' if settings.app_env != 'live' else None,
+        openapi_url='/api/openapi.json' if settings.app_env != 'live' else None,
         redoc_url=None,
     )
 

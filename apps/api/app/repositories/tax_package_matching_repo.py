@@ -22,7 +22,7 @@ import aiosqlite
 from app.repositories.audit_repo import append_audit
 
 
-_FYRST_FILTER = "(bt.id LIKE 'bt-fyrst-%' OR bt.id LIKE 'bt-datev-%' OR LOWER(bt.source_file) LIKE '%fyrst%' OR LOWER(bt.source_file) LIKE '%kontobewegungen%')"
+_FYRST_FILTER = "(bt.id LIKE 'bt-fyrst-%' OR bt.id LIKE 'bt-datev-%' OR bt.id LIKE 'bt-bank-%' OR LOWER(bt.source_file) LIKE '%fyrst%' OR LOWER(bt.source_file) LIKE '%kontobewegungen%')"
 _VALID_REVIEW_STATUS = {'unmatched', 'matched', 'ignored', 'missing_receipt'}
 _VALID_TASK_STATUS = {'all', 'open', 'resolved', 'cancelled'}
 _VALID_TASK_SORT = {'priority', 'age_desc', 'vendor'}

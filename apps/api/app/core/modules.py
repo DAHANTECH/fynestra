@@ -106,6 +106,8 @@ MODUL_KATALOG: tuple[ModulEintrag, ...] = (
     ModulEintrag('uva', 'USt-Voranmeldung'),
     ModulEintrag('euer', 'EÜR'),
     ModulEintrag('bwa', 'Betriebswirtschaftliche Auswertung'),
+    # Nur Oberfläche: die Seite nutzt die Importwege der Fachmodule.
+    ModulEintrag('import', 'Daten importieren'),
     ModulEintrag('quick-access', 'Schnellzugriff'),
     ModulEintrag('calculator', 'Finanzrechner'),
     # Neu gebaut, deshalb von Anfang an modulrein: /einnahmen-klaerung nutzt kein

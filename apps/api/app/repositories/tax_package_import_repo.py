@@ -382,7 +382,10 @@ async def commit_fyrst_import_draft(
             skipped_duplicate_count += 1
             continue
 
-        bt_prefix = 'bt-datev-' if draft['format'] == 'datev_kontobewegungen' else 'bt-fyrst-'
+        bt_prefix = {
+            'datev_kontobewegungen': 'bt-datev-',
+            'bank_standard': 'bt-bank-',
+        }.get(draft['format'], 'bt-fyrst-')
         bt_id = bt_prefix + uuid.uuid4().hex[:12]
         await db.execute(
             """

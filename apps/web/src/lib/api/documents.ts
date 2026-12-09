@@ -8,7 +8,7 @@ export interface DocumentFyrstImportDraftSummary {
   filename: string
   file_sha256: string
   target_year: number | null
-  format: 'fyrst_raw' | 'fyrst_categorized' | 'datev_kontobewegungen'
+  format: 'fyrst_raw' | 'fyrst_categorized' | 'datev_kontobewegungen' | 'bank_standard'
   status: 'validated' | 'has_errors' | 'invalid'
   row_count: number
   valid_count: number
@@ -338,10 +338,12 @@ async function parseError(res: Response, fallback: string): Promise<string> {
   return text
 }
 
-async function createDocumentFyrstCsvDraft(file: File, year: number): Promise<DocumentFyrstImportDraftResponse> {
+async function createDocumentFyrstCsvDraft(file: File, year?: number): Promise<DocumentFyrstImportDraftResponse> {
   const body = new FormData()
   body.append('file', file)
-  const res = await apiClient.response(`/documents/fyrst-csv/drafts?year=${encodeURIComponent(year)}`, {
+  // Ohne Jahr wird nichts als "außerhalb des Jahres" markiert (Import über mehrere Jahre).
+  const query = year === undefined ? '' : `?year=${encodeURIComponent(year)}`
+  const res = await apiClient.response(`/documents/fyrst-csv/drafts${query}`, {
     method: 'POST',
     body,
   })
@@ -559,7 +561,7 @@ export function useCreateDocumentFyrstCsvDraft() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ file, year }: { file: File; year: number }) => createDocumentFyrstCsvDraft(file, year),
+    mutationFn: ({ file, year }: { file: File; year?: number }) => createDocumentFyrstCsvDraft(file, year),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['document-upload-status'] })
     },

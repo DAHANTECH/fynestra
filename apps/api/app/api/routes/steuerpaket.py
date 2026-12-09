@@ -180,7 +180,7 @@ async def _available_periods(db: aiosqlite.Connection) -> List[SteuerpaketPeriod
         """
         SELECT year, month, COUNT(*) AS record_count
         FROM bank_transaction
-        WHERE (id LIKE 'bt-fyrst-%' OR LOWER(source_file) LIKE '%fyrst%')
+        WHERE (id LIKE 'bt-fyrst-%' OR id LIKE 'bt-bank-%' OR LOWER(source_file) LIKE '%fyrst%')
           AND year IS NOT NULL
           AND month IS NOT NULL
         GROUP BY year, month

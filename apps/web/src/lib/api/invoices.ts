@@ -122,6 +122,8 @@ function invalidateInvoiceImpactQueries(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['tax-classification'] })
   qc.invalidateQueries({ queryKey: ['belegliste'] })
   qc.invalidateQueries({ queryKey: ['vat-ledger'] })
+  // Manuelle Rechnungen zählen im Cockpit als Umsatz.
+  qc.invalidateQueries({ queryKey: ['finance-cockpit'] })
 }
 
 export function useInvoicesQuery(opts: { year?: number; customer_id?: string; state?: 'active' | 'cancelled' | 'all' } = {}) {

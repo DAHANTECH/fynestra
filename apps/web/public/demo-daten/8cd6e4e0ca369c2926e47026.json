@@ -57,14 +57,14 @@
     "bank_missing_months": [],
     "bank_period_start": "2025-01-02",
     "bank_period_end": "2025-12-25",
-    "total_revenue_brutto": 55959.75,
-    "total_revenue_netto": 47025.0,
+    "total_revenue_brutto": 95504.64,
+    "total_revenue_netto": 80256.0,
     "total_business_expenses_netto": 10104.0,
-    "preliminary_result": 36921.0,
+    "preliminary_result": 70152.0,
     "effective_statement_totals": {
-      "revenue_netto": 47025.0,
+      "revenue_netto": 80256.0,
       "business_expenses_netto": 10104.0,
-      "preliminary_result": 36921.0,
+      "preliminary_result": 70152.0,
       "status": "confirmed",
       "source_label": "WooCommerce + klassifizierte Betriebsausgaben",
       "source_file": "Live-DB",
@@ -292,120 +292,120 @@
         "bank_inflow": 6245.12,
         "bank_outflow": 2767.29,
         "private_outflow": 1947.0,
-        "revenue_brutto": 3659.25,
-        "revenue_netto": 3075.0,
+        "revenue_brutto": 6245.12,
+        "revenue_netto": 5248.0,
         "business_expenses_netto": 753.5,
-        "preliminary_result": 2321.5
+        "preliminary_result": 4494.5
       },
       {
         "month": 2,
         "bank_inflow": 6702.08,
         "bank_outflow": 3729.96,
         "private_outflow": 1949.0,
-        "revenue_brutto": 3927.0,
-        "revenue_netto": 3300.0,
+        "revenue_brutto": 6702.08,
+        "revenue_netto": 5632.0,
         "business_expenses_netto": 779.0,
-        "preliminary_result": 2521.0
+        "preliminary_result": 4853.0
       },
       {
         "month": 3,
         "bank_inflow": 8072.96,
         "bank_outflow": 5271.28,
         "private_outflow": 1951.0,
-        "revenue_brutto": 4730.25,
-        "revenue_netto": 3975.0,
+        "revenue_brutto": 8072.96,
+        "revenue_netto": 6784.0,
         "business_expenses_netto": 1259.0,
-        "preliminary_result": 2716.0
+        "preliminary_result": 5525.0
       },
       {
         "month": 4,
         "bank_inflow": 7463.68,
         "bank_outflow": 3879.19,
         "private_outflow": 1953.0,
-        "revenue_brutto": 4373.25,
-        "revenue_netto": 3675.0,
+        "revenue_brutto": 7463.68,
+        "revenue_netto": 6272.0,
         "business_expenses_netto": 736.5,
-        "preliminary_result": 2938.5
+        "preliminary_result": 5535.5
       },
       {
         "month": 5,
         "bank_inflow": 8529.92,
         "bank_outflow": 3913.52,
         "private_outflow": 1955.0,
-        "revenue_brutto": 4998.0,
-        "revenue_netto": 4200.0,
+        "revenue_brutto": 8529.92,
+        "revenue_netto": 7168.0,
         "business_expenses_netto": 762.0,
-        "preliminary_result": 3438.0
+        "preliminary_result": 6406.0
       },
       {
         "month": 6,
         "bank_inflow": 7920.64,
         "bank_outflow": 4980.92,
         "private_outflow": 1957.0,
-        "revenue_brutto": 4641.0,
-        "revenue_netto": 3900.0,
+        "revenue_brutto": 7920.64,
+        "revenue_netto": 6656.0,
         "business_expenses_netto": 762.0,
-        "preliminary_result": 3138.0
+        "preliminary_result": 5894.0
       },
       {
         "month": 7,
         "bank_inflow": 5788.16,
         "bank_outflow": 4015.99,
         "private_outflow": 1959.0,
-        "revenue_brutto": 3391.5,
-        "revenue_netto": 2850.0,
+        "revenue_brutto": 5788.16,
+        "revenue_netto": 4864.0,
         "business_expenses_netto": 787.5,
-        "preliminary_result": 2062.5
+        "preliminary_result": 4076.5
       },
       {
         "month": 8,
         "bank_inflow": 6397.44,
         "bank_outflow": 3622.08,
         "private_outflow": 1961.0,
-        "revenue_brutto": 3748.5,
-        "revenue_netto": 3150.0,
+        "revenue_brutto": 6397.44,
+        "revenue_netto": 5376.0,
         "business_expenses_netto": 745.0,
-        "preliminary_result": 2405.0
+        "preliminary_result": 4631.0
       },
       {
         "month": 9,
         "bank_inflow": 8986.88,
         "bank_outflow": 5200.64,
         "private_outflow": 1963.0,
-        "revenue_brutto": 5265.75,
-        "revenue_netto": 4425.0,
+        "revenue_brutto": 8986.88,
+        "revenue_netto": 7552.0,
         "business_expenses_netto": 1225.0,
-        "preliminary_result": 3200.0
+        "preliminary_result": 6327.0
       },
       {
         "month": 10,
         "bank_inflow": 9748.48,
         "bank_outflow": 4084.03,
         "private_outflow": 1965.0,
-        "revenue_brutto": 5712.0,
-        "revenue_netto": 4800.0,
+        "revenue_brutto": 9748.48,
+        "revenue_netto": 8192.0,
         "business_expenses_netto": 770.5,
-        "preliminary_result": 4029.5
+        "preliminary_result": 7421.5
       },
       {
         "month": 11,
         "bank_inflow": 10814.72,
         "bank_outflow": 4324.32,
         "private_outflow": 1967.0,
-        "revenue_brutto": 6336.75,
-        "revenue_netto": 5325.0,
+        "revenue_brutto": 10814.72,
+        "revenue_netto": 9088.0,
         "business_expenses_netto": 796.0,
-        "preliminary_result": 4529.0
+        "preliminary_result": 8292.0
       },
       {
         "month": 12,
         "bank_inflow": 8834.56,
         "bank_outflow": 5310.8,
         "private_outflow": 1969.0,
-        "revenue_brutto": 5176.5,
-        "revenue_netto": 4350.0,
+        "revenue_brutto": 8834.56,
+        "revenue_netto": 7424.0,
         "business_expenses_netto": 728.0,
-        "preliminary_result": 3622.0
+        "preliminary_result": 6696.0
       }
     ],
     "data_notes": [

@@ -211,7 +211,7 @@ class FyrstImportDraftSummary(BaseModel):
     filename: str
     file_sha256: str
     target_year: Optional[int] = None
-    format: Literal['fyrst_raw', 'fyrst_categorized', 'datev_kontobewegungen']
+    format: Literal['fyrst_raw', 'fyrst_categorized', 'datev_kontobewegungen', 'bank_standard']
     status: Literal['validated', 'has_errors', 'invalid']
     row_count: int
     valid_count: int
@@ -644,6 +644,7 @@ async def _period_count_from_bank_fyrst(db: aiosqlite.Connection) -> tuple[int, 
                COUNT(DISTINCT year || '-' || printf('%02d', month)) AS month_count
         FROM bank_transaction
         WHERE id LIKE 'bt-fyrst-%'
+           OR id LIKE 'bt-bank-%'
            OR LOWER(COALESCE(source_file, '')) LIKE '%fyrst%'
         """
     )).fetchone()
@@ -678,7 +679,7 @@ async def _months_set_from_bank_fyrst(db: aiosqlite.Connection, year: int) -> se
         SELECT DISTINCT printf('%02d', month) AS m
         FROM bank_transaction
         WHERE year = ?
-          AND (id LIKE 'bt-fyrst-%' OR LOWER(COALESCE(source_file, '')) LIKE '%fyrst%')
+          AND (id LIKE 'bt-fyrst-%' OR id LIKE 'bt-bank-%' OR LOWER(COALESCE(source_file, '')) LIKE '%fyrst%')
         """,
         (year,),
     )).fetchall()

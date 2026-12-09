@@ -6,6 +6,8 @@ from app.repositories.company_profile_repo import fetch_company_profile
 from dataclasses import dataclass
 from typing import Optional
 
+from datetime import date
+
 import aiosqlite
 
 from app.repositories.invoice_repo import fetch_woocommerce_revenue_summary
@@ -1068,17 +1070,63 @@ def _derive_effective_statement_totals(
     )
 
 
+async def _manual_revenue_source(db: aiosqlite.Connection, year: int) -> Optional[FinanceDataSource]:
+    """Rechnungen, die in FYNESTRA selbst geschrieben wurden, sind eine Umsatzquelle ohne Import.
+    Ohne diesen Eintrag blendet die Oberfläche ihre Umsätze aus (sie verlangt eine Quelle)."""
+    if not await _table_exists(db, 'belegtransaktion'):
+        return None
+    row = await (await db.execute(
+        "SELECT COUNT(*) FROM belegtransaktion WHERE type = 'income' AND source = 'manual' "
+        "AND year = ? AND COALESCE(is_cancelled, 0) = 0",
+        (year,),
+    )).fetchone()
+    if not row or not row[0]:
+        return None
+    return FinanceDataSource(
+        id=f'manual-invoices-{year}',
+        source_type='db',
+        source_label='Rechnungen in FYNESTRA',
+        source_file='',
+        drive_file_id='',
+        period_start=f'{year}-01-01',
+        # Rechnungen entstehen live in der App: Stand ist heute, im laufenden Jahr also kein
+        # ganzes Jahr (sonst verlöre der Geschäftsverlauf seinen Teiljahrhinweis).
+        period_end=min(date.today(), date(year, 12, 31)).isoformat(),
+        data_domain='revenue',
+        confidence='high',
+        import_status='imported',
+        notes=f'{row[0]} selbst geschriebene Ausgangsrechnungen.',
+    )
+
+
+async def _has_woocommerce_income(db: aiosqlite.Connection, year: int) -> bool:
+    """Nur importierte Shop-Umsaetze brauchen eine registrierte Quelle; manuelle Rechnungen
+    entstehen in der App selbst."""
+    if not await _table_exists(db, 'belegtransaktion'):
+        return False
+    row = await (await db.execute(
+        "SELECT 1 FROM belegtransaktion WHERE type = 'income' AND source = 'woocommerce' "
+        "AND year = ? AND COALESCE(is_cancelled, 0) = 0 LIMIT 1",
+        (year,),
+    )).fetchone()
+    return row is not None
+
+
 async def fetch_finance_cockpit_summary(db: aiosqlite.Connection, year: int) -> FinanceCockpitSummary:
     db.row_factory = aiosqlite.Row
     bank_months, bank_booking_count, bank_period_start, bank_period_end = await fetch_bank_months(db, year)
     business_expense_months = await _fetch_business_expense_months(db, year)
     expense_coverage = await _fetch_expense_coverage_months(db, year, business_expense_months)
     private_outflow_months = await _fetch_private_outflow_months(db, year)
-    revenue = await fetch_woocommerce_revenue_summary(db, year)
+    revenue = await fetch_woocommerce_revenue_summary(db, year, alle_quellen=True)
     base_balance = await _fetch_latest_account_balance(db, year)
     reserve_balance = await _fetch_latest_reserve_account_balance(db, year)
     annual_statement = await _fetch_annual_statement(db, year)
     data_sources = await _fetch_data_sources(db, year)
+    revenue_source_registered = _has_imported_source(data_sources, 'revenue')
+    manual_revenue = await _manual_revenue_source(db, year)
+    if manual_revenue is not None and not revenue_source_registered:
+        data_sources.append(manual_revenue)
     (
         current_balance_available,
         current_balance,
@@ -1189,7 +1237,7 @@ async def fetch_finance_cockpit_summary(db: aiosqlite.Connection, year: int) -> 
             'Bankbewegungen ohne Quellenregister: Buchungen sind vorhanden, '
             'aber keine importierte Bank-Transaktionsquelle ist fuer dieses Jahr registriert.'
         )
-    if (revenue.total_brutto > 0 or revenue.total_netto > 0) and not _has_imported_source(data_sources, 'revenue'):
+    if await _has_woocommerce_income(db, year) and not revenue_source_registered:
         notes.append(
             'WooCommerce-Umsaetze ohne Quellenregister: Umsaetze sind vorhanden, '
             'aber keine importierte Revenue-Quelle ist fuer dieses Jahr registriert.'

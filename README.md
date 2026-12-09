@@ -25,6 +25,10 @@ Danach läuft FYNESTRA unter http://127.0.0.1:8080. Daten liegen im Docker-Volum
 Einstellungen, Sicherung und Update: [docs/SELBSTBETRIEB.md](docs/SELBSTBETRIEB.md),
 alle Umgebungsvariablen: [docs/SELBSTBETRIEB-EINSTELLUNGEN.md](docs/SELBSTBETRIEB-EINSTELLUNGEN.md).
 
+Eigene Daten kommen über die Seite **Daten importieren** (`/import`) in der App oder per REST-API
+hinein, etwa durch ein Skript oder einen KI-Agenten: [docs/API.md](docs/API.md), interaktive
+Beschreibung unter http://127.0.0.1:8080/api/docs.
+
 ## Entwickeln
 
 Voraussetzungen: Python 3.11 oder 3.12, Node 20 oder neuer.

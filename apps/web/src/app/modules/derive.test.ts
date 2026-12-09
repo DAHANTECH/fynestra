@@ -128,15 +128,15 @@ describe('echte MODULES-Registry', () => {
   it('ist integer (keine doppelten Routen, Nav-Module haben Icons)', () => {
     expect(() => assertRegistryIntegrity(MODULES)).not.toThrow()
   })
-  it('liefert 23 Routen (18 Nav + 5 route-only) und 17 Nav-Items im Tier basis', () => {
-    expect(deriveRouteDefs(MODULES, 'basis')).toHaveLength(23)
+  it('liefert 24 Routen (19 Nav + 5 route-only) und 19 Nav-Items im Tier basis', () => {
+    expect(deriveRouteDefs(MODULES, 'basis')).toHaveLength(24)
     const navItems = deriveNavEntries(MODULES, 'basis').filter(e => e.type === 'item')
-    expect(navItems).toHaveLength(18)
+    expect(navItems).toHaveLength(19)
   })
   it('Golden: exakte Routen-Reihenfolge', () => {
     expect(deriveRouteDefs(MODULES, 'basis').map(r => r.path)).toEqual([
       'dashboard', 'finanz-cockpit', 'reports', 'expenses', 'fahrten', 'revenue', 'rechnung-erstellen', 'documents', 'belegpruefung', 'receipts', 'klaerung',
-      'tax-calendar', 'umsatzsteuer-voranmeldung', 'euer', 'bwa', 'steuerpaket', 'tax', 'einnahmen-klaerung', 'quick-access', 'calculator', 'breakeven', 'settings', 'bookings',
+      'tax-calendar', 'umsatzsteuer-voranmeldung', 'euer', 'bwa', 'steuerpaket', 'tax', 'einnahmen-klaerung', 'import', 'quick-access', 'calculator', 'breakeven', 'settings', 'bookings',
     ])
   })
   it('Golden: exakte Nav-Items (Pfad + Label + status) in Reihenfolge', () => {
@@ -162,6 +162,7 @@ describe('echte MODULES-Registry', () => {
       { path: '/steuerpaket',  label: 'Steuerpaket',           status: 'ready' },
       { path: '/tax',          label: 'Abgeben & Abschluss',   status: 'ready' },
       { path: '/einnahmen-klaerung', label: 'Einnahmen-Klärung', status: 'ready' },
+      { path: '/import',       label: 'Daten importieren',     status: 'ready' },
       { path: '/quick-access', label: 'Schnellzugriff',         status: 'ready' },
       { path: '/calculator',   label: 'Finanzrechner',         status: 'ready' },
       { path: '/breakeven',    label: 'Fixkosten & Break-Even', status: 'ready' },
