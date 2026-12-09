@@ -21,10 +21,6 @@ data/raw/
 *.json.export
 
 # Echtdaten-Test-Fixtures (reale FYRST/DATEV-Buchungen + IBAN - nur lokal, NIE versionieren).
-# Die Eingabe-CSVs greifen bereits ueber *.csv; das ist die abgeleitete Golden-Datei mit Echtwerten.
-# Portable, synthetische Demo-/Dummy-Fixtures bekommen einen anderen Namen und werden separat
-# eingecheckt (Teil des spaeteren Demo-Account-Tasks).
-apps/api/tests/steuerpaket/fixtures/golden_matcher_*.json
 
 # Python
 __pycache__/
@@ -86,3 +82,6 @@ apps/web/public/tools/finanz-cockpit/*.html
 # Synthetische Beispiel-CSVs des Fahrtenmoduls
 !apps/api/tests/fixtures/fahrten/*.csv
 !apps/web/src/pages/fahrten/*.csv
+
+# Synthetische Steuerpaket-Fixtures (erzeugt von erzeuge_fixtures.py)
+!apps/api/tests/steuerpaket/fixtures/*.csv

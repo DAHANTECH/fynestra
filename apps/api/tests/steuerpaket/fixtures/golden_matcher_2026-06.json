@@ -1,0 +1,97 @@
+{
+  "zeitraum": "2026-06",
+  "konto": "fyrst_konto_2026-06.csv",
+  "export": "datev_export_2026-06.csv",
+  "zeilen": [
+    {
+      "position": "Beispiel GmbH",
+      "betrag": 119.0,
+      "status": "Beleg in DATEV vorhanden und zugeordnet",
+      "beleg_id": "muster-01"
+    },
+    {
+      "position": "Musterhandel",
+      "betrag": 238.0,
+      "status": "Beleg in DATEV vorhanden und zugeordnet",
+      "beleg_id": "muster-02"
+    },
+    {
+      "position": "Wolkenbedarf",
+      "betrag": 57.0,
+      "status": "Beleg in DATEV vorhanden - Zuordnung in DATEV",
+      "beleg_id": "muster-03"
+    },
+    {
+      "position": "Sternbedarf",
+      "betrag": 321.0,
+      "status": "noch zu klären",
+      "beleg_id": ""
+    },
+    {
+      "position": "Kontoabrechnung",
+      "betrag": 6.5,
+      "status": "kein Beleg nötig",
+      "beleg_id": ""
+    },
+    {
+      "position": "Doppelbedarf",
+      "betrag": 83.3,
+      "status": "Beleg in DATEV vorhanden und zugeordnet",
+      "beleg_id": "muster-06"
+    },
+    {
+      "position": "Doppelbedarf",
+      "betrag": 83.3,
+      "status": "noch zu klären",
+      "beleg_id": ""
+    },
+    {
+      "position": "Zeitbedarf",
+      "betrag": 142.8,
+      "status": "noch zu klären",
+      "beleg_id": ""
+    },
+    {
+      "position": "Ungebuchter Musterbedarf",
+      "betrag": 47.6,
+      "status": "Beleg in DATEV vorhanden - Zuordnung in DATEV",
+      "beleg_id": "muster-09"
+    },
+    {
+      "position": "Stripe",
+      "betrag": 450.0,
+      "status": "kein Beleg nötig",
+      "beleg_id": ""
+    },
+    {
+      "position": "Rückerstattung Musterbedarf",
+      "betrag": 23.8,
+      "status": "kein Beleg nötig",
+      "beleg_id": ""
+    },
+    {
+      "position": "Beispiel Storno",
+      "betrag": 35.7,
+      "status": "Storno liegt in Datev",
+      "beleg_id": ""
+    },
+    {
+      "position": "Google",
+      "betrag": 18.5,
+      "status": "Beleg vorhanden - noch in DATEV hochzuladen",
+      "beleg_id": ""
+    },
+    {
+      "position": "Postfachbedarf",
+      "betrag": 123.0,
+      "status": "Anbieter-Beleg im DATEV-Posteingang - beim Buchen zuordnen",
+      "beleg_id": ""
+    },
+    {
+      "position": "Postfachbedarf",
+      "betrag": 246.0,
+      "status": "Anbieter-Beleg im DATEV-Posteingang - beim Buchen zuordnen",
+      "beleg_id": ""
+    }
+  ]
+}
