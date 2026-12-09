@@ -1,0 +1,173 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "kern",
+      "titel": "Kern und Einstellungen",
+      "aktiv": true,
+      "kern": true,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "breakeven",
+      "titel": "Fixkosten und Break-Even",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "classification",
+      "titel": "Belegklärung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "belegpruefung",
+      "titel": "Belegprüfung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "fahrten",
+      "titel": "Fahrten und Tankbelege",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "documents",
+      "titel": "Belege",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "receipts",
+      "titel": "Belegerfassung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "steuerpaket",
+      "titel": "Steuerpaket",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "bookings",
+      "titel": "Bankbewegungen",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "expenses",
+      "titel": "Ausgaben",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "tax",
+      "titel": "Abgeben und Abschluss",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "reports",
+      "titel": "Auswertungen",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "revenue",
+      "titel": "Kunden und Rechnungen",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "invoice-create",
+      "titel": "Rechnung erstellen",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "tax-calendar",
+      "titel": "Steuerkalender",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
+      "id": "uva",
+      "titel": "USt-Voranmeldung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "euer",
+      "titel": "EÜR",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "bwa",
+      "titel": "Betriebswirtschaftliche Auswertung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "quick-access",
+      "titel": "Schnellzugriff",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "calculator",
+      "titel": "Finanzrechner",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "einnahmen-klaerung",
+      "titel": "Einnahmen-Klärung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    }
+  ]
+}

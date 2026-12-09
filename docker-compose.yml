@@ -1,0 +1,51 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      FYNESTRA_DATA_DIR: /var/lib/fynestra
+      DATEV_DATA_ROOT: /var/lib/fynestra/datev
+      FYNESTRA_DEMO_SEED: ${FYNESTRA_DEMO_SEED:-0}
+      FYNESTRA_FRONTEND_ORIGIN: http://127.0.0.1:8080
+    volumes:
+      - fynestra-daten:/var/lib/fynestra
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$$FYNESTRA_DEMO_SEED" = "1" ]; then
+          if [ "$$APP_ENV" != "demo" ]; then
+            echo 'FYNESTRA_DEMO_SEED=1 benötigt APP_ENV=demo.' >&2
+            exit 1
+          fi
+          if [ ! -e "$$FYNESTRA_DATA_DIR/demo/fynestra_v2.db" ]; then
+            # Erst den vollständigen Seed übernehmen; bei Fehlern erneut versuchen.
+            FYNESTRA_DATA_DIR="$$FYNESTRA_DATA_DIR/.demo-initialisierung" \
+              python /opt/fynestra/scripts/seed-demo.py
+            mkdir -p "$$FYNESTRA_DATA_DIR/demo"
+            mv "$$FYNESTRA_DATA_DIR/.demo-initialisierung/demo/fynestra_v2.db" \
+              "$$FYNESTRA_DATA_DIR/demo/fynestra_v2.db"
+          fi
+        fi
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  fynestra-daten:

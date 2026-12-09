@@ -1,0 +1,122 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 3,
+      "von": "2026-03-01",
+      "bis": "2026-04-01"
+    },
+    "total": 3,
+    "classified": 1,
+    "unclassified": 2,
+    "cancelled": 0,
+    "coverage_pct": 33.3,
+    "by_treatment": [
+      {
+        "treatment": "oss",
+        "label": "OSS EU-B2C (separate OSS-Meldung via BZSt, keine deutsche UStVA-Steuer)",
+        "count": 1,
+        "netto_sum": 100.0,
+        "ust_sum": 21.0
+      }
+    ],
+    "by_open_reason": [
+      {
+        "key": "lexoffice_blind",
+        "label": "lexoffice-Belege ohne Steuerdaten (nur Brutto)",
+        "count": 2
+      }
+    ],
+    "vorsteuer": {
+      "inland": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "reverse_charge_13b": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "review_auslands_ust": {
+        "count": 1,
+        "ust_sum": 5.0
+      },
+      "kz66_total": 0.0,
+      "land_unbekannt": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "prüfvorbehalt": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "fremdquelle_ust": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "quellen_dublette": {
+        "count": 0
+      }
+    },
+    "ustva": {
+      "ausgang": [],
+      "oss": {
+        "count": 0,
+        "bemessung": 0.0,
+        "ust_bestimmungsland": 0.0,
+        "kz": "45"
+      },
+      "summen": {
+        "ausgangs_ust": 0.0,
+        "vorsteuer_kz66": 0.0,
+        "vorsteuer_kz67": 0.0,
+        "igerwerb_vorsteuer_kz61": 0.0,
+        "vorsteuer_total": 0.0,
+        "zahllast": 0.0
+      }
+    },
+    "ausgang_luecke": {
+      "regime_grenze": "2021-01-01",
+      "historisch": {
+        "count": 0,
+        "netto": 0.0
+      },
+      "aktuell": {
+        "count": 0,
+        "netto": 0.0,
+        "ust": 0.0,
+        "by_muster": [],
+        "betrag_unbekannt": {
+          "count": 0,
+          "brutto": 0.0
+        }
+      }
+    },
+    "oss_by_country": [
+      {
+        "land": "NL",
+        "bemessung_eur": 100.0,
+        "ust_bestimmungsland_eur": 21.0,
+        "anzahl_belege": 1
+      }
+    ],
+    "sperrbefund": {
+      "offen": 1,
+      "nicht_bestimmt": 0,
+      "gesperrt": true,
+      "zeilen": [
+        "1 Eingangsrechnung(en) mit ausländischer Umsatzsteuer (5,00 EUR) - kein deutscher Vorsteuerabzug, Behandlung offen."
+      ],
+      "gruende": [
+        {
+          "art": "auslands_ust",
+          "text": "1 Eingangsrechnung(en) mit ausländischer Umsatzsteuer (5,00 EUR) - kein deutscher Vorsteuerabzug, Behandlung offen.",
+          "periode": null,
+          "in_einnahmen_klaerung": null
+        }
+      ]
+    }
+  }
+}

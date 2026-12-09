@@ -1,0 +1,4 @@
+datum;abfahrt;ankunft;start;ziel;km;zweck;betrieblich
+03.02.2026;08:15;10:40;Funkelquell;Wolkensteg;142,5;Kundentermin;ja
+03.02.2026;17:00;19:05;Wolkensteg;Funkelquell;142,5;Rückfahrt;ja
+08.02.2026;;;Funkelquell;Zimtwiese;23;Einkauf;nein

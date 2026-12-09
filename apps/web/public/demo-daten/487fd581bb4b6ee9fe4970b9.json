@@ -1,0 +1,54 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2025,
+    "status": "payments_only",
+    "payment_source_available": true,
+    "liabilities": [],
+    "summary": [
+      {
+        "kind": "est",
+        "liability": 0.0,
+        "credited": 0.0,
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net_paid": 0.0,
+        "open_amount": null,
+        "confidence": "low",
+        "source_labels": []
+      },
+      {
+        "kind": "gewst",
+        "liability": 0.0,
+        "credited": 0.0,
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net_paid": 0.0,
+        "open_amount": null,
+        "confidence": "low",
+        "source_labels": []
+      },
+      {
+        "kind": "soli",
+        "liability": 0.0,
+        "credited": 0.0,
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net_paid": 0.0,
+        "open_amount": null,
+        "confidence": "low",
+        "source_labels": []
+      }
+    ],
+    "total_liability": null,
+    "total_credited": 0.0,
+    "total_paid": 0.0,
+    "total_refunded": 0.0,
+    "total_net_paid": 0.0,
+    "total_open": null,
+    "data_notes": [
+      "Gesamtsteuer umfasst ESt, Gewerbesteuer und Soli. USt/OSS bleiben in der Umsatzsteuer-Kachel.",
+      "Keine Steuerlastquelle für 2025 hinterlegt; sichtbar sind nur echte Bankzahlungen."
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "category_id": "cat-01",
+        "category_name": "Software & SaaS",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6837",
+        "datev_konto_name": "Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen, Konzessionen)"
+      },
+      {
+        "category_id": "cat-02",
+        "category_name": "Büro & IT-Ausstattung",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6815",
+        "datev_konto_name": "Bürobedarf"
+      },
+      {
+        "category_id": "cat-03",
+        "category_name": "Reisekosten",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6673",
+        "datev_konto_name": "Reisekosten Unternehmer (Fahrtkosten)"
+      },
+      {
+        "category_id": "cat-04",
+        "category_name": "Kommunikation",
+        "cost_type": "BETRIEBSAUSG",
+        "datev_konto": "6805",
+        "datev_konto_name": "Telefon"
+      },
+      {
+        "category_id": "cat-07",
+        "category_name": "Homeoffice-Anteil",
+        "cost_type": "GEMISCHT",
+        "datev_konto": "6300",
+        "datev_konto_name": "Sonstige betriebliche Aufwendungen"
+      }
+    ],
+    "note": "Nur bestehende aktive Default-SKR04-Mappings mit Vorsteuer-Kennziffer; es werden keine Konten, BU-Schluessel oder Steuer-KZ erzeugt."
+  }
+}

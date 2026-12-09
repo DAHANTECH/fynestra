@@ -1,0 +1,92 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 3,
+      "von": "2026-03-01",
+      "bis": "2026-04-01"
+    },
+    "belege": [
+      {
+        "id": "btx-exp-ausland",
+        "date": "2026-03-05",
+        "invoice_number": null,
+        "vendor_name": "LU-Zahlungsdienstleister Demo",
+        "vendor_land": "LU",
+        "netto": 50.0,
+        "ust_amount": 5.0,
+        "brutto": 55.0,
+        "rate": 0.1,
+        "biz_share": 1.0,
+        "vorsteuer_gewichtet": 0.0,
+        "vorsteuer_voll": 0.0,
+        "lieferantenland_unbekannt": false,
+        "status": "review_auslands_ust",
+        "status_label": "Auslaendische/ungeklaerte USt - NICHT abziehbar (Klaerung)",
+        "kz": null,
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Kein SKR04-Kategorie-Konto-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Auslands-USt LU (nicht abziehbar, Klaerung)"
+      },
+      {
+        "id": "btx-exp-privat",
+        "date": "2026-03-10",
+        "invoice_number": null,
+        "vendor_name": "Versicherung Demo A",
+        "vendor_land": "DE",
+        "netto": 50.0,
+        "ust_amount": 9.5,
+        "brutto": 59.5,
+        "rate": 0.19,
+        "biz_share": 0.0,
+        "vorsteuer_gewichtet": 0.0,
+        "vorsteuer_voll": 0.0,
+        "lieferantenland_unbekannt": false,
+        "status": "privat_ausgeschlossen",
+        "status_label": "Privat / nicht abziehbar (kein Vorsteuerabzug)",
+        "kz": null,
+        "datev_konto": "2100",
+        "datev_konto_name": "Privatentnahmen allgemein",
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Sachkonto aus SKR04-Kategorie-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe privat ausgeschlossen (biz_share 0, kein Vorsteuerabzug)"
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "by_status": [
+        {
+          "status": "review_auslands_ust",
+          "label": "Auslaendische/ungeklaerte USt - NICHT abziehbar (Klaerung)",
+          "count": 1,
+          "vorsteuer_gewichtet": 0.0,
+          "vorsteuer_voll": 0.0,
+          "ust_betroffen": 5.0
+        },
+        {
+          "status": "privat_ausgeschlossen",
+          "label": "Privat / nicht abziehbar (kein Vorsteuerabzug)",
+          "count": 1,
+          "vorsteuer_gewichtet": 0.0,
+          "vorsteuer_voll": 0.0,
+          "ust_betroffen": 9.5
+        }
+      ],
+      "kz66_total": 0.0,
+      "igerwerb_vorsteuer_kz61": 0.0
+    }
+  }
+}

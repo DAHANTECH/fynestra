@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "body": {
+    "id": "btx-inv-demo-02",
+    "invoice_number": "2026-002",
+    "customer_id": "cust-demo-de",
+    "customer_name": "Demo Kunde DE",
+    "date": "2026-05-15",
+    "month": 5,
+    "year": 2026,
+    "brutto": 1547.0,
+    "netto": 1300.0,
+    "ust_amount": 247.0,
+    "ust_rate": 0.19,
+    "payment_status": "open",
+    "description": "Beratung + Support Mai 2026",
+    "notes": null,
+    "is_cancelled": false,
+    "created_at": "2026-12-09 14:08:00",
+    "positions": [
+      {
+        "id": "btp-inv02-p1",
+        "position_nr": 1,
+        "description": "Beratung Digitalisierung",
+        "quantity": 8.0,
+        "unit_price_netto": 100.0,
+        "ust_rate": 0.19,
+        "total_netto": 800.0,
+        "total_brutto": 952.0
+      },
+      {
+        "id": "btp-inv02-p2",
+        "position_nr": 2,
+        "description": "Support & Wartung (pauschal)",
+        "quantity": 1.0,
+        "unit_price_netto": 500.0,
+        "ust_rate": 0.19,
+        "total_netto": 500.0,
+        "total_brutto": 595.0
+      }
+    ]
+  }
+}

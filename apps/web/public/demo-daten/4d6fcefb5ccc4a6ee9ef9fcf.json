@@ -1,0 +1,273 @@
+{
+  "status": 200,
+  "body": {
+    "sources": [
+      {
+        "id": "fyrst_csv",
+        "label": "Kontoauszug",
+        "kind": "csv",
+        "category": "umsatz",
+        "local_first": "possible",
+        "ui_status": "manual_ready",
+        "configured": true,
+        "testable": false,
+        "connection_status": "not_applicable",
+        "last_message": null,
+        "coverage": "Keine Live-Daten gefunden. FYRST bleibt CSV-/Bank-Source-of-Truth; bitte CSV-Entwurf prüfen.",
+        "decision": "Lokal-first moeglich, aber nur als validierter CSV-Import, nicht als API-Sync.",
+        "action_label": "CSV prüfen",
+        "action_enabled": true,
+        "action_reason": "CSV-Datei auswaehlen und nur als Import-Entwurf validieren.",
+        "evidence": [
+          "apps/api/app/services/fyrst_csv_import.py"
+        ],
+        "next_step": "Upload erzeugt einen Draft mit Monatsabdeckung, Dubletten und Vorschau.",
+        "month_grid": [
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "woocommerce",
+        "label": "WooCommerce",
+        "kind": "api",
+        "category": "umsatz",
+        "local_first": "partial",
+        "ui_status": "needs_credentials",
+        "configured": false,
+        "testable": true,
+        "connection_status": "untested",
+        "last_message": null,
+        "coverage": "Live: 2 Zeilen, Monate 2026-02 bis 2026-03 (2 Monate).",
+        "decision": "API lokal-first lesbar; Sync importiert Bestellungen und Umsatzbelege, Steuer-KZ bleiben in reports.",
+        "action_label": "Jetzt synchronisieren",
+        "action_enabled": false,
+        "action_reason": "Zugangsdaten fehlen - WooCommerce zuerst unter Integrationen verbinden.",
+        "evidence": [
+          "apps/api/app/services/connection_tests.py",
+          "apps/api/app/repositories/credential_repo.py"
+        ],
+        "next_step": "Bestellungen in raw receipts/bookings importieren, Steuer-KZ bleiben in reports.",
+        "month_grid": [
+          "miss",
+          "has",
+          "has",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "paypal",
+        "label": "PayPal",
+        "kind": "api",
+        "category": "umsatz",
+        "local_first": "possible",
+        "ui_status": "needs_credentials",
+        "configured": false,
+        "testable": true,
+        "connection_status": "untested",
+        "last_message": null,
+        "coverage": "Keine Live-Daten gefunden. PayPal-Zahlungsitems sind noch nicht als Live-Datenbasis importiert.",
+        "decision": "Lokal-first lesbar; Sync importiert Transaktionen und Fees read-only.",
+        "action_label": "Jetzt synchronisieren",
+        "action_enabled": false,
+        "action_reason": "Zugangsdaten fehlen - PayPal zuerst unter Integrationen verbinden.",
+        "evidence": [
+          "apps/api/app/services/connection_tests.py",
+          "apps/api/app/repositories/credential_repo.py"
+        ],
+        "next_step": "PayPal-Transaktionen, Fees und Payouts in Importjob mit persistentem Status ablegen.",
+        "month_grid": [
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "stripe",
+        "label": "Stripe",
+        "kind": "api",
+        "category": "umsatz",
+        "local_first": "possible",
+        "ui_status": "needs_credentials",
+        "configured": false,
+        "testable": true,
+        "connection_status": "untested",
+        "last_message": null,
+        "coverage": "Keine Live-Daten gefunden. Stripe-Zahlungsitems sind noch nicht als Live-Datenbasis importiert.",
+        "decision": "Lokal-first lesbar; Sync importiert Balance-Transaktionen und Fees read-only.",
+        "action_label": "Jetzt synchronisieren",
+        "action_enabled": false,
+        "action_reason": "Zugangsdaten fehlen - Stripe zuerst unter Integrationen verbinden.",
+        "evidence": [
+          "apps/api/app/services/connection_tests.py",
+          "apps/api/app/repositories/credential_repo.py"
+        ],
+        "next_step": "Stripe Charges, Fees und Payouts als raw bookings importieren.",
+        "month_grid": [
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "stripe_csv",
+        "label": "Stripe-CSV (Rohdaten)",
+        "kind": "csv",
+        "category": "umsatz",
+        "local_first": "possible",
+        "ui_status": "blocked",
+        "configured": true,
+        "testable": false,
+        "connection_status": "not_applicable",
+        "last_message": "Rohdaten-Ordner nicht gefunden (Drive-Mount aktiv?): /demo/payout",
+        "coverage": "Stripe-Rohdaten-Ordner nicht prüfbar: Rohdaten-Ordner nicht gefunden (Drive-Mount aktiv?): /demo/payout",
+        "decision": "Deterministisch benannte Monats-CSV (stripe_JAHR-MONAT.csv) aus dem Rohdaten-Ordner - wird automatisch in DE-/AT-Steuerpakete eingebettet.",
+        "action_label": "Automatisch eingebettet",
+        "action_enabled": false,
+        "action_reason": "Kein manueller Schritt nötig - die CSV des Zielmonats wird beim Paketbau automatisch eingebettet; fehlt sie, erscheint ein Hinweis im Paket-Manifest.",
+        "evidence": [
+          "apps/api/app/services/payout_csv_source.py",
+          "apps/api/app/repositories/tax_package_bundle_repo.py"
+        ],
+        "next_step": "Bereits automatisiert (Steuerpaket-Roadmap Slice 4, Zahlungskanal-CSV-Embed).",
+        "month_grid": [
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "paypal_csv",
+        "label": "PayPal-CSV (Rohdaten)",
+        "kind": "csv",
+        "category": "umsatz",
+        "local_first": "possible",
+        "ui_status": "blocked",
+        "configured": true,
+        "testable": false,
+        "connection_status": "not_applicable",
+        "last_message": "Rohdaten-Ordner nicht gefunden (Drive-Mount aktiv?): /demo/payout",
+        "coverage": "PayPal-Rohdaten-Ordner nicht prüfbar: Rohdaten-Ordner nicht gefunden (Drive-Mount aktiv?): /demo/payout",
+        "decision": "Deterministisch benannte Monats-CSV (paypal_JAHR-MONAT.csv) aus dem Rohdaten-Ordner - wird automatisch in DE-/AT-Steuerpakete eingebettet.",
+        "action_label": "Automatisch eingebettet",
+        "action_enabled": false,
+        "action_reason": "Kein manueller Schritt nötig - die CSV des Zielmonats wird beim Paketbau automatisch eingebettet; fehlt sie, erscheint ein Hinweis im Paket-Manifest.",
+        "evidence": [
+          "apps/api/app/services/payout_csv_source.py",
+          "apps/api/app/repositories/tax_package_bundle_repo.py"
+        ],
+        "next_step": "Bereits automatisiert (Steuerpaket-Roadmap Slice 4, Zahlungskanal-CSV-Embed).",
+        "month_grid": [
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "miss",
+          "open"
+        ]
+      },
+      {
+        "id": "gmail",
+        "label": "Gmail",
+        "kind": "imap",
+        "category": "beleg",
+        "local_first": "possible",
+        "ui_status": "needs_credentials",
+        "configured": false,
+        "testable": true,
+        "connection_status": "untested",
+        "last_message": null,
+        "coverage": "Keine Live-Daten gefunden. Gmail ist nur als Belegsuche/Inbox angebunden, nicht als Steuer-KZ-Quelle.",
+        "decision": "Lokal-first moeglich, aber nur als Beleg-Inbox, nicht als Steuer-KZ-Quelle.",
+        "action_label": "Gmail-Belege durchsuchen",
+        "action_enabled": false,
+        "action_reason": "Oeffnet die Gmail-Belegsuche: Zeitraum waehlen, Treffer einzeln pruefen und uebernehmen.",
+        "evidence": [
+          "apps/api/app/services/connection_tests.py"
+        ],
+        "next_step": "Bestehende Gmail-Beleguebernahme (Scan + Auswahl) ist live.",
+        "month_grid": null
+      },
+      {
+        "id": "tank_inbox",
+        "label": "Belege-Inbox (Drive)",
+        "kind": "inbox",
+        "category": "beleg",
+        "local_first": "not_possible",
+        "ui_status": "needs_credentials",
+        "configured": false,
+        "testable": false,
+        "connection_status": "not_applicable",
+        "last_message": "Google Drive verbinden und den Belege-Inbox-Zielordner in den Integrationen setzen.",
+        "coverage": "Keine Live-Daten gefunden. Keine reproduzierbare lokale Steuerpaket-Quelle vorhanden.",
+        "decision": "Google-Drive-Ordner Belegeingang als Eingangskanal - per Drive-API scannbar.",
+        "action_label": "Belege-Inbox scannen",
+        "action_enabled": false,
+        "action_reason": "Scannt den Drive-Ordner Belegeingang per Drive-API und importiert die Belege (mit Dubletten-Schutz).",
+        "evidence": [
+          "apps/api/app/api/routes/documents.py"
+        ],
+        "next_step": "Drive-Inbox-Scan mit Importprotokoll als eigenen Slice bauen.",
+        "month_grid": null
+      }
+    ],
+    "orchestration": {
+      "default_mode": "polling_background_task",
+      "job_status_storage": "persistent_import_job_required",
+      "sse_required": false,
+      "note": "Default fuer echte Syncs: Background-Job starten, persistenten Job-Status pollen. SSE erst bei echtem Live-Log."
+    },
+    "drive_folders": []
+  }
+}

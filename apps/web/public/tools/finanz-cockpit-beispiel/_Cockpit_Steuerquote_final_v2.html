@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steuerquote · Beispieldaten</title>
+<style>
+:root { color-scheme: light dark; --text: #263238; --bg: #fff; --border: #bbb; --accent: #52707c; }
+body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; color: var(--text); background: var(--bg); }
+h1 { margin: 0 0 8px; font-size: 18px; }
+p { line-height: 1.5; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 0; text-align: left; border-bottom: 1px solid var(--border); }
+td:last-child, th:last-child { text-align: right; }
+.bar { height: 12px; background: var(--accent); margin: 6px 0; }
+</style>
+</head>
+<body>
+<h1>Steuerquote <span id="year"></span></h1>
+<p><strong>Erfundene Beispieldaten.</strong> Diese Ansicht enthält keine Zahlen deines Unternehmens.</p>
+<table aria-label="Steuerquote mit erfundenen Beispieldaten">
+<thead><tr><th>Position</th><th>Betrag</th></tr></thead>
+<tbody id="values"></tbody>
+</table>
+<p id="note"></p>
+<script>
+'use strict';
+const kind = 'tax';
+// Unabhängig erfundene Jahreswerte: Umsatz, Ausgaben, Steuerbetrag.
+const examples = {
+  2023: [180000, 125000, 11000],
+  2024: [210000, 145000, 15600],
+  2025: [240000, 160000, 20000],
+  2026: [270000, 175000, 24700],
+};
+const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+function render(year) {
+  const data = examples[year];
+  document.getElementById('year').textContent = String(year);
+  const body = document.getElementById('values');
+  body.replaceChildren();
+  if (!data) {
+    document.getElementById('note').textContent = 'Für dieses Jahr sind keine Beispieldaten hinterlegt.';
+    return;
+  }
+  const [revenue, expenses, tax] = data;
+  const profit = revenue - expenses;
+  const rows = kind === 'business'
+    ? [['Umsatz', revenue], ['Ausgaben', expenses], ['Ergebnis vor Steuern', profit]]
+    : [['Ergebnis vor Steuern', profit], ['Beispiel-Steuerbetrag', tax], ['Ergebnis nach Steuern', profit - tax]];
+  for (const [label, value] of rows) {
+    const row = document.createElement('tr');
+    const name = document.createElement('td');
+    const amount = document.createElement('td');
+    const bar = document.createElement('div');
+    name.textContent = label;
+    amount.textContent = money.format(value);
+    bar.className = 'bar';
+    bar.style.width = `${100 * value / rows[0][1]}%`;
+    name.append(bar);
+    row.append(name, amount);
+    body.append(row);
+  }
+  document.getElementById('note').textContent = kind === 'tax'
+    ? `Beispielquote: ${(tax / profit * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %. Keine Steuerberechnung.`
+    : 'Alle Beträge sind frei erfunden und dienen nur zur Veranschaulichung.';
+  if (parent !== window) parent.postMessage({ cwChartHeight: document.documentElement.scrollHeight }, location.origin);
+}
+window.addEventListener('message', event => {
+  if (event.source !== parent || event.origin !== location.origin) return;
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  for (const key of ['text', 'bg', 'border', 'accent']) {
+    const value = data.cwTheme?.[key];
+    if (typeof value === 'string' && CSS.supports('color', value)) document.documentElement.style.setProperty(`--${key}`, value);
+  }
+  if (Number.isInteger(data.cwYear)) render(data.cwYear);
+});
+render(2026);
+</script>
+</body>
+</html>

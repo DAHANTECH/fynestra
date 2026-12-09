@@ -1,0 +1,339 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "current_balance_available": false,
+    "current_balance": null,
+    "current_balance_as_of": null,
+    "current_balance_source": null,
+    "current_balance_basis": null,
+    "account_balances": [
+      {
+        "id": "account-main-missing",
+        "label": "Hauptkonto",
+        "role": "main",
+        "account_number": "",
+        "iban": "",
+        "currency": "EUR",
+        "balance": null,
+        "balance_as_of": null,
+        "source_file": "",
+        "status": "missing",
+        "confidence": "low",
+        "note": "Kein importierter Kontoauszug mit Endsaldo gefunden."
+      },
+      {
+        "id": "account-tax-reserve-missing",
+        "label": "Steuer-Rücklagenkonto",
+        "role": "tax_reserve",
+        "account_number": "",
+        "iban": "",
+        "currency": "EUR",
+        "balance": null,
+        "balance_as_of": null,
+        "source_file": "",
+        "status": "missing",
+        "confidence": "low",
+        "note": "Quelle fehlt: kein echtes Rücklagen-/Unterkonto mit aktuellem Saldo verknüpft."
+      }
+    ],
+    "total_bank_inflow": 0.0,
+    "total_bank_outflow": 0.0,
+    "bank_booking_count": 0,
+    "bank_covered_months": [],
+    "bank_missing_months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "bank_period_start": null,
+    "bank_period_end": null,
+    "total_revenue_brutto": 0.0,
+    "total_revenue_netto": 0.0,
+    "total_business_expenses_netto": 450.0,
+    "preliminary_result": -450.0,
+    "effective_statement_totals": {
+      "revenue_netto": 0.0,
+      "business_expenses_netto": 450.0,
+      "preliminary_result": -450.0,
+      "status": "confirmed",
+      "source_label": "WooCommerce + klassifizierte Betriebsausgaben",
+      "source_file": "Live-DB",
+      "confidence": "medium",
+      "note": "EÜR-Wert aus WooCommerce-Netto und klassifizierten Betriebsausgaben."
+    },
+    "annual_statement": null,
+    "data_sources": [],
+    "expense_coverage": [
+      {
+        "month": 1,
+        "classified_expense_count": 2,
+        "classified_expenses_netto": 150.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "covered",
+        "note": "Bank-Outflows sind klassifiziert oder abgeglichen."
+      },
+      {
+        "month": 2,
+        "classified_expense_count": 2,
+        "classified_expenses_netto": 250.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "covered",
+        "note": "Bank-Outflows sind klassifiziert oder abgeglichen."
+      },
+      {
+        "month": 3,
+        "classified_expense_count": 1,
+        "classified_expenses_netto": 50.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "covered",
+        "note": "Bank-Outflows sind klassifiziert oder abgeglichen."
+      },
+      {
+        "month": 4,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 5,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 6,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 7,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 8,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 9,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 10,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 11,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      },
+      {
+        "month": 12,
+        "classified_expense_count": 0,
+        "classified_expenses_netto": 0.0,
+        "bank_outflow_count": 0,
+        "bank_outflow_total": 0.0,
+        "unmatched_outflow_count": 0,
+        "unmatched_outflow_total": 0.0,
+        "coverage_status": "no_bank_data",
+        "note": "Keine Bank-Outflows und keine klassifizierten Betriebsausgaben."
+      }
+    ],
+    "months": [
+      {
+        "month": 1,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": 150.0,
+        "preliminary_result": -150.0
+      },
+      {
+        "month": 2,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": 250.0,
+        "preliminary_result": -250.0
+      },
+      {
+        "month": 3,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": 50.0,
+        "preliminary_result": -50.0
+      },
+      {
+        "month": 4,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 5,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 6,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 7,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 8,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 9,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 10,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 11,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      },
+      {
+        "month": 12,
+        "bank_inflow": 0.0,
+        "bank_outflow": 0.0,
+        "private_outflow": 0.0,
+        "revenue_brutto": 0.0,
+        "revenue_netto": 0.0,
+        "business_expenses_netto": null,
+        "preliminary_result": null
+      }
+    ],
+    "data_notes": [
+      "EÜR aus WooCommerce-Netto minus klassifizierte Betriebsausgaben.",
+      "Saldo nicht verfügbar: Es wurde noch kein Kontoauszug mit Endsaldo importiert.",
+      "Steuer-Rücklagenkonto: Quelle fehlt: kein echtes Rücklagen-/Unterkonto mit aktuellem Saldo verknüpft.",
+      "Keine Bankbewegungen für dieses Jahr importiert."
+    ]
+  }
+}

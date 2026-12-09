@@ -1,0 +1,166 @@
+@import './tokens.css';
+@import './theme.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- Reset & Base ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--color-surface-raised);
+  color: var(--color-text-primary);
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* ---- Focus ---- */
+:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+}
+
+/* ---- DataTable Zeilen-Hover (entkoppelt von Striped-Logik) ---- */
+.dt-row:hover {
+  background: var(--color-surface-raised) !important;
+  cursor: default;
+}
+
+/* ---- Sidebar NavLink Hover (CSS-basiert, kein JS) ---- */
+.nav-item:not(.nav-item--active):hover {
+  background: var(--color-nav-bg-hover) !important;
+  color: var(--color-nav-item-hover) !important;
+}
+
+/* ---- Einheitlicher App-Slider (`.fyn-range`) - Token-basiert, dark-mode-faehig, themt mit dem
+   Akzent. Track 4px (pillenfoermig), Thumb 15px rund (heller Fuellgrund + Akzentrand + Schatten),
+   Hover/Active-Scale fuers Greifgefuehl. `.fyn-range--fill` faerbt den Fortschritt LINKS vom Thumb
+   im Akzent (CSS-Var `--pct`, von der <Slider>-Komponente gesetzt). */
+/* Input ist HOEHER als der Thumb (Klick-/Greifflaeche) und transparent; der sichtbare 4px-Track ist
+   ein eigenes Pseudo-Element. So sitzt der runde Thumb GARANTIERT vertikal mittig auf der Linie
+   (margin-top = (Track 4 - Thumb 15)/2 = -5.5px), cross-browser. */
+.fyn-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+.fyn-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary-500) 22%, transparent);
+}
+.fyn-range--fill::-webkit-slider-runnable-track {
+  background: linear-gradient(to right,
+    var(--color-primary-500) 0%, var(--color-primary-500) var(--pct, 0%),
+    color-mix(in srgb, var(--color-primary-500) 22%, transparent) var(--pct, 0%));
+}
+.fyn-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-primary-500) 22%, transparent);
+}
+.fyn-range--fill::-moz-range-track {
+  background: linear-gradient(to right,
+    var(--color-primary-500) 0%, var(--color-primary-500) var(--pct, 0%),
+    color-mix(in srgb, var(--color-primary-500) 22%, transparent) var(--pct, 0%));
+}
+.fyn-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 2px solid var(--color-primary-500);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  margin-top: -5.5px; /* zentriert den 15px-Thumb auf dem 4px-Track */
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.fyn-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 2px solid var(--color-primary-500);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.fyn-range:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.13); }
+.fyn-range:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.06); }
+.fyn-range:hover:not(:disabled)::-moz-range-thumb { transform: scale(1.13); }
+.fyn-range:disabled { opacity: 0.5; cursor: default; }
+/* Tastatur-Fokus cross-browser am Input selbst (Firefox/non-WebKit haben sonst keinen
+   Indikator, da outline:none gesetzt ist - Codex a11y). WebKit zusaetzlich am Thumb. */
+.fyn-range:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 3px; }
+.fyn-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-600) 45%, transparent); }
+
+/* ---- Finanzrechner Info-Popups (Calculator-Paritaet P3) ----
+   Stylt NUR den per dangerouslySetInnerHTML injizierten Erklaer-Content (das laesst sich nicht
+   inline setzen). Container/Button/Titel sind im Modul (InfoButton.tsx) token-basiert inline.
+   Der portierte Content nutzt die Monolith-Variablen var(--accent)/var(--accent-hover); wir
+   aliasen sie hier scoped auf die nativen Tokens, statt den Content zu veraendern. Die wenigen
+   literalen Status-Hex (#f87171 rot / #f59e0b amber) in Beispielrechnungen bleiben 1:1 erhalten. */
+.fyn-popup-body {
+  --accent: var(--color-primary-600);
+  --accent-hover: var(--color-primary-600);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.fyn-popup-body strong { color: var(--color-primary-600); font-weight: 600; }
+.fyn-popup-body strong.ph { display: block; margin-top: 0; margin-bottom: 3px; }
+.fyn-popup-body em { font-style: italic; }
+.fyn-popup-body a.fyn-popup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-600);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary-600) 40%, transparent);
+  padding-bottom: 1px;
+  cursor: pointer;
+}
+.fyn-popup-body a.fyn-popup-link:hover { border-bottom-color: var(--color-primary-600); }
+
+/* ---- Druck: nur Inhalt, keine Navigation/Bedienelemente ----
+   Blendet Seitenleiste und interaktive Elemente aus; Summen, Chart und
+   Tabelle bleiben druckbar. .no-print an Filterleiste/Toggle/Zeilen-Aktionen. */
+@media print {
+  aside { display: none !important; }
+  .no-print { display: none !important; }
+  /* Checkbox-Spalte im Druck ausblenden (Auswahl ist interaktiv) */
+  table input[type='checkbox'] { display: none !important; }
+  /* Hintergrundfarben (Badges, Summen-Karten) im Druck erhalten */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

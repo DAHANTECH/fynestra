@@ -1,0 +1,6 @@
+{
+  "status": 404,
+  "body": {
+    "detail": "Beleg nicht gefunden, storniert oder bereits klassifiziert."
+  }
+}

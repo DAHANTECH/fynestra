@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "gesamt": 0,
+    "erledigt": 0,
+    "offen": 0,
+    "konflikt": 0,
+    "vertagt": 0
+  }
+}

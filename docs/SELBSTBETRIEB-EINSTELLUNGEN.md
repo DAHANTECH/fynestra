@@ -1,0 +1,89 @@
+# Einstellungen für den Selbstbetrieb
+
+Betreiberdaten werden lokal konfiguriert und gehören nicht ins Repository. Für UVA-Downloads müssen Firmenname, Steuernummer und Bundesland im geladenen Firmenprofil vollständig sein; ohne konfigurierte Drive-Ziele ist die betreffende Integration deaktiviert. Die Backend-Einstellungen lesen Umgebungsvariablen und die lokale `.env` im Projektverzeichnis.
+
+## Umgebungsvariablen
+
+| Name | Zweck |
+| --- | --- |
+| `APP_ENV` | Getrennte Datenumgebung auswählen |
+| `FYNESTRA_DATA_DIR` | Wurzel für Datenbanken, Belege und lokalen Verschlüsselungsschlüssel |
+| `DATEV_DATA_ROOT` | DATEV-Importdaten und Fristenquelle |
+| `FYNESTRA_DATEV_ARBEITSLISTE_DIR` | Verzeichnis der DATEV-Arbeitsliste |
+| `DATEV_MANIFEST_PFAD` | Belegmanifest; sonst aus dem Arbeitslistenverzeichnis abgeleitet |
+| `BUCHHALTUNG_DRIVE_ROOT` | Lokale Wurzel der synchronisierten Buchhaltungsablage |
+| `STEUERPAKET_DRIVE_ROOT` | Vorrangige Wurzel für Steuerpakete und Übertragungsprotokolle |
+| `FYNESTRA_INBOX_DIRS` | Lokale Inbox-Verzeichnisse als JSON-Liste oder durch Doppelpunkt getrennte Pfade |
+| `FYNESTRA_PAYOUT_CSV_DIR` | Verzeichnis der monatlichen Zahlungskanal-Exporte |
+| `FYNESTRA_RULES_FILE` | Private JSON-Datei mit Betreiberregeln |
+| `DATEV_AUTHORITY_FILE` | Private JSON-Liste geprüfter Jahresabschlussdaten; ein gesetzter, nicht lesbarer Pfad meldet einen Konfigurationsfehler |
+| `DATEV_ANNUAL_YEARS` | Kommagetrennte vierstellige Jahre für den Jahresabschlussfilter; leer = alle Jahre |
+| `FYNESTRA_SHIPMENT_REVIEW_FILE` | Private JSON-Datei geprüfter Versandherkunft; als Umgebungsvariable exportieren |
+| `FYNESTRA_FRONTEND_ORIGIN` | Rücksprungziel der Integrationsanmeldung |
+| `BACKEND_HOST`, `BACKEND_PORT`, `LOG_LEVEL` | Bindung und Protokollierung des Backends |
+
+Die Regeldatei unterstützt `owner_names`, `stopwords`, `own_domains`, `private_bank_markers`, `other_account_markers` und `de_vat_bank_markers` als Listen von Suchtexten. `issuer_aliases` und `card_merchants` enthalten Suchtext-/Namenspaare; `vendor_countries` enthält Suchtext, Land und Begründung. `vendor_categories` enthält `contains`, `category`, `receipt_status`, `note` und `direction`. Ohne Datei gelten keine Betreiberregeln. Generische Privatmarker für Tankstellen, Krankenkassen und Kfz-Steuer bleiben aktiv; diese bestehende Heuristik behandelt Kraftstoff bei Abrechnung über die Kilometerpauschale als privat. Firmenname und Inhaber aus dem Profil ergänzen automatisch die Matcher-Stoppwörter. Eigene Regeln vor dem Echtbetrieb fachlich prüfen.
+
+`DATEV_AUTHORITY_FILE` enthält je Eintrag `year`, `file`, `label`, `income`, `expenses`, `result` und `notes`. Nur anhand der Originalunterlagen geprüfte Werte eintragen.
+
+`apps/start-dev.sh` startet standardmäßig `APP_ENV=dev` mit `data/` im Repository.
+`FYNESTRA_DATA_DIR` kann einen absoluten Pfad, `~/fynestra-daten` oder einen zum
+Repository relativen Pfad enthalten. Node wird im `PATH` gesucht; optional lässt
+sich `FYNESTRA_NODE_BIN` setzen. Für `APP_ENV=live` müssen Datenbank und Schlüssel
+bereits vorhanden sein. Bestehende Dienste auf den gewählten Ports werden nicht beendet.
+
+Die Drive-Ablage verwendet `<konfigurierter Ordner>/<Jahr>/Steuerpaket/<Land>`.
+Beispielsweise ergibt die Wurzel `~/fynestra-daten/Buchhaltung` für ein deutsches
+Paket den Unterordner `<Jahr>/Steuerpaket/DE`. Die Pfaderkennung für ältere
+Paketkopien verwendet dieselbe neutrale Struktur.
+
+## Firmenprofil (`company_profile`)
+
+| Felder | Zweck |
+| --- | --- |
+| `company_name`, `inhaber`, `legal_form` | Firma, verantwortliche Person und Rechtsform |
+| `strasse`, `plz`, `ort`, `land` | Anschrift |
+| `email`, `telefon`, `website`, `logo_path` | Kontakt und Rechnungsdarstellung |
+| `iban`, `bic`, `bank_name`, `paypal_me_handle` | Zahlungsdaten; `iban` identifiziert auch das Hauptkonto |
+| `st_nr_de`, `ust_idnr`, `finanzamt_nr`, `finanzamt_name`, `bundesland` | Deutsche Steueridentifikation |
+| `st_nr_at`, `ust_idnr_at` | Österreichische Steueridentifikation und Rechnungsprüfung |
+| `oss_kassenzeichen` | Erkennung der eigenen OSS-Zahlungen |
+| `steuerberater_de_name`, `steuerberater_de_email`, `steuerberater_de_anrede` | Deutsche Kanzlei für Pakettexte und Mailentwürfe |
+| `steuerberater_at_name`, `steuerberater_at_email`, `steuerberater_at_cc`, `steuerberater_at_anrede` | Österreichische Kanzlei für Pakettexte und Mailentwürfe |
+| `invoice_mail_subject_template`, `invoice_mail_body_template`, `invoice_mail_signature` | Rechnungsmail-Vorlagen |
+| `datev_email_eingangsrechnung`, `datev_email_ausgangsrechnung`, `datev_email_sonstige` | DATEV-Zieladressen |
+| `gewst_hebesatz` | Gewerbesteuer-Hebesatz |
+| `ust_rhythm`, `dauerfristverlaengerung_aktiv` | Standardrhythmus und Dauerfristverlängerung für UVA-Fristen |
+| `ust_fristen` | Optionale Jahresregeln und bestätigte Einzelverlängerungen, editierbar unter Einstellungen |
+
+Weitere bereits vorhandene Steuerfelder werden nicht über das allgemeine Stammdatenformular geändert: `ust_mode`, `kleinunternehmer_19`, `sondervorauszahlung_betrag`, `oss_aktiv`, `threshold_exceeded_previous_year`, `threshold_exceeded_current_year`, `waiver_active_until`, `oss_pflicht_ab`, `oss_registrierung_datum`, `oss_wirksamkeitsquartal`, `bzst_oss_nr`, `gewst_active`, `skr_variant`, `wirtschaftsjahr_start`, `wirtschaftsjahr_ende` und `gobd_stichtag`. Sie steuern Besteuerung, Meldepflichten, Wirtschaftsjahr und Festschreibung und müssen zum Betrieb passen.
+
+`ust_fristen` wird über GET/PUT `/company-profile` als Objekt mit `jahre` und `fristen` übertragen und in Migration 110 als optionale JSON-Spalte gespeichert. Jahresregeln enthalten `jahr`, `ab_monat` (1, 4, 7 oder 10), `ust_rhythm` (`m`, `q`, `n`) und `dauerfristverlaengerung_aktiv` (0/1). Sie gelten nur für das angegebene Jahr ab dem Startmonat bis zur nächsten Regel. Ohne Eintrag gelten die Standardfelder. Einzelverlängerungen enthalten `periode` (JJJJ-MM oder JJJJ-Q1 bis JJJJ-Q4) und `datum` (ISO-Datum). Es werden keine Betreiberwerte vorbelegt. Vorjahresperioden verwenden ihre eigenen Jahresregeln, auch wenn sie erst im Folgejahr fällig sind.
+
+## Integrations-Einstellungen
+
+Drive-Ordner werden über die bestehenden Integrationen gesetzt: `receipt_upload.upload_target_folder_url`, `receipt_upload.receipt_database_folder_url`, `receipt_upload.local_upload_folder_path`, `receipt_upload.local_receipt_database_path`, `google_drive.local_receipt_inbox_path` und `fyrst_csv.drive_folder_url`. Zugangsdaten für Gmail, Google Drive und weitere Dienste verbleiben verschlüsselt in `service_credential`. Der Testimonial-Import liest die lokale Projekt-`.env`; sein Skript akzeptiert zusätzlich `--env-file`.
+
+Migrationen enthalten keine früheren Betreiberdaten mehr. Bereits installierte Datenbanken behalten ihre lokalen Daten. Migration 015 heißt jetzt `015_account_full.sql`. Ein vorhandener Tracking-Eintrag, der mit `015_account_` beginnt und mit `_full.sql` endet, verhindert eine erneute Ausführung. Frische Datenbanken führen die neue Datei aus.
+
+
+Produkte für Ausgangsrechnungen stammen ausschließlich aus der Tabelle `product`.
+Ohne Katalog bleibt die Freitexteingabe verfügbar. Kundenfilter und Produktzahlen
+verwenden die bezahlten Bestellungen aus den Datenbank-Snapshots.
+
+Die optionale Produktversionserkennung verwendet ebenfalls `FYNESTRA_RULES_FILE`:
+`customer_versioned_product_terms`, `customer_unversioned_product_terms` und
+`customer_accessory_product_terms` sind Listen von Suchtexten ohne Beachtung der
+Großschreibung. Zubehör hat Vorrang. `customer_product_version_ranges` enthält
+Listen `[Version, erster Monat, letzter Monat]`, beispielsweise
+`["V1", "2020-01", "2020-12"]`; Monatsgrenzen sind inklusive, `null` ist offen.
+Erlaubt sind die bestehenden Versionen V1 bis V5. Bei überlappenden Zeiträumen
+gewinnt der letzte passende Eintrag. Ohne Regeln wird keine Produktversion aus
+Namen oder Kaufdaten geraten; manuelle Zuordnungen bleiben erhalten. Die API
+liefert die erkannten Produkttypen und Bestellversionen an die Oberfläche.
+`testimonial_skip_answer_terms` ergänzt die generischen Ausschlusswörter für
+Geschenk- und Adressfragen im Feedbackimport.
+
+`verified_ustva_periods` enthält ausdrücklich geprüfte UStVA-Perioden (z. B. `2030-Q1`). Ohne diesen Eintrag markiert der PDF-Import keine Periode automatisch als vom Inhaber geprüft.
+
+`rc_service_vendors` enthält Suchtexte für zusätzliche Dienstleistungsanbieter. Die zugehörigen Länder werden mit `vendor_countries` konfiguriert. Ohne private Regeln gibt es keine lieferantenspezifischen Ergänzungen.

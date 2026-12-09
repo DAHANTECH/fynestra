@@ -1,0 +1,98 @@
+/* Fynestra Design Tokens
+   Zentrale Quelle für alle Werte - niemals direkt Farben hardcoden.
+   Tailwind referenziert diese Variablen über tailwind.config.ts. */
+
+:root {
+  /* --- Farben: Accent (Primary) + CTA ---
+     Zwei getrennte Achsen (wie in den Brand-Designs):
+     - primary-* = Brand-Akzent (Diagramm-Balken, aktive Chips/Toggles, Nav, Links)
+     - cta-*     = Call-to-Action-Buttons (dunkel, kraeftig)
+     Default = Teal / "Digital Office". Umschaltbar via accent-Klasse auf <html>
+     (Accent-Bloecke unten + ThemeProvider). Komponenten nutzen nur var(--color-*),
+     daher re-themed ein Theme die ganze App. */
+  --color-primary-50:  #e6f5f3;
+  --color-primary-100: #b8e4df;
+  --color-primary-500: #2d8a7a;
+  --color-primary-600: #246e62;
+  --color-primary-700: #1f5c52;
+  --color-cta-bg:    #163832;
+  --color-cta-hover: #1f5c52;
+  --color-cta-fg:    #ffffff;
+
+  /* --- Farben: Semantic --- */
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger:  #dc2626;
+  --color-info:    #2563eb;
+
+  /* --- Steuerart-Farbcodierung (semantisch, accent-unabhaengig) ---
+     Feste Farbe je Steuerart, damit die Aufteilung im Finanzrechner auf einen Blick
+     erfassbar ist (1:1 aus dem alten Dashboard). Genutzt als Chip-/Dot-/Akzentfarbe
+     mit weissem Text - in Light wie Dark gut lesbar. */
+  --color-tax-ust:   #a855f7; /* Umsatzsteuer - lila */
+  --color-tax-est:   #3b82f6; /* Einkommen-/Koerperschaftsteuer - blau */
+  --color-tax-gewst: #f59e0b; /* Gewerbesteuer - orange */
+  --color-tax-soli:  #64748b; /* Solidaritaetszuschlag - grau */
+  --color-tax-kist:  #ec4899; /* Kirchensteuer - pink */
+
+  /* --- Layout --- */
+  --sidebar-width:        200px;
+  --sidebar-width-collapsed: 52px;
+  --topbar-height:        52px;
+
+  /* --- Radien --- */
+  --radius-sm:   4px;
+  --radius-md:   6px;
+  --radius-card: 8px;
+  --radius-lg:   12px;
+
+  /* --- Schatten --- */
+  --shadow-sm:   0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+
+  /* --- Abstände (konsistentes 4px-Raster) --- */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* --- Typografie --- */
+  --font-size-xs:   0.75rem;
+  --font-size-sm:   0.8125rem;
+  --font-size-base: 0.875rem;
+  --font-size-lg:   1rem;
+  --font-size-xl:   1.125rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* --- Übergänge --- */
+  --transition-fast: 100ms ease;
+  --transition-base: 150ms ease;
+}
+
+/* ---- Theme-Paletten (umschaltbar via Klasse auf <html>) ----
+   ThemeProvider setzt genau eine accent-*-Klasse. Default (keine Klasse) = Teal.
+   Jedes Theme: farbiger Akzent (primary-*) + dunkler CTA (cta-*), clean & minimal.
+   Orthogonal zu Light/Dark; im Dark-Modus wird der CTA auf den Akzent gemappt
+   (theme.css), damit der dunkle CTA nicht im dunklen Hintergrund verschwindet. */
+html.accent-teal {   /* Digital Office */
+  --color-primary-50:  #e6f5f3; --color-primary-100: #b8e4df;
+  --color-primary-500: #2d8a7a; --color-primary-600: #246e62; --color-primary-700: #1f5c52;
+  --color-cta-bg: #163832; --color-cta-hover: #1f5c52; --color-cta-fg: #ffffff;
+}
+html.accent-magenta {   /* Gedämpftes Magenta. Kontraste (weiß/Text):
+     500 #8b4a8a 6,1:1 (aktiver Toggle), 600 #7d4a7a 6,7:1 (Dark-CTA), 700 #5c3354 10,2:1. */
+  --color-primary-50:  #F6EEF4; --color-primary-100: #E7D4E5;
+  --color-primary-500: #8B4A8A; --color-primary-600: #7D4A7A; --color-primary-700: #5C3354;
+  --color-cta-bg: #231320; --color-cta-hover: #522D4C; --color-cta-fg: #ffffff;
+}
+html.accent-slate {   /* Monochrom-minimal */
+  /* 500 heller (#64748b) fuer Dark-Sichtbarkeit (>=3:1), 600 fuer weissen Text. */
+  --color-primary-50:  #f1f5f9; --color-primary-100: #e2e8f0;
+  --color-primary-500: #64748b; --color-primary-600: #475569; --color-primary-700: #334155;
+  --color-cta-bg: #0f172a; --color-cta-hover: #1e293b; --color-cta-fg: #ffffff;
+}

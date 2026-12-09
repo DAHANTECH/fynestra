@@ -1,0 +1,54 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 4,
+      "von": "2026-04-01",
+      "bis": "2026-05-01"
+    },
+    "belege": [
+      {
+        "id": "btx-inv-demo-01",
+        "date": "2026-04-10",
+        "invoice_number": "2026-001",
+        "customer_name": "Demo Kunde DE",
+        "customer_land": "DE",
+        "netto": 2000.0,
+        "ust_amount": 380.0,
+        "brutto": 2380.0,
+        "treatment": null,
+        "kz": null,
+        "kategorie": null,
+        "in_zahllast": false,
+        "status": "offen",
+        "status_label": "Nicht klassifiziert (offene Klaerung)",
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Erlöskonto/Gegenkonto nicht aus Steuerpaket ableitbar",
+        "ledger_jurisdiction": null,
+        "beleg_path": null,
+        "external_id": null,
+        "source": "manual",
+        "shipment_origin": null,
+        "description": "Webentwicklung April 2026"
+      }
+    ],
+    "summary": {
+      "total": 1,
+      "by_status": [
+        {
+          "status": "offen",
+          "label": "Nicht klassifiziert (offene Klaerung)",
+          "count": 1,
+          "netto": 2000.0,
+          "ust": 380.0
+        }
+      ]
+    }
+  }
+}

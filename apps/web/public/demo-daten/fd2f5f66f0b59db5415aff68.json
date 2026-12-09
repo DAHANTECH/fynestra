@@ -1,0 +1,47 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "month": 2,
+    "summary": {
+      "in_datev": 0,
+      "wahrscheinlich": 0,
+      "fehlt": 3,
+      "total": 3
+    },
+    "fehlt_items": [
+      {
+        "id": "btx-exp-13b",
+        "invoice_number": null,
+        "brutto": 200.0,
+        "date": "2026-02-10",
+        "classification": "rechnungseingang",
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe SS 13b EU-Dienstleistung (KZ 46/47, Vorsteuer KZ 66)",
+        "has_beleg": false
+      },
+      {
+        "id": "btx-exp-ige",
+        "invoice_number": null,
+        "brutto": 100.0,
+        "date": "2026-02-15",
+        "classification": "rechnungseingang",
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Innergemeinschaftlicher Erwerb AT (KZ 61)",
+        "has_beleg": false
+      },
+      {
+        "id": "btx-inc-de",
+        "invoice_number": null,
+        "brutto": 119.0,
+        "date": "2026-02-15",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Demo-Erloes Inland 19%",
+        "has_beleg": false
+      }
+    ],
+    "datev_rows_total": 0,
+    "datev_rows_ohne_betrag": 0
+  }
+}

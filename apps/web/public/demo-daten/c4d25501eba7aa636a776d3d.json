@@ -1,0 +1,27 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "month": 4,
+    "summary": {
+      "in_datev": 0,
+      "wahrscheinlich": 0,
+      "fehlt": 1,
+      "total": 1
+    },
+    "fehlt_items": [
+      {
+        "id": "btx-inv-demo-01",
+        "invoice_number": "2026-001",
+        "brutto": 2380.0,
+        "date": "2026-04-10",
+        "classification": "rechnungsausgang",
+        "source": "manual",
+        "description": "Webentwicklung April 2026",
+        "has_beleg": false
+      }
+    ],
+    "datev_rows_total": 0,
+    "datev_rows_ohne_betrag": 0
+  }
+}

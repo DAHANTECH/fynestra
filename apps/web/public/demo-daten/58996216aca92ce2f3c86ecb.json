@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "body": {
+    "source_type": null,
+    "message": "Kein Drive-Ordner und kein lokaler Ordner als Fixkosten-Quelle konfiguriert.",
+    "files": []
+  }
+}

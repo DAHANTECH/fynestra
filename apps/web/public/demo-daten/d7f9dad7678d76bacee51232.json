@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "body": {
+    "id": "btx-inv-demo-01",
+    "invoice_number": "2026-001",
+    "customer_id": "cust-demo-de",
+    "customer_name": "Demo Kunde DE",
+    "date": "2026-04-10",
+    "month": 4,
+    "year": 2026,
+    "brutto": 2380.0,
+    "netto": 2000.0,
+    "ust_amount": 380.0,
+    "ust_rate": 0.19,
+    "payment_status": "paid",
+    "description": "Webentwicklung April 2026",
+    "notes": null,
+    "is_cancelled": false,
+    "created_at": "2026-12-09 14:08:00",
+    "positions": [
+      {
+        "id": "btp-inv01-p1",
+        "position_nr": 1,
+        "description": "Frontend-Entwicklung React",
+        "quantity": 20.0,
+        "unit_price_netto": 90.0,
+        "ust_rate": 0.19,
+        "total_netto": 1800.0,
+        "total_brutto": 2142.0
+      },
+      {
+        "id": "btp-inv01-p2",
+        "position_nr": 2,
+        "description": "Projektmanagement",
+        "quantity": 4.0,
+        "unit_price_netto": 50.0,
+        "ust_rate": 0.19,
+        "total_netto": 200.0,
+        "total_brutto": 238.0
+      }
+    ]
+  }
+}

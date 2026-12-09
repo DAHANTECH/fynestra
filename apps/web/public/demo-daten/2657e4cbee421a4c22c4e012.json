@@ -1,0 +1,81 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": null,
+      "von": "2026-01-01",
+      "bis": "2027-01-01"
+    },
+    "belege": [
+      {
+        "id": "btx-inv-demo-01",
+        "date": "2026-04-10",
+        "invoice_number": "2026-001",
+        "customer_name": "Demo Kunde DE",
+        "customer_land": "DE",
+        "netto": 2000.0,
+        "ust_amount": 380.0,
+        "brutto": 2380.0,
+        "treatment": null,
+        "kz": null,
+        "kategorie": null,
+        "in_zahllast": false,
+        "status": "offen",
+        "status_label": "Nicht klassifiziert (offene Klaerung)",
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Erlöskonto/Gegenkonto nicht aus Steuerpaket ableitbar",
+        "ledger_jurisdiction": null,
+        "beleg_path": null,
+        "external_id": null,
+        "source": "manual",
+        "shipment_origin": null,
+        "description": "Webentwicklung April 2026"
+      },
+      {
+        "id": "btx-inv-demo-02",
+        "date": "2026-05-15",
+        "invoice_number": "2026-002",
+        "customer_name": "Demo Kunde DE",
+        "customer_land": "DE",
+        "netto": 1300.0,
+        "ust_amount": 247.0,
+        "brutto": 1547.0,
+        "treatment": null,
+        "kz": null,
+        "kategorie": null,
+        "in_zahllast": false,
+        "status": "offen",
+        "status_label": "Nicht klassifiziert (offene Klaerung)",
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Erlöskonto/Gegenkonto nicht aus Steuerpaket ableitbar",
+        "ledger_jurisdiction": null,
+        "beleg_path": null,
+        "external_id": null,
+        "source": "manual",
+        "shipment_origin": null,
+        "description": "Beratung + Support Mai 2026"
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "by_status": [
+        {
+          "status": "offen",
+          "label": "Nicht klassifiziert (offene Klaerung)",
+          "count": 2,
+          "netto": 3300.0,
+          "ust": 627.0
+        }
+      ]
+    }
+  }
+}

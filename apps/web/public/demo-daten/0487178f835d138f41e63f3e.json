@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2025,
+      "quarter": null,
+      "month": 5,
+      "von": "2025-05-01",
+      "bis": "2025-06-01"
+    },
+    "belege": [],
+    "summary": {
+      "total": 0,
+      "by_status": [],
+      "kz66_total": 0.0,
+      "igerwerb_vorsteuer_kz61": 0.0
+    }
+  }
+}

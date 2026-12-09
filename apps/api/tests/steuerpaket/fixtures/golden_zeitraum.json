@@ -1,0 +1,10 @@
+{
+  "2026-01": { "label": "2026-01", "start": "2026-01-01", "end": "2026-01-31", "ist_quartal": false },
+  "2026-02": { "label": "2026-02", "start": "2026-02-01", "end": "2026-02-28", "ist_quartal": false },
+  "2026-06": { "label": "2026-06", "start": "2026-06-01", "end": "2026-06-30", "ist_quartal": false },
+  "2026-12": { "label": "2026-12", "start": "2026-12-01", "end": "2026-12-31", "ist_quartal": false },
+  "2026-Q1": { "label": "2026-Q1", "start": "2026-01-01", "end": "2026-03-31", "ist_quartal": true },
+  "2026-Q2": { "label": "2026-Q2", "start": "2026-04-01", "end": "2026-06-30", "ist_quartal": true },
+  "2026-Q4": { "label": "2026-Q4", "start": "2026-10-01", "end": "2026-12-31", "ist_quartal": true },
+  "2025-Q3": { "label": "2025-Q3", "start": "2025-07-01", "end": "2025-09-30", "ist_quartal": true }
+}

@@ -1,0 +1,98 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 1,
+      "von": "2026-01-01",
+      "bis": "2026-02-01"
+    },
+    "total": 2,
+    "classified": 0,
+    "unclassified": 2,
+    "cancelled": 0,
+    "coverage_pct": 0.0,
+    "by_treatment": [],
+    "by_open_reason": [
+      {
+        "key": "lexoffice_blind",
+        "label": "lexoffice-Belege ohne Steuerdaten (nur Brutto)",
+        "count": 2
+      }
+    ],
+    "vorsteuer": {
+      "inland": {
+        "count": 2,
+        "vst_sum": 28.5
+      },
+      "reverse_charge_13b": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "review_auslands_ust": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "kz66_total": 28.5,
+      "land_unbekannt": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "prüfvorbehalt": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "fremdquelle_ust": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "quellen_dublette": {
+        "count": 0
+      }
+    },
+    "ustva": {
+      "ausgang": [],
+      "oss": {
+        "count": 0,
+        "bemessung": 0.0,
+        "ust_bestimmungsland": 0.0,
+        "kz": "45"
+      },
+      "summen": {
+        "ausgangs_ust": 0.0,
+        "vorsteuer_kz66": 28.5,
+        "vorsteuer_kz67": 0.0,
+        "igerwerb_vorsteuer_kz61": 0.0,
+        "vorsteuer_total": 28.5,
+        "zahllast": -28.5
+      }
+    },
+    "ausgang_luecke": {
+      "regime_grenze": "2021-01-01",
+      "historisch": {
+        "count": 0,
+        "netto": 0.0
+      },
+      "aktuell": {
+        "count": 0,
+        "netto": 0.0,
+        "ust": 0.0,
+        "by_muster": [],
+        "betrag_unbekannt": {
+          "count": 0,
+          "brutto": 0.0
+        }
+      }
+    },
+    "oss_by_country": [],
+    "sperrbefund": {
+      "offen": 0,
+      "nicht_bestimmt": 0,
+      "gesperrt": false,
+      "zeilen": [],
+      "gruende": []
+    }
+  }
+}

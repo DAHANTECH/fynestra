@@ -1,0 +1,171 @@
+/* Fynestra Theme
+   Light (default) und Dark Mode via .dark-Klasse auf <html>.
+   Alle Farben als semantische Variablen - kein direktes HSL/RGB in Komponenten. */
+
+/* ---- LIGHT ---- */
+/* Neutrals = Digital-Office-Brand-Graustufen (neutral-warm, leichter Grünstich
+   passend zum Teal) statt der früheren kühlen Blau-Slate-Töne. Helligkeiten
+   bewusst beibehalten, damit alle WCAG-Kontraste unverändert bleiben. */
+:root {
+  --color-surface:         #ffffff;
+  --color-surface-raised:  #f4f6f5;
+  --color-surface-overlay: #ffffff;
+  /* Neutrales Brand-Grau (gray-50), accent-unabhängig - Sidebar "blendet ein"
+     statt zu tönen (Linear-Prinzip). Früher mauve #f8f4f8 (Alt-Default-Rückstand). */
+  --color-surface-sidebar: #f4f6f5;
+
+  --color-border:          #e8ebec;
+  --color-border-strong:   #d4d8d9;
+
+  --color-text-primary:    #181b1a;
+  --color-text-secondary:  #3d4341;
+  /* Etwas dunkler als gray-500, damit Muted-Text auch auf #f4f6f5 die AA-Schwelle
+     (>=4.5:1) hält - gray-500 #737b79 lag bei nur 4.0:1 (Codex P2). */
+  --color-text-muted:      #6a716e;
+  --color-text-placeholder:#94999a;
+
+  /* Akzent als TEXT (Links, Logo, KPI-Akzente). Light = primary-700: dunkel genug
+     auch auf getoenten Bannern (>=4.5:1). Dark-Variante in html.dark (aufgehellt). */
+  --color-accent-text:     var(--color-primary-700);
+
+  --color-nav-item:        #575e5c;
+  /* Nav-Akzent folgt dem aktiven Accent (color-mix auf Primary) - kein Hardcode */
+  --color-nav-item-hover:  var(--color-accent-text);
+  --color-nav-item-active: var(--color-accent-text);
+  --color-nav-bg-hover:    color-mix(in srgb, var(--color-primary-500) 8%, transparent);
+  --color-nav-bg-active:   color-mix(in srgb, var(--color-primary-500) 14%, transparent);
+  --color-nav-section:     #94999a;
+
+  --color-topbar-bg:       #ffffff;
+  --color-topbar-border:   #e8ebec;
+
+  /* ---- Status-Badges (semantisch, Dark-Mode-fähig) ---- */
+  --status-active-bg:    #dcfce7;
+  --status-active-fg:    #166534;
+  --status-cancelled-bg: #fee2e2;
+  --status-cancelled-fg: #991b1b;
+  --status-paused-bg:    #fef9c3;
+  --status-paused-fg:    #854d0e;
+  --status-linked-bg:    #eff6ff;
+  --status-linked-fg:    #1d4ed8;
+
+  /* ---- Bereich-Badges (Betrieb/Privat/Gemischt) ----
+     Gedämpfte Farbcodierung (Blaugrau/Rosé/Sand) - leise genug, um neben jedem
+     Accent ruhig zu bleiben, aber noch unterscheidbar. Bewusst NICHT accent-abhängig
+     (kategoriale Semantik wie die Status-Badges). Text >=5:1 (AA, auch bei 10px). */
+  --color-bereich-firma-bg:    #eef1f5;
+  --color-bereich-firma-fg:    #44546a;
+  --color-bereich-privat-bg:   #f6edf1;
+  --color-bereich-privat-fg:   #88505f;
+  --color-bereich-gemischt-bg: #f4efe6;
+  --color-bereich-gemischt-fg: #735f3b;
+
+  /* Modal-/Drawer-Abdunkelung (Scrim). Dark-Variante in html.dark stärker. */
+  --color-overlay-scrim: rgba(0, 0, 0, 0.4);
+}
+
+/* ---- DARK ---- */
+html.dark {
+  /* CTA im Dark-Modus = Akzent-600 (der dunkle Light-CTA wuerde auf dunklem BG
+     verschwinden). 600 statt 500, damit weisser Text die WCAG-AA-Schwelle (4.5:1)
+     bei allen Akzenten haelt - inkl. hellem Magenta (#9B5F90 = 4.7:1). Hover
+     eine Stufe heller. Gilt themenuebergreifend; nach den Accent-Klassen geladen. */
+  --color-cta-bg:    var(--color-primary-600);
+  --color-cta-hover: var(--color-primary-500);
+  --color-cta-fg:    #ffffff;
+  /* Akzent-Text im Dark-Modus: aufgehellter Akzent (primary-700 waere auf dunklem
+     BG zu dunkel). Analog zur Nav-Akzent-Logik. */
+  --color-accent-text: color-mix(in srgb, var(--color-primary-500) 60%, #ffffff);
+  /* primary-50 im Dark-Modus: subtiles transluzentes Tint statt hellem Lichtwert.
+     Verhindert "weisser Fleck" auf dunklem BG in Icon-Badges (MetricCard) und
+     AppearancePod Sidebar-Toggle-Button. */
+  --color-primary-50: color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+
+  /* Dark-Neutrals = Brand-Graustufen (gray-950..50, neutral-warm) statt Blau-Slate.
+     Drei aufsteigende Flächenebenen erhalten; Sidebar als tiefste (gray-950). */
+  --color-surface:         #181b1a;
+  --color-surface-raised:  #2a2e2d;
+  --color-surface-overlay: #343937;
+  --color-surface-sidebar: #0d0f0e;
+
+  --color-border:          #2a2e2d;
+  --color-border-strong:   #3d4341;
+
+  --color-text-primary:    #f4f6f5;
+  --color-text-secondary:  #b8bcbd;
+  /* Heller als gray-400, damit text-xs Muted-Beträge auch auf den transluzenten
+     Status-Karten (StatCard success/warn) >=4.5:1 halten (Codex P2). */
+  --color-text-muted:      #a3a8a6;
+  --color-text-placeholder:#575e5c;
+
+  --color-nav-item:        #b8bcbd;
+  /* Dark: aufgehellter Accent (besser lesbar auf dunklem BG), via color-mix */
+  --color-nav-item-hover:  var(--color-accent-text);
+  --color-nav-item-active: var(--color-accent-text);
+  --color-nav-bg-hover:    rgba(255,255,255,0.07);
+  --color-nav-bg-active:   color-mix(in srgb, var(--color-primary-500) 22%, transparent);
+  --color-nav-section:     #94999a;
+
+  --color-topbar-bg:       #181b1a;
+  --color-topbar-border:   #2a2e2d;
+
+  /* ---- Status-Badges Dark Mode ---- */
+  --status-active-bg:    rgba(22, 101, 52, 0.25);
+  --status-active-fg:    #86efac;
+  --status-cancelled-bg: rgba(153, 27, 27, 0.25);
+  --status-cancelled-fg: #fca5a5;
+  --status-paused-bg:    rgba(133, 77, 14, 0.25);
+  --status-paused-fg:    #fde68a;
+  --status-linked-bg:    rgba(37, 99, 235, 0.22);
+  --status-linked-fg:    #93c5fd;
+
+  /* ---- Bereich-Badges Dark Mode (gedämpft, transluzent) ---- */
+  --color-bereich-firma-bg:    rgba(120, 140, 165, 0.18);
+  --color-bereich-firma-fg:    #b4bfcd;
+  --color-bereich-privat-bg:   rgba(175, 120, 145, 0.20);
+  --color-bereich-privat-fg:   #dcaebb;
+  --color-bereich-gemischt-bg: rgba(165, 145, 100, 0.20);
+  --color-bereich-gemischt-fg: #d2c096;
+
+  /* Scrim im Dark-Modus stärker (dunkle Oberflächen brauchen mehr Trennung). */
+  --color-overlay-scrim: rgba(0, 0, 0, 0.6);
+}
+
+/* ---- Sidebar Dunkel (Light-Mode-Variante) ----
+   sidebar-dark Klasse auf <html> (ThemeProvider). Sidebar erhält einen tiefen
+   Marken-Hintergrund; Nav-Texte werden für dunklen BG invertiert.
+   Per-Accent Hintergrundfarben; orthogonal zu Dark-Mode. */
+
+/* Default (Teal) */
+html.sidebar-dark:not(.dark) { --color-surface-sidebar: #163832; }
+/* Magenta-Seitenleiste mit dunklem Hintergrund. */
+html.sidebar-dark.accent-magenta:not(.dark) { --color-surface-sidebar: #3d1938; }
+html.sidebar-dark.accent-slate:not(.dark)   { --color-surface-sidebar: #0f172a; }
+
+/* Interne Sidebar-Farben auf dunklem Hintergrund - NUR die Navigations-Sidebar
+   (.nav-sidebar), NICHT jedes <aside>-Element der App. Der frühere bare
+   `aside`-Selektor traf per CSS-Vererbung JEDES <aside> im DOM-Baum, auch die
+   fachlich unabhängige, hell gestaltete Fallliste in Belegprüfung (und
+   potenziell 5 weitere Seiten: invoice-create, tax-calendar, uva, documents,
+   revenue) - dort wurde --color-text-primary auf fast-weiss überschrieben,
+   während der Zeilenhintergrund weiss blieb: unsichtbarer weiss-auf-weiss
+   Text bei aktivem "Sidebar dunkel"-Toggle (Fachregel, reproduziert
+   nur mit diesem Theme-Toggle - deshalb in einer frischen Session ohne
+   gesetztes Toggle nicht sichtbar). */
+html.sidebar-dark:not(.dark) aside.nav-sidebar {
+  --color-text-primary:    rgba(255, 255, 255, 0.90);
+  --color-accent-text:     var(--color-primary-100);
+  --color-nav-item:        rgba(255, 255, 255, 0.58);
+  --color-nav-item-hover:  #ffffff;
+  --color-nav-item-active: #ffffff;
+  --color-nav-bg-hover:    rgba(255, 255, 255, 0.08);
+  --color-nav-bg-active:   rgba(255, 255, 255, 0.16);
+  --color-nav-section:     rgba(255, 255, 255, 0.32);
+  --color-border:          rgba(255, 255, 255, 0.10);
+}
+
+/* Dark Mode + Sidebar Dark = noch tieferer Ton */
+html.sidebar-dark.dark                      { --color-surface-sidebar: #071c17; }
+html.sidebar-dark.dark.accent-magenta       { --color-surface-sidebar: #2a1228; }
+html.sidebar-dark.dark.accent-slate         { --color-surface-sidebar: #060c1c; }
+

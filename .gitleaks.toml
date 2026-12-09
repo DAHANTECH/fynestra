@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fehlalarme: UI-Schlüssel und erfundene Testzugangsdaten"
+regexTarget = "line"
+regexes = [
+  '''popupKey="[a-z0-9-]+"''',
+  '''LEAK_WC_(KEY|SECRET)_123''',
+]

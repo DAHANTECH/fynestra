@@ -1,0 +1,82 @@
+[
+  {
+    "input": {
+      "einnahmen_brutto": 1000.0,
+      "ausgangs_ust": 159.66,
+      "vorsteuer": 50.0,
+      "betriebsausgaben": 400.0,
+      "homeoffice_betrag": 120.0,
+      "homeoffice_tage": 20,
+      "bereits_bezahlt_ust": 0.0,
+      "bereits_bezahlt_est": 0.0,
+      "gewinn_einnahmen_netto": 840.34,
+      "vorsteuer_kz66": 50.0,
+      "vorsteuer_kz62": 0.0
+    },
+    "output": {
+      "einnahmen_brutto": 1000.0,
+      "einnahmen_netto": 840.34,
+      "ausgangs_ust": 159.66,
+      "vorsteuer": 50.0,
+      "vorsteuer_kz66": 50.0,
+      "vorsteuer_kz62": 0.0,
+      "ust_zahllast": 109.66,
+      "ust_bereits_bezahlt": 0.0,
+      "ust_noch_offen": 109.66,
+      "oss": {
+        "nach_land": {},
+        "gesamt_brutto": 0,
+        "gesamt_ust": 0,
+        "gesamt_netto": 0
+      },
+      "betriebsausgaben": 400.0,
+      "homeoffice_betrag": 120.0,
+      "homeoffice_tage": 20,
+      "gewinn_euer": 320.34,
+      "est_schaetzung": 140.95,
+      "est_satz": 0.44,
+      "est_bereits_bezahlt": 0.0,
+      "est_noch_offen": 140.95
+    }
+  },
+  {
+    "input": {
+      "einnahmen_brutto": 0.0,
+      "ausgangs_ust": 0.0,
+      "vorsteuer": 19.0,
+      "betriebsausgaben": 1000.0,
+      "homeoffice_betrag": 0.0,
+      "homeoffice_tage": 0,
+      "bereits_bezahlt_ust": 0.0,
+      "bereits_bezahlt_est": 0.0,
+      "gewinn_einnahmen_netto": 200.0,
+      "vorsteuer_kz66": 19.0,
+      "vorsteuer_kz62": 0.0
+    },
+    "output": {
+      "einnahmen_brutto": 0.0,
+      "einnahmen_netto": 0.0,
+      "ausgangs_ust": 0.0,
+      "vorsteuer": 19.0,
+      "vorsteuer_kz66": 19.0,
+      "vorsteuer_kz62": 0.0,
+      "ust_zahllast": -19.0,
+      "ust_bereits_bezahlt": 0.0,
+      "ust_noch_offen": -19.0,
+      "oss": {
+        "nach_land": {},
+        "gesamt_brutto": 0,
+        "gesamt_ust": 0,
+        "gesamt_netto": 0
+      },
+      "betriebsausgaben": 1000.0,
+      "homeoffice_betrag": 0.0,
+      "homeoffice_tage": 0,
+      "gewinn_euer": -800.0,
+      "est_schaetzung": 0.0,
+      "est_satz": 0.44,
+      "est_bereits_bezahlt": 0.0,
+      "est_noch_offen": 0.0
+    }
+  }
+]

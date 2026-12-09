@@ -1,0 +1,19 @@
+# Ausschließlich erfundene Test- und Seed-Werte (Standard-Beispiel-IBAN, Musterformate).
+pfad:apps/web/public/demo-daten/63b3fc719e34920e4fa545e4.pdf
+pfad:apps/web/public/demo-daten/a7991ed91a7e0f19d8939b92.pdf
+wert:00/000/00000
+wert:012/345/67890
+wert:12/345/67890
+wert:12/345/67891
+wert:ATU12345678
+wert:ATU87654321
+wert:DE000000000
+wert:DE09000000000000000001
+wert:DE111222333
+wert:DE52000000000000000003
+wert:DE79000000000000000002
+wert:DE89 3704 0044 0532 0130 00
+wert:DE89370400440532013000
+wert:demo@beispiel.de
+wert:info@wolkenwerk.example.falsch
+wert:kontakt@demo-kunde.de

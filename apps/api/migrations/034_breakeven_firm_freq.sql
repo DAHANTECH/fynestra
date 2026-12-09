@@ -1,0 +1,17 @@
+-- 034_breakeven_firm_freq.sql  (BreakEven Parity B4 - Rhythmus explizit ueberschreibbar)
+--
+-- Macht den Zahlungs-Rhythmus (M/Q/J/1x) je Firmen-Fixkostenposten EXPLIZIT setzbar. Bisher wird
+-- der Rhythmus rein ABGELEITET (freqOf aus der statischen Monatshistorie FIRM_MONTHLY, per mkey):
+-- das funktioniert nur fuer geseedete Anbieter MIT Historie. Ein vom Nutzer angelegter Posten
+-- (mkey='', z.B. "Compliance") hat keine Historie -> freqOf liefert '-' (keine Daten), und der
+-- Posten laesst sich nicht als jaehrlich/monatlich markieren. Das Original laesst den Nutzer den
+-- Rhythmus setzen; diese Spalte bildet das nativ ab.
+--
+-- Semantik: '' = AUTO (bisheriges Verhalten - freqOf/once entscheiden). 'mon'/'jahr'/'once' =
+-- harter Override, der die Ableitung schlaegt. Das alte once-Flag bleibt fuer Rueckwaerts-Kompat
+-- erhalten, aber freq_override ist ab jetzt die primaere Wahrheit (Override hat Vorrang).
+--
+-- Additiv + idempotent (laeuft genau einmal ueber den _migrations-Runner). Default '' = kein
+-- Override -> bestehende Zeilen verhalten sich unveraendert (kein Backfill noetig). CHECK haelt
+-- die Werte-Invariante.
+ALTER TABLE breakeven_firm_cost ADD COLUMN freq_override TEXT NOT NULL DEFAULT '' CHECK (freq_override IN ('', 'mon', 'jahr', 'once'));

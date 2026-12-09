@@ -1,0 +1,52 @@
+{
+  "status": 200,
+  "body": {
+    "sources": [
+      {
+        "source": "fyrst_csv",
+        "kind": null,
+        "last_upload_at": null,
+        "last_filename": null,
+        "file_sha256": null,
+        "document_type": null,
+        "period_start": null,
+        "period_end": null,
+        "scan_path": null,
+        "item_count": 0,
+        "created_count": 0,
+        "duplicate_count": 0,
+        "rejected_count": 0
+      },
+      {
+        "source": "receipt_inbox",
+        "kind": null,
+        "last_upload_at": null,
+        "last_filename": null,
+        "file_sha256": null,
+        "document_type": null,
+        "period_start": null,
+        "period_end": null,
+        "scan_path": null,
+        "item_count": 0,
+        "created_count": 0,
+        "duplicate_count": 0,
+        "rejected_count": 0
+      },
+      {
+        "source": "google_drive_import",
+        "kind": null,
+        "last_upload_at": null,
+        "last_filename": null,
+        "file_sha256": null,
+        "document_type": null,
+        "period_start": null,
+        "period_end": null,
+        "scan_path": null,
+        "item_count": 0,
+        "created_count": 0,
+        "duplicate_count": 0,
+        "rejected_count": 0
+      }
+    ]
+  }
+}

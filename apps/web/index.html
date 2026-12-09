@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fynestra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Theme-Bootstrap: setzt Dark- und Accent-Klasse VOR dem ersten Paint
+         (kein Flackern beim Reload). ThemeProvider uebernimmt danach Laufzeit. -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('fynestra-theme');
+          var dark = t === 'dark' || (t === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+          var a = localStorage.getItem('fynestra-accent');
+          // Allow-Liste muss mit ACCENTS in ThemeProvider.tsx synchron bleiben.
+          // Ungültige/alte Werte (z.B. entferntes indigo/blue) fallen auf 'teal'
+          // zurück - sonst bliebe eine tote accent-Klasse am <html> hängen.
+          a = ['teal','magenta','slate'].indexOf(a) >= 0 ? a : 'teal';
+          document.documentElement.classList.add('accent-' + a);
+        } catch (e) { /* localStorage nicht verfuegbar - Defaults greifen */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

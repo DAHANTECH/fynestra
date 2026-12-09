@@ -1,0 +1,47 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "month": 3,
+    "summary": {
+      "in_datev": 0,
+      "wahrscheinlich": 0,
+      "fehlt": 3,
+      "total": 3
+    },
+    "fehlt_items": [
+      {
+        "id": "btx-exp-ausland",
+        "invoice_number": null,
+        "brutto": 55.0,
+        "date": "2026-03-05",
+        "classification": "rechnungseingang",
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Auslands-USt LU (nicht abziehbar, Klaerung)",
+        "has_beleg": false
+      },
+      {
+        "id": "btx-exp-privat",
+        "invoice_number": null,
+        "brutto": 59.5,
+        "date": "2026-03-10",
+        "classification": "rechnungseingang",
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe privat ausgeschlossen (biz_share 0, kein Vorsteuerabzug)",
+        "has_beleg": false
+      },
+      {
+        "id": "btx-inc-nl",
+        "invoice_number": null,
+        "brutto": 121.0,
+        "date": "2026-03-10",
+        "classification": "rechnungsausgang",
+        "source": "woocommerce",
+        "description": "Demo-Erloes OSS Niederlande 21%",
+        "has_beleg": false
+      }
+    ],
+    "datev_rows_total": 0,
+    "datev_rows_ohne_betrag": 0
+  }
+}

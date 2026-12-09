@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "body": {
+    "entries": [],
+    "summe_bezahlt": 0.0,
+    "summe_eingereicht": 0.0,
+    "summe_vorlaeufig": 0.0
+  }
+}

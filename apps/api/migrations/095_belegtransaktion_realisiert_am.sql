@@ -1,0 +1,12 @@
+-- 095 - Dauerhafter Realisierungsnachweis je Beleg (Codex-Review-Befund P1, Runde 4).
+-- upsert_woocommerce_order_transactions setzt bei einer Stornierung (cancelled/refunded)
+-- payment_status auf 'unknown' - für einen VORHER bezahlten Beleg löscht das damit genau
+-- den Nachweis, den fetch_at_ledger_berichtigungen braucht, um ihn als echte Berichtigung
+-- (nicht nur nie realisierten Umsatz) zu erkennen. realisiert_am ist ein One-Way-Marker:
+-- wird beim ersten beobachteten payment_status='paid' gesetzt (INSERT/UPDATE, nur wenn noch
+-- NULL) und danach NIE wieder zurückgesetzt, auch nicht durch eine Stornierung.
+-- Bekannte Grenze: Stornos VOR Einführung dieses Markers haben realisiert_am=NULL und
+-- erscheinen dadurch nicht als Berichtigung - aus dem bisherigen Sync-Datenstand nicht
+-- rekonstruierbar (payment_status wurde bei jeder Stornierung überschrieben), bewusst
+-- akzeptierte Grenze.
+ALTER TABLE belegtransaktion ADD COLUMN realisiert_am TEXT;

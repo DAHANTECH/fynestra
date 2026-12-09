@@ -1,0 +1,115 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 5,
+      "von": "2026-05-01",
+      "bis": "2026-06-01"
+    },
+    "total": 1,
+    "classified": 0,
+    "unclassified": 1,
+    "cancelled": 0,
+    "coverage_pct": 0.0,
+    "by_treatment": [],
+    "by_open_reason": [
+      {
+        "key": "klaerung_offen",
+        "label": "Fachliche Klaerung offen (EU-B2B, abw. Satz, 0 %)",
+        "count": 1
+      }
+    ],
+    "vorsteuer": {
+      "inland": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "reverse_charge_13b": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "review_auslands_ust": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "kz66_total": 0.0,
+      "land_unbekannt": {
+        "count": 0,
+        "vst_sum": 0.0
+      },
+      "prüfvorbehalt": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "fremdquelle_ust": {
+        "count": 0,
+        "ust_sum": 0.0
+      },
+      "quellen_dublette": {
+        "count": 0
+      }
+    },
+    "ustva": {
+      "ausgang": [],
+      "oss": {
+        "count": 0,
+        "bemessung": 0.0,
+        "ust_bestimmungsland": 0.0,
+        "kz": "45"
+      },
+      "summen": {
+        "ausgangs_ust": 0.0,
+        "vorsteuer_kz66": 0.0,
+        "vorsteuer_kz67": 0.0,
+        "igerwerb_vorsteuer_kz61": 0.0,
+        "vorsteuer_total": 0.0,
+        "zahllast": 0.0
+      }
+    },
+    "ausgang_luecke": {
+      "regime_grenze": "2021-01-01",
+      "historisch": {
+        "count": 0,
+        "netto": 0.0
+      },
+      "aktuell": {
+        "count": 1,
+        "netto": 1300.0,
+        "ust": 247.0,
+        "by_muster": [
+          {
+            "key": "de_regelsatz",
+            "label": "Inland 19 %/7 % - sollte klassifizierbar sein (Daten/Datum pruefen)",
+            "count": 1,
+            "netto": 1300.0,
+            "ust": 247.0
+          }
+        ],
+        "betrag_unbekannt": {
+          "count": 0,
+          "brutto": 0.0
+        }
+      }
+    },
+    "oss_by_country": [],
+    "sperrbefund": {
+      "offen": 0,
+      "nicht_bestimmt": 1,
+      "gesperrt": true,
+      "zeilen": [
+        "1 Ausgangsumsatz/Ausgangsumsätze mit ausgewiesener Umsatzsteuer ohne steuerliche Klassifizierung - die Bemessungsgrundlage dieser Umsätze fehlt in der Meldung."
+      ],
+      "gruende": [
+        {
+          "art": "ausgang_mit_ust",
+          "text": "1 Ausgangsumsatz/Ausgangsumsätze mit ausgewiesener Umsatzsteuer ohne steuerliche Klassifizierung - die Bemessungsgrundlage dieser Umsätze fehlt in der Meldung.",
+          "periode": null,
+          "in_einnahmen_klaerung": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,508 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "service": "anthropic",
+      "category": "ai",
+      "label": "Claude (Anthropic)",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "openai",
+      "category": "ai",
+      "label": "ChatGPT (OpenAI)",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "hermes",
+      "category": "ai",
+      "label": "Hermes Agent",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Verbindungstest folgt (API noch zu klären)",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": false,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "openclaw",
+      "category": "ai",
+      "label": "OpenClaw",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Verbindungstest folgt (API noch zu klären)",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": false,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "lexoffice",
+      "category": "data",
+      "label": "LexOffice",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "breakeven_costs",
+      "category": "data",
+      "label": "Fixkosten-Quellen",
+      "fields": [
+        {
+          "key": "drive_folder_url",
+          "label": "Google-Drive-Ordner mit Fixkosten-Dateien (CSV/Excel)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "local_archive_folder_path",
+          "label": "Lokaler Ordner mit Fixkosten-Dateien (CSV/Excel)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Quelle fuer den Break-Even-Fixkosten-Import (Drive hat Vorrang vor lokal).",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": false,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "fyrst_csv",
+      "category": "data",
+      "label": "Kontoauszüge",
+      "fields": [
+        {
+          "key": "import_folder_path",
+          "label": "Lokaler CSV-Importordner",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "drive_folder_url",
+          "label": "Google-Drive-Ordner für Kontoauszug-Ablage",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "local_archive_folder_path",
+          "label": "Lokaler Ordner für Kontoauszug-Ablage",
+          "secret": false,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Manueller CSV-Upload bleibt die Cash-Wahrheit. Die hochgeladene CSV wird zusätzlich abgelegt: ist ein Drive-Ordner gesetzt, geht sie per Drive-API dorthin; sonst in den lokalen Ablage-Ordner; ist keiner gesetzt, wird nur in die DB importiert.",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": false,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "receipt_upload",
+      "category": "data",
+      "label": "Beleg-Upload Defaults",
+      "fields": [
+        {
+          "key": "default_document_type",
+          "label": "Standard-Belegart (leer=automatisch)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "upload_target_folder_url",
+          "label": "Google-Drive-Zielordner für neue Uploads",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "local_upload_folder_path",
+          "label": "Lokaler Zielordner für neue Uploads",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "receipt_database_folder_url",
+          "label": "Google-Drive-Belegdatenbank",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "local_receipt_database_path",
+          "label": "Lokaler Belegdatenbank-Ordner",
+          "secret": false,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Optionaler Default für neue Beleg-Uploads: Belegart, Zielordner und Belegdatenbank.",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": false,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "hubspot",
+      "category": "data",
+      "label": "HubSpot",
+      "fields": [
+        {
+          "key": "access_token",
+          "label": "Access Token",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "typeform",
+      "category": "data",
+      "label": "Typeform",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "API-Schlüssel (Personal Access Token)",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "stripe",
+      "category": "data",
+      "label": "Stripe",
+      "fields": [
+        {
+          "key": "api_key",
+          "label": "Secret Key (sk_...)",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "paypal",
+      "category": "data",
+      "label": "PayPal",
+      "fields": [
+        {
+          "key": "client_id",
+          "label": "Client-ID",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "client_secret",
+          "label": "Client-Secret",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "wordpress",
+      "category": "data",
+      "label": "WordPress",
+      "fields": [
+        {
+          "key": "base_url",
+          "label": "Site-URL (https://...)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "username",
+          "label": "Benutzername",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "app_password",
+          "label": "Anwendungs-Passwort",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "woocommerce",
+      "category": "data",
+      "label": "WooCommerce",
+      "fields": [
+        {
+          "key": "base_url",
+          "label": "Shop-URL (https://...)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "consumer_key",
+          "label": "Consumer Key (ck_...)",
+          "secret": true,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "consumer_secret",
+          "label": "Consumer Secret (cs_...)",
+          "secret": true,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "username",
+          "label": "Benutzername (alternativ)",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "app_password",
+          "label": "Anwendungs-Passwort (alternativ)",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": null,
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "gmail",
+      "category": "data",
+      "label": "Gmail",
+      "fields": [
+        {
+          "key": "email",
+          "label": "E-Mail-Adresse",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "app_password",
+          "label": "App-Passwort",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Lesen via IMAP + App-Passwort",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    },
+    {
+      "service": "google_drive",
+      "category": "data",
+      "label": "Google Drive",
+      "fields": [
+        {
+          "key": "local_receipt_inbox_path",
+          "label": "Lokaler Beleg-Inbox-Ordner",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "client_id",
+          "label": "OAuth Client-ID",
+          "secret": false,
+          "filled": false,
+          "value": null
+        },
+        {
+          "key": "client_secret",
+          "label": "OAuth Client-Secret",
+          "secret": true,
+          "filled": false,
+          "value": null
+        }
+      ],
+      "note": "Lokaler Sync-Ordner für Belege; OAuth zusätzlich für direkte Drive-Suche und bestätigte Steuerpaket-Ablage.",
+      "oauth_authorized": false,
+      "oauth_scopes": [],
+      "oauth_has_drive_file": false,
+      "oauth_reauth_required": false,
+      "configured": false,
+      "status": "untested",
+      "testable": true,
+      "last_tested_at": null,
+      "last_message": null
+    }
+  ]
+}

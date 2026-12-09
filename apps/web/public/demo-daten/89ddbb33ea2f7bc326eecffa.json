@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "body": {
+    "summary": {
+      "year": 2025,
+      "status": "unmatched",
+      "total": 0,
+      "unmatched_count": 0,
+      "matched_count": 0,
+      "ignored_count": 0,
+      "missing_receipt_count": 0
+    },
+    "items": [],
+    "note": "Review-Liste aus FYRST-bank_transaction. Vorschlaege sind Hinweise, keine Steuer-KZ-Ableitung."
+  }
+}

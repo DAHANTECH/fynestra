@@ -1,0 +1,233 @@
+{
+  "status": 200,
+  "body": {
+    "zeitraum": "2026-02",
+    "engine": "native",
+    "fixture_mode": false,
+    "hinweis": "Read-only Preview: eingereichte UStVA-Perioden nutzen ustva_authority als finale Meldewahrheit; offene Perioden bleiben im bestehenden tax_report_repo-Livepfad. Beleg-Matcher liest den bestehenden tax-package FYRST-Matching-Review. Keine Paket-Erstellung, keine Ablage, keine Ablösung von tax-package.",
+    "truth_source": "tax_report_repo",
+    "truth_status": "preliminary",
+    "truth_label": "vorlaeufig - nicht gegen Meldung abgestimmt",
+    "authority": null,
+    "live_comparison": null,
+    "coverage": {
+      "zeitraum": "2026-02",
+      "kind": "month",
+      "record_count": 3,
+      "classified_records": 3,
+      "unclassified_records": 0,
+      "cancelled_records": 0,
+      "coverage_pct": 100.0,
+      "status": "complete",
+      "confidence": "high",
+      "output_gap_count": 0,
+      "output_gap_netto": 0.0,
+      "output_gap_ust": 0.0,
+      "foreign_vat_review_count": 0,
+      "voided_excluded": {
+        "count": 0,
+        "ust_amount": 0.0,
+        "netto": 0.0,
+        "brutto": 0.0
+      },
+      "datev_crosscheck": {
+        "account_period_balance_rows": 0,
+        "document_export_rows": 0
+      },
+      "source": "tax_report_repo",
+      "notes": [
+        "UVA-Kennzahlen kommen aus tax_report_repo; DATEV dient nur als Quervergleich.",
+        "Stornierte Belege sind durch den gemeinsamen is_cancelled-Filter ausgeschlossen.",
+        "Nicht aus Live-Records ableitbare Zahlungs-/Homeoffice-Werte bleiben im Legacy-Rechner bei 0 und sind nicht Teil der UVA-Wahrheit."
+      ]
+    },
+    "available_periods": [
+      {
+        "id": "2026-05",
+        "kind": "month",
+        "year": 2026,
+        "month": 5,
+        "quarter": null,
+        "record_count": 1,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "1 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-04",
+        "kind": "month",
+        "year": 2026,
+        "month": 4,
+        "quarter": null,
+        "record_count": 1,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "1 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-03",
+        "kind": "month",
+        "year": 2026,
+        "month": 3,
+        "quarter": null,
+        "record_count": 3,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "3 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-Q2",
+        "kind": "quarter",
+        "year": 2026,
+        "month": null,
+        "quarter": 2,
+        "record_count": 2,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "2 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-02",
+        "kind": "month",
+        "year": 2026,
+        "month": 2,
+        "quarter": null,
+        "record_count": 3,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "3 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-Q1",
+        "kind": "quarter",
+        "year": 2026,
+        "month": null,
+        "quarter": 1,
+        "record_count": 8,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "8 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      },
+      {
+        "id": "2026-01",
+        "kind": "month",
+        "year": 2026,
+        "month": 1,
+        "quarter": null,
+        "record_count": 2,
+        "matcher_record_count": 0,
+        "available": true,
+        "detail": "2 Live-Belege · keine Matching-Daten",
+        "authority_final": false,
+        "truth_label": "vorlaeufig",
+        "zahllast": null,
+        "zahllast_final": false
+      }
+    ],
+    "rechner_cases": [
+      {
+        "input": {
+          "einnahmen_brutto": 357.0,
+          "ausgangs_ust": 57.0,
+          "vorsteuer": 47.5,
+          "oss_orders": [],
+          "betriebsausgaben": 250.0,
+          "homeoffice_betrag": 0.0,
+          "homeoffice_tage": 0,
+          "bereits_bezahlt_ust": 0.0,
+          "bereits_bezahlt_est": 0.0,
+          "gewinn_einnahmen_netto": 0.0,
+          "vorsteuer_kz66": 0.0,
+          "vorsteuer_kz62": 9.5
+        },
+        "output": {
+          "einnahmen_brutto": 357.0,
+          "einnahmen_netto": 300.0,
+          "ausgangs_ust": 57.0,
+          "vorsteuer": 47.5,
+          "vorsteuer_kz66": 0.0,
+          "vorsteuer_kz62": 9.5,
+          "ust_zahllast": 9.5,
+          "ust_bereits_bezahlt": 0.0,
+          "ust_noch_offen": 9.5,
+          "oss": {
+            "nach_land": [],
+            "nicht_bestimmt": {
+              "count": 0,
+              "brutto": 0,
+              "hinweis": "EU-Umsätze ohne steuerliche Klassifizierung. Sie sind in den OSS-Summen NICHT enthalten und müssen vor der Meldung geklärt werden."
+            },
+            "gesamt_brutto": 0.0,
+            "gesamt_ust": 0.0,
+            "gesamt_netto": 0.0,
+            "count": 0,
+            "source": "tax_report_repo.fetch_ustva_kennzahlen"
+          },
+          "betriebsausgaben": 250.0,
+          "homeoffice_betrag": 0.0,
+          "homeoffice_tage": 0,
+          "gewinn_euer": -250.0,
+          "est_schaetzung": 0.0,
+          "est_satz": 0.44,
+          "est_bereits_bezahlt": 0.0,
+          "est_noch_offen": 0.0,
+          "vorsteuer_kz67": 38.0,
+          "ustva_kennzahlen": {
+            "bemessung": {
+              "46": 200.0,
+              "89": 100.0
+            },
+            "steuer": {
+              "47": 38.0
+            },
+            "abziehbar": {
+              "47": 200.0
+            }
+          }
+        }
+      }
+    ],
+    "matcher_summary": {
+      "period": "2026-02",
+      "source": "tax_package_matching_repo.fetch_fyrst_match_review",
+      "data_available": false,
+      "total": 0,
+      "fetched_count": 0,
+      "truncated": false,
+      "auto_matched_count": 0,
+      "clarification_count": 0,
+      "no_receipt_needed_count": 0,
+      "missing_receipt_count": 0,
+      "unmatched_count": 0,
+      "matched_count": 0,
+      "ignored_count": 0,
+      "note": "Read-only aus FYRST/tax-package Matching-Review. Vorschlaege sind Hinweise; es werden keine Belege oder Steuer-KZ erzeugt."
+    },
+    "matcher_rows": [],
+    "matcher_status_counts": []
+  }
+}

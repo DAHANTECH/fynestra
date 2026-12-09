@@ -1,0 +1,92 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 2,
+      "von": "2026-02-01",
+      "bis": "2026-03-01"
+    },
+    "belege": [
+      {
+        "id": "btx-exp-13b",
+        "date": "2026-02-10",
+        "invoice_number": null,
+        "vendor_name": "EU-Dienstleister Demo",
+        "vendor_land": "FR",
+        "netto": 200.0,
+        "ust_amount": 0.0,
+        "brutto": 200.0,
+        "rate": 0.19,
+        "biz_share": 1.0,
+        "vorsteuer_gewichtet": 38.0,
+        "vorsteuer_voll": 38.0,
+        "lieferantenland_unbekannt": false,
+        "status": "reverse_charge_13b",
+        "status_label": "Reverse Charge § 13b - Vorsteuerabzug (KZ 66)",
+        "kz": "67",
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Kein SKR04-Kategorie-Konto-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe SS 13b EU-Dienstleistung (KZ 46/47, Vorsteuer KZ 66)"
+      },
+      {
+        "id": "btx-exp-ige",
+        "date": "2026-02-15",
+        "invoice_number": null,
+        "vendor_name": "AT-Warenlieferant Demo",
+        "vendor_land": "AT",
+        "netto": 100.0,
+        "ust_amount": 0.0,
+        "brutto": 100.0,
+        "rate": 0.19,
+        "biz_share": 0.5,
+        "vorsteuer_gewichtet": 9.5,
+        "vorsteuer_voll": 19.0,
+        "lieferantenland_unbekannt": false,
+        "status": "igerwerb_kz61",
+        "status_label": "Innergem. Erwerb - Vorsteuerabzug (KZ 61)",
+        "kz": "61",
+        "datev_konto": null,
+        "datev_konto_name": null,
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Kein SKR04-Kategorie-Konto-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Innergemeinschaftlicher Erwerb AT (KZ 61)"
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "by_status": [
+        {
+          "status": "reverse_charge_13b",
+          "label": "Reverse Charge § 13b - Vorsteuerabzug (KZ 66)",
+          "count": 1,
+          "vorsteuer_gewichtet": 38.0,
+          "vorsteuer_voll": 38.0,
+          "ust_betroffen": 0.0
+        },
+        {
+          "status": "igerwerb_kz61",
+          "label": "Innergem. Erwerb - Vorsteuerabzug (KZ 61)",
+          "count": 1,
+          "vorsteuer_gewichtet": 9.5,
+          "vorsteuer_voll": 19.0,
+          "ust_betroffen": 0.0
+        }
+      ],
+      "kz66_total": 38.0,
+      "igerwerb_vorsteuer_kz61": 9.5
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2025,
+    "plan_metrics": [
+      {
+        "key": "plan_monthly_biz",
+        "label": "Plan: Monatliche Kosten",
+        "value": 170.92,
+        "subtitle": "2.051 EUR / Jahr (Hochrechnung)",
+        "format": "currency"
+      },
+      {
+        "key": "plan_active_vendors",
+        "label": "Aktive Lieferanten",
+        "value": 15.0,
+        "subtitle": "0 gekundigt, 0 pausiert",
+        "format": "number"
+      }
+    ],
+    "actual_metrics": [
+      {
+        "key": "actual_no_data",
+        "label": "Ist 2025: Keine Daten",
+        "value": 0.0,
+        "subtitle": "Noch keine Buchungen fuer 2025 erfasst",
+        "format": "currency"
+      }
+    ],
+    "operational_metrics": [],
+    "comparison_metrics": [
+      {
+        "key": "over_plan_vendors",
+        "label": "Jahresbudget bereits überschritten",
+        "value": 0.0,
+        "subtitle": "von 9 Biz-Vendors mit Plan > 0",
+        "format": "number"
+      }
+    ],
+    "monthly_ist": []
+  }
+}

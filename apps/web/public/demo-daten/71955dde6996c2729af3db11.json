@@ -1,0 +1,67 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "plan_metrics": [
+      {
+        "key": "plan_monthly_biz",
+        "label": "Plan: Monatliche Kosten",
+        "value": 170.92,
+        "subtitle": "2.051 EUR / Jahr (Hochrechnung)",
+        "format": "currency"
+      },
+      {
+        "key": "plan_active_vendors",
+        "label": "Aktive Lieferanten",
+        "value": 15.0,
+        "subtitle": "0 gekundigt, 0 pausiert",
+        "format": "number"
+      }
+    ],
+    "actual_metrics": [
+      {
+        "key": "actual_biz_ytd",
+        "label": "Ist: Betriebsausgaben Jan-Apr 2026",
+        "value": 1382.0,
+        "subtitle": "27 Buchungen, 4 Monate mit Daten",
+        "format": "currency"
+      }
+    ],
+    "operational_metrics": [
+      {
+        "key": "unmatched_bookings",
+        "label": "Offene Buchungen",
+        "value": 2.0,
+        "subtitle": "2 noch zuzuordnen",
+        "format": "number"
+      }
+    ],
+    "comparison_metrics": [
+      {
+        "key": "over_plan_vendors",
+        "label": "Jahresbudget bereits überschritten",
+        "value": 0.0,
+        "subtitle": "von 9 Biz-Vendors mit Plan > 0 (Jan-Apr)",
+        "format": "number"
+      }
+    ],
+    "monthly_ist": [
+      {
+        "month": 1,
+        "ist_biz": 146.0
+      },
+      {
+        "month": 2,
+        "ist_biz": 146.0
+      },
+      {
+        "month": 3,
+        "ist_biz": 645.0
+      },
+      {
+        "month": 4,
+        "ist_biz": 445.0
+      }
+    ]
+  }
+}

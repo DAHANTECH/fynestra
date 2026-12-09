@@ -1,0 +1,55 @@
+{
+  "status": 200,
+  "body": {
+    "entries": [
+      {
+        "period_label": "2026-05",
+        "kind": "month",
+        "zahllast": 0.0,
+        "status": "vorlaeufig",
+        "truth_label": "vorlaeufig",
+        "eingereicht_am": null,
+        "bezahlt_am": null
+      },
+      {
+        "period_label": "2026-04",
+        "kind": "month",
+        "zahllast": 0.0,
+        "status": "vorlaeufig",
+        "truth_label": "vorlaeufig",
+        "eingereicht_am": null,
+        "bezahlt_am": null
+      },
+      {
+        "period_label": "2026-03",
+        "kind": "month",
+        "zahllast": 0.0,
+        "status": "vorlaeufig",
+        "truth_label": "vorlaeufig",
+        "eingereicht_am": null,
+        "bezahlt_am": null
+      },
+      {
+        "period_label": "2026-02",
+        "kind": "month",
+        "zahllast": 9.5,
+        "status": "vorlaeufig",
+        "truth_label": "vorlaeufig",
+        "eingereicht_am": null,
+        "bezahlt_am": null
+      },
+      {
+        "period_label": "2026-01",
+        "kind": "month",
+        "zahllast": -28.5,
+        "status": "vorlaeufig",
+        "truth_label": "vorlaeufig",
+        "eingereicht_am": null,
+        "bezahlt_am": null
+      }
+    ],
+    "summe_bezahlt": 0.0,
+    "summe_eingereicht": 0.0,
+    "summe_vorlaeufig": -19.0
+  }
+}

@@ -1,0 +1,33 @@
+Transferticket: synthetisch00000000000000000002 Seite 1 von 2
+Datenübermittler: Mustermann Max Eingang auf Server: 18.08.2026, 11:30:00
+Steuernummer: 12/345/67890 Transferticket: synthetisch00000000000000000002
+Finanzamt: Musterstadt Erstellungsdatum: 18.08.2026
+Umsatzsteuer-Voranmeldung
+Allgemein
+Kennzahl Wert
+Jahr 2026
+Zeitraum Juli
+Steuernummer 12/345/67890
+Berichtigte Anmeldung 10 Ja
+Steuernummer 12/345/67890
+Mustermann Max Seite 2 von 2
+Transferticket: synthetisch00000000000000000002
+A. Steuerpflichtige Lieferungen, sonstige Leistungen und unentgeltliche
+Wertabgaben
+Steuerpflichtige Umsätze
+Kennzahl Wert
+zum Steuersatz von 19 Prozent 81 4.200 €
+B. Steuerfreie Lieferungen, sonstige Leistungen und unentgeltliche
+Wertabgaben
+Steuerfreie Umsätze mit Vorsteuerabzug
+Kennzahl Wert
+Weitere steuerfreie Umsätze mit Vorsteuerabzug (z. B. Ausfuhrlieferungen, Umsätze nach § 4 43 1.500 €
+Nummer 2 bis 7 UStG, Umsätze nach Verordnungen der EU)
+F. Abziehbare Vorsteuerbeträge und Berichtigung des Vorsteuerabzugs
+Kennzahl Wert
+Vorsteuerbeträge aus Rechnungen von anderen Unternehmern (§ 15 Absatz 1 Satz 1 Nummer 1 66 400,50 €
+UStG), aus Leistungen im Sinne des § 27 Absatz 40a UStG und aus innergemeinschaftlichen
+Dreiecksgeschäften (§ 25b Absatz 5 UStG)
+H. Vorauszahlung / Überschuss
+Kennzahl Wert
+Verbleibende Umsatzsteuer-Vorauszahlung beziehungsweise verbleibender Überschuss 83 397,50 €

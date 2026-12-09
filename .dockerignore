@@ -1,0 +1,17 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/dist
+**/*.egg-info
+**/*.db
+**/*.db-*
+.git
+docs/ai
+**/.env
+**/.env.*
+# Nur den ausdrücklich vorgesehenen synthetischen Seed ins Image aufnehmen.
+data/*
+!data/demo/
+data/demo/*
+!data/demo/seed_v2.sql

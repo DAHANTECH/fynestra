@@ -1,0 +1,6 @@
+{
+  "status": 404,
+  "body": {
+    "detail": "Aktuelle DATEV-Arbeitsliste wurde lokal nicht gefunden."
+  }
+}

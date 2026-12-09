@@ -1,0 +1,9 @@
+#!/bin/sh
+# Leak-Sperre: prüft die vorgemerkten Dateien. Private Begriffe optional per FYNESTRA_LEAK_WORDLIST.
+dateien=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$dateien" ] && exit 0
+# shellcheck disable=SC2086
+python3 "$(git rev-parse --show-toplevel)/scripts/leak_check.py" $dateien || {
+  echo "Commit gestoppt: mögliche echte Daten. Erfundene Werte in .leak-allow freigeben." >&2
+  exit 1
+}

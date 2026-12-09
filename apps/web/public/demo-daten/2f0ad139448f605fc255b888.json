@@ -1,0 +1,52 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "payment_source_available": true,
+    "payments": [],
+    "summary": [
+      {
+        "kind": "ust",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      },
+      {
+        "kind": "oss_ust",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      },
+      {
+        "kind": "est",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      },
+      {
+        "kind": "gewst",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      },
+      {
+        "kind": "soli",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      },
+      {
+        "kind": "other_tax",
+        "paid": 0.0,
+        "refunded": 0.0,
+        "net": 0.0,
+        "count": 0
+      }
+    ]
+  }
+}

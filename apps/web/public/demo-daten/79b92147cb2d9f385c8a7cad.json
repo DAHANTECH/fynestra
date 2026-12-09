@@ -1,0 +1,54 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "cat-01",
+      "name": "Software & SaaS",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 10
+    },
+    {
+      "id": "cat-02",
+      "name": "Büro & IT-Ausstattung",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 20
+    },
+    {
+      "id": "cat-03",
+      "name": "Reisekosten",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 30
+    },
+    {
+      "id": "cat-04",
+      "name": "Kommunikation",
+      "cost_type": "BETRIEBSAUSG",
+      "tax_relevant": true,
+      "sort_order": 40
+    },
+    {
+      "id": "cat-05",
+      "name": "Versicherung (privat)",
+      "cost_type": "PRIVATAUSG",
+      "tax_relevant": false,
+      "sort_order": 50
+    },
+    {
+      "id": "cat-06",
+      "name": "Wohnen",
+      "cost_type": "PRIVATAUSG",
+      "tax_relevant": false,
+      "sort_order": 60
+    },
+    {
+      "id": "cat-07",
+      "name": "Homeoffice-Anteil",
+      "cost_type": "GEMISCHT",
+      "tax_relevant": true,
+      "sort_order": 70
+    }
+  ]
+}

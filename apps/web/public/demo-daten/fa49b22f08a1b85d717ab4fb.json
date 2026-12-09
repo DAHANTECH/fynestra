@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "body": {
+    "summary": {
+      "year": 2026,
+      "status": "open",
+      "total": 0,
+      "open_count": 0,
+      "resolved_count": 0,
+      "cancelled_count": 0
+    },
+    "items": [],
+    "note": "Beleg-Aufgaben sind operative Klaerfaelle. Sie erzeugen keine Belege und keine Steuer-KZ."
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "source": "woocommerce",
+    "total_brutto": 0.0,
+    "total_netto": 0.0,
+    "total_ust_amount": 0.0,
+    "total_orders": 0,
+    "total_quantity": 0.0,
+    "months": [
+      {
+        "month": 1,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 2,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 3,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 4,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 5,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 6,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 7,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 8,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 9,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 10,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 11,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      },
+      {
+        "month": 12,
+        "brutto": 0.0,
+        "netto": 0.0,
+        "ust_amount": 0.0,
+        "orders": 0,
+        "quantity": 0.0
+      }
+    ],
+    "products": [],
+    "monthly_products": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": [],
+      "6": [],
+      "7": [],
+      "8": [],
+      "9": [],
+      "10": [],
+      "11": [],
+      "12": []
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "status": 200,
+  "body": {
+    "period": {
+      "scoped": true,
+      "year": 2026,
+      "quarter": null,
+      "month": 1,
+      "von": "2026-01-01",
+      "bis": "2026-02-01"
+    },
+    "belege": [
+      {
+        "id": "btx-exp-inl-voll",
+        "date": "2026-01-15",
+        "invoice_number": null,
+        "vendor_name": "Cloud-Hosting Demo",
+        "vendor_land": "DE",
+        "netto": 100.0,
+        "ust_amount": 19.0,
+        "brutto": 119.0,
+        "rate": 0.19,
+        "biz_share": 1.0,
+        "vorsteuer_gewichtet": 19.0,
+        "vorsteuer_voll": 19.0,
+        "lieferantenland_unbekannt": false,
+        "status": "vorsteuer_inland",
+        "status_label": "Inlands-Vorsteuer (KZ 66)",
+        "kz": "66",
+        "datev_konto": "6837",
+        "datev_konto_name": "Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen, Konzessionen)",
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Sachkonto aus SKR04-Kategorie-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Inland voll (KZ 66)"
+      },
+      {
+        "id": "btx-exp-inl-mix",
+        "date": "2026-01-20",
+        "invoice_number": null,
+        "vendor_name": "Telefon-Provider Demo",
+        "vendor_land": "DE",
+        "netto": 100.0,
+        "ust_amount": 19.0,
+        "brutto": 119.0,
+        "rate": 0.19,
+        "biz_share": 0.5,
+        "vorsteuer_gewichtet": 9.5,
+        "vorsteuer_voll": 19.0,
+        "lieferantenland_unbekannt": false,
+        "status": "vorsteuer_inland",
+        "status_label": "Inlands-Vorsteuer (KZ 66)",
+        "kz": "66",
+        "datev_konto": "6805",
+        "datev_konto_name": "Telefon",
+        "datev_gegenkonto": null,
+        "datev_bu_schluessel": null,
+        "datev_kontierungsstatus": "Sachkonto aus SKR04-Kategorie-Mapping",
+        "beleg_path": null,
+        "external_id": null,
+        "source": "lexoffice",
+        "description": "Demo-Ausgabe Inland gemischt 50 % biz (KZ 66)"
+      }
+    ],
+    "summary": {
+      "total": 2,
+      "by_status": [
+        {
+          "status": "vorsteuer_inland",
+          "label": "Inlands-Vorsteuer (KZ 66)",
+          "count": 2,
+          "vorsteuer_gewichtet": 28.5,
+          "vorsteuer_voll": 38.0,
+          "ust_betroffen": 38.0
+        }
+      ],
+      "kz66_total": 28.5,
+      "igerwerb_vorsteuer_kz61": 0.0
+    }
+  }
+}

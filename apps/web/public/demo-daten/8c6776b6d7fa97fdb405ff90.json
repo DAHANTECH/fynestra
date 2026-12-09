@@ -1,0 +1,21 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "e-0304",
+      "vendor_id": "v-06",
+      "vendor_name": "Hardware-Shop Demo",
+      "category_id": "cat-02",
+      "category_name": "Büro & IT-Ausstattung",
+      "amount_netto": 499.0,
+      "vat_rate": 0.19,
+      "date": "2026-03-10",
+      "month": 3,
+      "year": 2026,
+      "notes": "Einmalkauf Hardware Demo",
+      "import_key": null,
+      "legacy_id": "demo-e-304",
+      "created_at": "2026-12-09 14:08:00"
+    }
+  ]
+}

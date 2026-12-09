@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "body": {
+    "id": "default",
+    "marge_pct": 70.0,
+    "wunsch_mon": 8000.0,
+    "verheiratet": false,
+    "kinder": 0,
+    "kist_satz": 0.0,
+    "soli_on": true,
+    "ust_satz": 19.0,
+    "ust_mode": "netto",
+    "created_at": "2026-12-09 14:08:00",
+    "updated_at": null
+  }
+}

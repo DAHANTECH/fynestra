@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "body": {
+    "year": 2026,
+    "month": 11,
+    "summary": {
+      "in_datev": 0,
+      "wahrscheinlich": 0,
+      "fehlt": 0,
+      "total": 0
+    },
+    "fehlt_items": [],
+    "datev_rows_total": 0,
+    "datev_rows_ohne_betrag": 0
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "body": {
+    "years": [
+      2026
+    ],
+    "fallback_year": 2026
+  }
+}

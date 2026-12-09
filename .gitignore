@@ -1,0 +1,88 @@
+# Umgebungsvariablen (alle ausser .env.example)
+.env
+.env.*
+!.env.example
+
+# Verschluesselungs-Master-Keys fuer API-Credentials (NIEMALS in Git)
+*.key
+secret.key
+
+# Live-Daten und Finanz-Artefakte (niemals in Git)
+data/live/
+data/backups/
+data/exports/
+data/imports/
+data/raw/
+
+# Typische Finanz-Artefakte
+*.csv
+*.xlsx
+*.xls
+*.json.export
+
+# Echtdaten-Test-Fixtures (reale FYRST/DATEV-Buchungen + IBAN - nur lokal, NIE versionieren).
+# Die Eingabe-CSVs greifen bereits ueber *.csv; das ist die abgeleitete Golden-Datei mit Echtwerten.
+# Portable, synthetische Demo-/Dummy-Fixtures bekommen einen anderen Namen und werden separat
+# eingecheckt (Teil des spaeteren Demo-Account-Tasks).
+apps/api/tests/steuerpaket/fixtures/golden_matcher_*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+node_modules
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# SQLite
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Logs
+*.log
+logs/
+
+# Build-Artefakte
+*.tsbuildinfo
+.gstack/
+
+# Lokale Session-Memory (maschinenspezifische Pfade/Ports, kein Projektwissen)
+memory.local.md
+
+# Lokaler Datenort: alles unter data/ bleibt lokal, nur der synthetische Demo-Seed ist versioniert
+/data/*
+!/data/demo/
+/data/demo/*
+!/data/demo/seed_v2.sql
+
+# Private Übergaben, Agenten-Werkzeuge und lokale Wortlisten
+docs/ai/
+.claude/
+*leak-woerter*.txt
+*leak-words*.txt
+
+# Installationsspezifische Diagramm-Seiten mit eigenen Zahlen (nur lokal)
+apps/web/public/tools/finanz-cockpit/*.html
+
+# Synthetische Beispiel-CSVs des Fahrtenmoduls
+!apps/api/tests/fixtures/fahrten/*.csv
+!apps/web/src/pages/fahrten/*.csv

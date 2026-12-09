@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "body": {
+    "year": null,
+    "gesamt": 2,
+    "herkunft_offen": 0,
+    "herkunft_fibu_gesperrt": 0,
+    "herkunft_unbestimmt": 2,
+    "zu_pruefen": 0,
+    "steuerdrift": 0,
+    "steuerdrift_unbestimmt": 0
+  }
+}

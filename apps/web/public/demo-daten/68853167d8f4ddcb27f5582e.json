@@ -1,0 +1,41 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "btx-inv-demo-02",
+      "invoice_number": "2026-002",
+      "customer_id": "cust-demo-de",
+      "customer_name": "Demo Kunde DE",
+      "date": "2026-05-15",
+      "month": 5,
+      "year": 2026,
+      "brutto": 1547.0,
+      "netto": 1300.0,
+      "ust_amount": 247.0,
+      "ust_rate": 0.19,
+      "payment_status": "open",
+      "description": "Beratung + Support Mai 2026",
+      "notes": null,
+      "is_cancelled": false,
+      "created_at": "2026-12-09 14:08:00"
+    },
+    {
+      "id": "btx-inv-demo-01",
+      "invoice_number": "2026-001",
+      "customer_id": "cust-demo-de",
+      "customer_name": "Demo Kunde DE",
+      "date": "2026-04-10",
+      "month": 4,
+      "year": 2026,
+      "brutto": 2380.0,
+      "netto": 2000.0,
+      "ust_amount": 380.0,
+      "ust_rate": 0.19,
+      "payment_status": "paid",
+      "description": "Webentwicklung April 2026",
+      "notes": null,
+      "is_cancelled": false,
+      "created_at": "2026-12-09 14:08:00"
+    }
+  ]
+}

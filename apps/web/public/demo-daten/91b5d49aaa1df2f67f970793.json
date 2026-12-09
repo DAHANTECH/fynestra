@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "to_email": "kontakt@demo-kunde.de",
+    "subject": "Rechnung 2026-002 von Demo Einzelunternehmen",
+    "body": "Sehr geehrte Damen und Herren,\n\nim Anhang finden Sie Ihre Rechnung 2026-002 vom 15.05.2026.\n\nBei Fragen stehen wir Ihnen gerne zur Verfügung.\n\nMit freundlichen Grüßen\n\nMax Mustermann",
+    "filename": "Rechnung_2026-002_2026-05-15.pdf",
+    "e_invoice_filename": "E-Rechnung_2026-002.xml"
+  }
+}
