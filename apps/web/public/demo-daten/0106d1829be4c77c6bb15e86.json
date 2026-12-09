@@ -13,6 +13,7 @@
     "ust_amount": 209.38,
     "ust_rate": 0.19,
     "payment_status": "paid",
+    "bezahlt_am": null,
     "description": "Webdesign und Betreuung 2025-12",
     "notes": null,
     "is_cancelled": false,

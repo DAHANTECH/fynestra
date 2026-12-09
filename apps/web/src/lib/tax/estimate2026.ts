@@ -20,24 +20,46 @@ export const SOLI_FREIGRENZE = 20350
 export const GEWST_FREIBETRAG = 24500
 
 /** Einkommensteuer 2026 nach §32a (Grundtarif). zvE = Gewinn (GFB in der Formel eingebaut). */
-export function calcESt(zvE: number): number {
+function tarifUngerundet(zvE: number): number {
   if (zvE <= 12348) return 0
   if (zvE <= 17799) {
     // Zone 2: Eingangsprogression (14% - 23,97%)
     const y = (zvE - 12348) / 10000
-    return Math.max(0, Math.round((914.51 * y + 1400) * y))
+    return (914.51 * y + 1400) * y
   }
   if (zvE <= 69878) {
     // Zone 3: Mittlere Progression (23,97% - 42%)
     const z = (zvE - 17799) / 10000
-    return Math.max(0, Math.round((173.1 * z + 2397) * z + 1034.87))
+    return (173.1 * z + 2397) * z + 1034.87
   }
   if (zvE <= 277825) {
     // Zone 4: Spitzensteuersatz 42%
-    return Math.max(0, Math.round(0.42 * zvE - 11135.63))
+    return 0.42 * zvE - 11135.63
   }
   // Zone 5: Reichensteuersatz 45%
-  return Math.max(0, Math.round(0.45 * zvE - 19470.38))
+  return 0.45 * zvE - 19470.38
+}
+
+/** Bestehende Rundung für die bisherigen Rechner. */
+export function calcESt(zvE: number): number {
+  return Math.max(0, Math.round(tarifUngerundet(zvE)))
+}
+
+/** § 32a Abs. 1: Einkommen und Steuer auf volle Euro abrunden. */
+export function calcEStGesetzlich(zvE: number): number {
+  return Math.max(0, Math.floor(tarifUngerundet(Math.floor(zvE))))
+}
+
+/** Einzelunternehmen: voller Hunderter, Freibetrag, voller Euro Messbetrag. */
+export function calcGewStGesetzlich(gewinn: number, hebesatz: number): { messbetrag: number; gewst: number } {
+  const ertrag = Math.max(0, Math.floor(gewinn / 100) * 100 - GEWST_FREIBETRAG)
+  const messbetrag = Math.floor(ertrag * 35 / 1000)
+  return { messbetrag, gewst: messbetrag * hebesatz / 100 }
+}
+
+/** § 35: vereinfachter Höchstbetrag bei ausschließlich gewerblichen Einkünften. */
+export function anrechnung35(messbetrag: number, gewst: number, est: number): number {
+  return Math.min(4 * messbetrag, gewst, est)
 }
 
 /** Grenzsteuersatz in % (Anzeige). Byte-treu inkl. der eigenwilligen Rundung des Isolats. */

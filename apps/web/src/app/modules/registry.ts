@@ -30,6 +30,7 @@ export const MODULES: ModuleManifest[] = [
   { id: 'classification', label: 'Belegklärung',        route: 'klaerung',     icon: null,            navSection: null,                 requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/classification')) },
   // STEUER & ABGABE
   { id: 'tax-calendar', label: 'Steuerkalender',        route: 'tax-calendar', icon: Calendar,        navSection: 'STEUER_ABGABE',      requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/tax-calendar')) },
+  { id: 'jahresendrechner', label: 'Jahresendrechner', route: 'jahresendrechner', icon: Calculator, navSection: 'STEUER_ABGABE', requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/jahresendrechner')) },
   { id: 'uva',          label: 'USt-Voranmeldung',      route: 'umsatzsteuer-voranmeldung', icon: FileSpreadsheet, navSection: 'STEUER_ABGABE', requiredTier: 'basis', enabled: true, status: 'ready', component: lazy(() => import('@/pages/uva')) },
   { id: 'euer',         label: 'EÜR',                   route: 'euer',         icon: FileText,        navSection: 'STEUER_ABGABE',      requiredTier: 'basis', enabled: true, status: 'stub',  component: lazy(() => import('@/pages/euer')) },
   { id: 'bwa',          label: 'Betriebswirtschaftliche Auswertung', route: 'bwa', icon: BarChart3,   navSection: 'STEUER_ABGABE',      requiredTier: 'basis', enabled: true, status: 'stub',  component: lazy(() => import('@/pages/bwa')) },

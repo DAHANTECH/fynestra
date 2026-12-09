@@ -103,6 +103,7 @@ MODUL_KATALOG: tuple[ModulEintrag, ...] = (
     ModulEintrag('invoice-create', 'Rechnung erstellen'),
     # /fristen-quelle liest nur fristen.yaml und wird allein vom Steuerkalender genutzt.
     ModulEintrag('tax-calendar', 'Steuerkalender', ('/fristen-quelle',)),
+    ModulEintrag('jahresendrechner', 'Jahresendrechner', ('/jahresendrechner',)),
     ModulEintrag('uva', 'USt-Voranmeldung'),
     ModulEintrag('euer', 'EÜR'),
     ModulEintrag('bwa', 'Betriebswirtschaftliche Auswertung'),

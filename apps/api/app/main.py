@@ -30,6 +30,7 @@ from app.api.routes.budget import router as budget_router
 from app.api.routes.breakeven import router as breakeven_router
 from app.api.routes.invoices import router as invoices_router
 from app.api.routes.finance_cockpit import router as finance_cockpit_router
+from app.api.routes.jahresendrechner import router as jahresendrechner_router
 from app.api.routes.modules import router as modules_router
 from app.core.modules import inaktive_praefixe, melde_stoerung
 
@@ -142,6 +143,7 @@ def create_app() -> FastAPI:
     app.include_router(breakeven_router, prefix='/api')
     app.include_router(invoices_router, prefix='/api')
     app.include_router(finance_cockpit_router, prefix='/api')
+    app.include_router(jahresendrechner_router, prefix='/api')
     app.include_router(modules_router, prefix='/api')
 
     # Modul-Router zuletzt und einzeln - auch das Registrieren kann werfen.

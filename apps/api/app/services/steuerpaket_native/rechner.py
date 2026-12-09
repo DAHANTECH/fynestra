@@ -125,13 +125,22 @@ def live_zeitraum_window(zeitraum: str) -> Tuple[Zeitraum, Tuple[str, str]]:
     return parsed, period_window(parsed.start.year, month=parsed.start.month)
 
 
-async def _period_profit_inputs(db: aiosqlite.Connection, window: Tuple[str, str]) -> Dict[str, float]:
-    # Manuelle Einnahmen zählen nur bezahlt und im Zeitraum ihres Zuflusses.
-    # Für alle anderen Quellen und für Ausgaben bleibt das Rechnungsdatum maßgeblich.
+def _profit_date_expression(*, nach_zahlung: bool = False) -> str:
+    datum = """CASE WHEN b.type = 'income' AND b.source = 'manual'
+        THEN COALESCE(b.bezahlt_am, date(b.realisiert_am), b.date) ELSE b.date END"""
+    if nach_zahlung:
+        return f"date(COALESCE(b.payment_date, b.bezahlt_am, {datum}))"
+    return datum
+
+
+async def _period_profit_inputs(
+    db: aiosqlite.Connection, window: Tuple[str, str], *, nach_zahlung: bool = False,
+) -> Dict[str, float]:
+    # Manuelle Einnahmen zählen weiterhin nur bezahlt.
+    # Ohne Zahlungsmodus bleibt die bisherige Datumszuordnung unverändert.
     realisiert = income_realisierungs_filter(await _has_order_snapshot(db))
     realisiert += " AND (COALESCE(b.source, '') <> 'manual' OR b.payment_status = 'paid')"
-    zuflussdatum = """CASE WHEN b.type = 'income' AND b.source = 'manual'
-        THEN COALESCE(b.bezahlt_am, date(b.realisiert_am), b.date) ELSE b.date END"""
+    zuflussdatum = _profit_date_expression(nach_zahlung=nach_zahlung)
     async with db.execute(
         f"""
         SELECT

@@ -1,0 +1,97 @@
+{
+  "status": 200,
+  "body": {
+    "kontostand": {
+      "wert": 105619.74,
+      "quelle": "Kontoauszug zum 2026-11-30",
+      "stand": "2026-11-30"
+    },
+    "gewinnBisher": {
+      "wert": 75231.2,
+      "quelle": "Steuerpaket: Einnahmen netto minus Betriebsausgaben",
+      "stand": "2026-11-22"
+    },
+    "vorauszahlungenEst": {
+      "wert": 3300.0,
+      "quelle": "Steuerzahlungserkennung: im Jahr gezahlte, ausdrücklich bezeichnete Vorauszahlungen",
+      "stand": "2026-09-10"
+    },
+    "vorauszahlungenGewst": {
+      "wert": null,
+      "quelle": "nicht ermittelbar",
+      "stand": null
+    },
+    "vorauszahlungenFolgejahr": {
+      "wert": null,
+      "quelle": "nicht ermittelbar",
+      "stand": null
+    },
+    "ueberschussRuhigMonat": {
+      "wert": 8201.33,
+      "quelle": "Bankbewegungen: Monatsmittel ohne erkennbare Steuerzahlungen und private Abflüsse; keine Hochrechnung",
+      "stand": "2026-11-25",
+      "monatswerte": [
+        {
+          "monat": 1,
+          "saldo": 6716.71,
+          "stand": "2026-01-25"
+        },
+        {
+          "monat": 2,
+          "saldo": 7143.33,
+          "stand": "2026-02-25"
+        },
+        {
+          "monat": 3,
+          "saldo": 7885.89,
+          "stand": "2026-03-25"
+        },
+        {
+          "monat": 4,
+          "saldo": 7955.5,
+          "stand": "2026-04-25"
+        },
+        {
+          "monat": 5,
+          "saldo": 8756.75,
+          "stand": "2026-05-25"
+        },
+        {
+          "monat": 6,
+          "saldo": 8382.12,
+          "stand": "2026-06-25"
+        },
+        {
+          "monat": 7,
+          "saldo": 6219.29,
+          "stand": "2026-07-25"
+        },
+        {
+          "monat": 8,
+          "saldo": 6879.15,
+          "stand": "2026-08-25"
+        },
+        {
+          "monat": 9,
+          "saldo": 8840.27,
+          "stand": "2026-09-25"
+        },
+        {
+          "monat": 10,
+          "saldo": 10199.84,
+          "stand": "2026-10-25"
+        },
+        {
+          "monat": 11,
+          "saldo": 11235.74,
+          "stand": "2026-11-25"
+        }
+      ]
+    },
+    "hebesatz": {
+      "wert": 400.0,
+      "quelle": "Firmenprofil: gewst_hebesatz",
+      "stand": "2025-01-01"
+    }
+  }
+}

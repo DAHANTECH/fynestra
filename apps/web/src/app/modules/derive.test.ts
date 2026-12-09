@@ -128,15 +128,15 @@ describe('echte MODULES-Registry', () => {
   it('ist integer (keine doppelten Routen, Nav-Module haben Icons)', () => {
     expect(() => assertRegistryIntegrity(MODULES)).not.toThrow()
   })
-  it('liefert 24 Routen (19 Nav + 5 route-only) und 19 Nav-Items im Tier basis', () => {
-    expect(deriveRouteDefs(MODULES, 'basis')).toHaveLength(24)
+  it('liefert 25 Routen (20 Nav + 5 route-only) und 20 Nav-Items im Tier basis', () => {
+    expect(deriveRouteDefs(MODULES, 'basis')).toHaveLength(25)
     const navItems = deriveNavEntries(MODULES, 'basis').filter(e => e.type === 'item')
-    expect(navItems).toHaveLength(19)
+    expect(navItems).toHaveLength(20)
   })
   it('Golden: exakte Routen-Reihenfolge', () => {
     expect(deriveRouteDefs(MODULES, 'basis').map(r => r.path)).toEqual([
       'dashboard', 'finanz-cockpit', 'reports', 'expenses', 'fahrten', 'revenue', 'rechnung-erstellen', 'documents', 'belegpruefung', 'receipts', 'klaerung',
-      'tax-calendar', 'umsatzsteuer-voranmeldung', 'euer', 'bwa', 'steuerpaket', 'tax', 'einnahmen-klaerung', 'import', 'quick-access', 'calculator', 'breakeven', 'settings', 'bookings',
+      'tax-calendar', 'jahresendrechner', 'umsatzsteuer-voranmeldung', 'euer', 'bwa', 'steuerpaket', 'tax', 'einnahmen-klaerung', 'import', 'quick-access', 'calculator', 'breakeven', 'settings', 'bookings',
     ])
   })
   it('Golden: exakte Nav-Items (Pfad + Label + status) in Reihenfolge', () => {
@@ -156,6 +156,7 @@ describe('echte MODULES-Registry', () => {
       { path: '/documents',    label: 'Belege',                status: 'ready' },
       { path: '/belegpruefung', label: 'Belegprüfung',         status: 'ready' },
       { path: '/tax-calendar', label: 'Steuerkalender',        status: 'ready' },
+      { path: '/jahresendrechner', label: 'Jahresendrechner', status: 'ready' },
       { path: '/umsatzsteuer-voranmeldung', label: 'USt-Voranmeldung', status: 'ready' },
       { path: '/euer',         label: 'EÜR',                   status: 'stub' },
       { path: '/bwa',          label: 'Betriebswirtschaftliche Auswertung', status: 'stub' },

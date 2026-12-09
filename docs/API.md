@@ -182,3 +182,17 @@ und `reason`, dazu `row_count`, `new_count`, `duplicate_count`, `error_count`,
 Dubletten werden über normalisierten Lieferantennamen, Rechnungsnummer, Datum und Brutto
 innerhalb der Datei und gegen vorhandene `imp-`-Schlüssel erkannt. Nach der Übernahme bleibt
 `status` für die gerade importierten Zeilen `neu`; `inserted_count` bestätigt die Speicherung.
+
+
+## Jahresendrechner
+
+- `GET /api/jahresendrechner/{jahr}` liefert den gespeicherten Plan oder `null`.
+- `PUT /api/jahresendrechner/{jahr}` ersetzt den Plan. Der JSON-Body enthält die Eingaben
+  des Rechenkerns, optional `materialAktiv` und `vergleich` (ein Eingabestand desselben
+  Jahres ohne weitere verschachtelte Vergleiche). Die Oberfläche speichert nach 800 ms
+  ohne weitere Änderung. Die serverlose Demo blockiert Schreibzugriffe.
+- `GET /api/jahresendrechner/{jahr}/ist` liest vorhandene Grundlagen ohne Änderungen an
+  den Quellen. Jedes Feld enthält `wert`, `quelle` und `stand`; nicht ermittelbare Werte
+  sind `null`. Die Oberfläche erlaubt eigene Werte und die erneute Übernahme der Quelle.
+
+Zulässige Jahre: 2000 bis 2100. Rechenstand im Frontend: Tarifjahr 2026 für beide Jahre.

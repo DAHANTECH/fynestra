@@ -1,0 +1,416 @@
+"""Jahresendplanung mit erfundenen Daten, echten Migrationen und isolierter ASGI-API."""
+import datetime
+import sqlite3
+
+import yaml
+
+import aiosqlite
+from httpx import ASGITransport, AsyncClient
+import pytest
+import pytest_asyncio
+
+from app.api.routes import fristen_quelle
+from app.core import database
+from app.core.database import get_v2_db
+from app.main import app
+from app.repositories import finance_cockpit_repo
+
+
+@pytest.fixture(autouse=True)
+def fristendatei(tmp_path, monkeypatch):
+    pfad = tmp_path / 'fristen.yaml'
+    monkeypatch.setattr(fristen_quelle, 'fristen_pfad', lambda: pfad)
+    return pfad
+
+
+@pytest_asyncio.fixture
+async def connection(tmp_path, monkeypatch):
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(tmp_path / 'keine-regeln.json'))
+    async with aiosqlite.connect(tmp_path / 'jahresende.sqlite') as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute('PRAGMA foreign_keys = ON')
+        await database._run_migrations(db)
+        await database._run_migrations(db)
+        yield db
+
+
+@pytest_asyncio.fixture
+async def client(connection):
+    async def override():
+        try:
+            yield connection
+            await connection.commit()
+        except Exception:
+            await connection.rollback()
+            raise
+    vorher = app.dependency_overrides.copy()
+    app.dependency_overrides[get_v2_db] = override
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(vorher)
+
+
+def position(**patch):
+    return {'id': 'ware', 'name': 'Büromaterial', 'betrag': 2000, 'art': 'ware',
+            'pflicht': True, 'an': False, 'wann': 'jetzt', **patch}
+
+
+def plan():
+    return {
+        'jahr': 2026, 'kontostand': 80000, 'gewinnOhneEntscheidungen': 100000,
+        'vorauszahlungenEst': 10000, 'vorauszahlungenGewst': 8000,
+        'krankenkasseJahr': 10000, 'abzugsanteilKrankenkasse': 0.96,
+        'sonderausgabenPauschale': 36, 'hebesatz': 400, 'weitereOffeneSteuern': 2000,
+        'familienLizenz': {'betragJahr': 6000, 'empfaengerUebrigesZvE': 20000},
+        'zusatzAbschreibung': 1000, 'investitionsabzug': 2000, 'material': 1000, 'puffer': 4000,
+        'positionen': [position()], 'entnahmeMonat': 2000, 'krankenkasseMonat': 800,
+        'fixkostenMonat': 1000, 'lizenzMonat': 500, 'vorsorgeMonat': 100, 'etfMonat': 200,
+        'ueberschussPlanMonat': 8000, 'ueberschussRuhigMonat': 4000,
+        'vorauszahlungenFolgejahr': {'gewstQuartal': 2000, 'estQuartal': 3000, 'ustSondervorauszahlung': 1000},
+        'gewstRuecklage': True, 'estRuecklage': True, 'vzLueckeRuecklage': True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_put_get_rundlauf_ersetzt_nur_das_jahr(client, connection):
+    assert (await client.get('/api/jahresendrechner/2026')).json() is None
+    daten = plan()
+    response = await client.put('/api/jahresendrechner/2026', json=daten)
+    assert response.status_code == 200, response.text
+    assert response.json() == daten
+    assert (await client.get('/api/jahresendrechner/2026')).json() == daten
+    assert (await client.put('/api/jahresendrechner/2027', json={'jahr': 2027})).status_code == 200
+    daten['positionen'][0]['an'] = True
+    assert (await client.put('/api/jahresendrechner/2026', json=daten)).status_code == 200
+    assert (await client.get('/api/jahresendrechner/2026')).json() == daten
+    assert (await client.get('/api/jahresendrechner/2027')).json() == {'jahr': 2027}
+    rows = await (await connection.execute('SELECT aktualisiert_am FROM jahresendrechner_plan')).fetchall()
+    assert len(rows) == 2 and all(r[0] for r in rows)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('daten', [
+    [], 'Text', 100, None, {'krankenkasseJahr': -1}, {'kontostand': '100'}, {'kontostand': True},
+    {'jahr': 2027}, {'jahr': True}, {'jahr': 2026.0}, {'abzugsanteilKrankenkasse': 2},
+    {'positionen': {}}, {'positionen': [position(id=str(i)) for i in range(201)]},
+    {'positionen': [position(), position()]}, {'positionen': [position(betrag=-100)]},
+    {'positionen': [position(art='falsch')]}, {'positionen': [position(wann='später')]},
+    {'positionen': [position(an='ja')]}, {'positionen': [position(id=[])]},
+    {'positionen': [{}]}, {'familienLizenz': {'betragJahr': -100, 'empfaengerUebrigesZvE': 0}},
+    {'vorauszahlungenFolgejahr': {'gewstQuartal': 0}}, {'estRuecklage': 1},
+])
+async def test_validierung_422_ohne_speicherung(client, connection, daten):
+    response = await client.put('/api/jahresendrechner/2026', json=daten)
+    assert response.status_code == 422, response.text
+    assert (await (await connection.execute('SELECT COUNT(*) FROM jahresendrechner_plan')).fetchone())[0] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('wert', ['NaN', 'Infinity', '-Infinity', '1e999'])
+async def test_nicht_endliche_beträge_422(client, wert):
+    for content in ('{"kontostand":' + wert + '}',
+                    '{"familienLizenz":{"betragJahr":' + wert + ',"empfaengerUebrigesZvE":0}}'):
+        response = await client.put('/api/jahresendrechner/2026', content=content,
+                                    headers={'Content-Type': 'application/json'})
+        assert response.status_code == 422, response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('jahr', [1999, 2101])
+async def test_jahresgrenzen(client, jahr):
+    assert (await client.get(f'/api/jahresendrechner/{jahr}')).status_code == 422
+    assert (await client.get(f'/api/jahresendrechner/{jahr}/ist')).status_code == 422
+    assert (await client.put(f'/api/jahresendrechner/{jahr}', json={})).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_leere_datenbank_liefert_nulls(client):
+    response = await client.get('/api/jahresendrechner/2026/ist')
+    assert response.status_code == 200, response.text
+    assert all(v['wert'] is None and v['quelle'] == 'nicht ermittelbar' and v['stand'] is None
+               for k, v in response.json().items() if k != 'vorauszahlungenFolgejahr')
+    assert response.json()['ueberschussRuhigMonat']['monatswerte'] == []
+
+
+async def bank(db, id, monat, betrag, richtung, zweck='', partei='Testbetrieb', jahr=2026):
+    await db.execute(
+        'INSERT INTO bank_transaction (id, date, month, year, amount, direction, purpose, counterparty, source_file) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        (id, f'{jahr}-{monat:02d}-10', monat, jahr, betrag, richtung, zweck, partei, 'test.csv'),
+    )
+
+
+@pytest.mark.asyncio
+async def test_ist_aus_bank_belegen_und_firmenprofil(client, connection):
+    db = connection
+    await db.execute("INSERT INTO company_profile (id, legal_form, ust_mode, ust_rhythm, gewst_hebesatz, updated_at) "
+                     "VALUES ('default', 'EU', 'ist', 'q', 400, '2026-03-01 12:00:00')")
+    await db.execute("INSERT INTO finance_account_balance "
+                     "(id, account_label, period_start, period_end, balance_date, balance, source_file, import_key) "
+                     "VALUES ('saldo', 'Hauptkonto', '2025-12-01', '2025-12-31', '2025-12-31', 10000, 'test.csv', 'saldo')")
+    await bank(db, 'eingang1', 1, 10000, 'inflow')
+    await bank(db, 'ausgang1', 1, 2000, 'outflow')
+    await bank(db, 'privat', 1, 1000, 'outflow', 'Privatentnahme')
+    await bank(db, 'ust', 1, 1000, 'outflow', 'Umsatzsteuer 2025', 'Finanzamt')
+    await bank(db, 'eingang2', 2, 6000, 'inflow')
+    await bank(db, 'ausgang2', 2, 2000, 'outflow')
+    await bank(db, 'gewst', 2, 1000, 'outflow', 'GewSt Vorauszahlung Q1 2026', 'Finanzamt')
+    await bank(db, 'est', 2, 2000, 'outflow', 'ESt Vorauszahlung Q1 2026', 'Finanzamt')
+    await bank(db, 'nachzahlung', 2, 1000, 'outflow', 'ESt Nachzahlung 2025', 'Finanzamt')
+    await bank(db, 'später', 1, 1000, 'outflow', 'ESt Vorauszahlung Q4 2026', 'Finanzamt', jahr=2027)
+    await db.execute("INSERT INTO customer (id, name) VALUES ('kunde', 'Testkunde')")
+    await db.execute("INSERT INTO vendor (id, name, biz_share) VALUES ('lieferant', 'Testlieferant', 0.5)")
+    for id, datum, status, netto, storno in [
+        ('bezahlt', '2026-02-01', 'paid', 20000, 0), ('offen', None, 'open', 10000, 0),
+        ('folgejahr', '2027-01-01', 'paid', 10000, 0), ('storno', '2026-02-01', 'paid', 10000, 1),
+    ]:
+        await db.execute("INSERT INTO belegtransaktion "
+                         "(id, type, customer_id, date, month, year, netto, payment_status, bezahlt_am, is_cancelled) "
+                         "VALUES (?, 'income', 'kunde', '2026-01-01', 1, 2026, ?, ?, ?, ?)",
+                         (id, netto, status, datum, storno))
+    await db.execute("INSERT INTO belegtransaktion (id, type, vendor_id, date, month, year, netto) "
+                     "VALUES ('ausgabe', 'expense', 'lieferant', '2026-02-01', 2, 2026, 4000)")
+    await db.commit()
+    vorher = db.total_changes
+    response = await client.get('/api/jahresendrechner/2026/ist')
+    assert response.status_code == 200, response.text
+    r = response.json()
+    assert db.total_changes == vorher
+    assert r['kontostand']['wert'] == 16000
+    assert r['kontostand']['stand'] == '2026-02-10'
+    assert r['gewinnBisher']['wert'] == 18000
+    assert r['gewinnBisher']['stand'] == '2026-02-01'
+    assert r['vorauszahlungenEst']['wert'] == 2000
+    assert r['vorauszahlungenGewst']['wert'] == 1000
+    assert r['vorauszahlungenFolgejahr']['wert'] is None
+    assert r['hebesatz'] == {'wert': 400, 'quelle': 'Firmenprofil: gewst_hebesatz', 'stand': '2026-03-01'}
+    assert r['ueberschussRuhigMonat']['wert'] == 8000
+    assert [m['saldo'] for m in r['ueberschussRuhigMonat']['monatswerte']] == [8000, 4000]
+    assert all(v['quelle'] and v['stand'] for v in r.values() if v['wert'] is not None)
+
+
+@pytest.mark.asyncio
+async def test_mehrdeutige_zahlungen_und_richtung_bleiben_null(client, connection):
+    await bank(connection, 'mehrdeutig', 1, 1000, 'outflow', 'ESt 2026', 'Finanzamt')
+    await bank(connection, 'richtung', 1, 1000, None)
+    await connection.commit()
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()
+    assert r['vorauszahlungenEst']['wert'] is None
+    assert r['kontostand']['wert'] is None
+    assert r['ueberschussRuhigMonat']['wert'] is None
+    assert r['ueberschussRuhigMonat']['monatswerte'][0]['saldo'] is None
+
+
+@pytest.mark.asyncio
+async def test_ist_sperrt_schreiben_auch_im_repository(client, connection, monkeypatch):
+    async def schreibversuch(db, jahr):
+        with pytest.raises(sqlite3.OperationalError, match='readonly'):
+            await db.execute("INSERT INTO jahresendrechner_plan (jahr, daten) VALUES (2026, '{}')")
+        return {}, 0, None, None
+    monkeypatch.setattr(finance_cockpit_repo, 'fetch_bank_months', schreibversuch)
+    assert (await client.get('/api/jahresendrechner/2026/ist')).status_code == 200
+    assert (await client.put('/api/jahresendrechner/2026', json={})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_vergleich_mit_materialschalter_wird_gespeichert(tmp_path):
+    async with aiosqlite.connect(tmp_path / 'vergleich.sqlite') as db:
+        db.row_factory = aiosqlite.Row
+        await database._run_migrations(db)
+
+        async def override_db():
+            yield db
+            await db.commit()
+
+        app.dependency_overrides[get_v2_db] = override_db
+        try:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+                stand = {'jahr': 2026, 'kontostand': 1000, 'materialAktiv': False, 'positionen': []}
+                antwort = await client.put('/api/jahresendrechner/2026', json={**stand, 'vergleich': stand})
+                assert antwort.status_code == 200, antwort.text
+                verschachtelt = {**stand, 'vergleich': {**stand, 'vergleich': stand}}
+                assert (await client.put('/api/jahresendrechner/2026', json=verschachtelt)).status_code == 422
+        finally:
+            app.dependency_overrides.clear()
+
+
+def schreibe_fristen(pfad, titel='1.500,00 EUR', art='est', quartale=4):
+    fristen = [{'id': f'{art}-vz-2027-q{q}', 'titel': f'Vorauszahlung {titel}',
+                'faellig': f'2027-{q * 3:02d}-10'} for q in range(1, quartale + 1)]
+    pfad.write_text(yaml.safe_dump({'fristen': fristen}, allow_unicode=True), encoding='utf-8')
+    return fristen
+
+
+@pytest.mark.asyncio
+async def test_fristen_vier_gleiche_quartale_und_sondervorauszahlung(client, fristendatei):
+    fristen = schreibe_fristen(fristendatei)
+    fristen += [{'id': f'gewst-vz-2027-q{q}', 'titel': 'GewSt 2.000,00 EUR',
+                 'faellig': f'2027-{q * 3:02d}-15'} for q in range(1, 5)]
+    fristen += [{'id': 'ust-svz-2027', 'titel': 'USt 2.349,00 EUR (Bescheid vom 01.12.2026)',
+                 'faellig': '2027-02-10'},
+                {'id': 'est-vz-2028-q1', 'titel': 'ESt 9.000,00 EUR', 'faellig': '2028-03-10'},
+                {'id': 'est-vz-2027-q1-zusatz', 'titel': 'ESt 8.000,00 EUR', 'faellig': '2027-03-10'}]
+    fristendatei.write_text(yaml.safe_dump({'fristen': fristen}), encoding='utf-8')
+    vorher = fristendatei.read_bytes()
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()['vorauszahlungenFolgejahr']
+    assert r['wert'] == {'estQuartal': 1500, 'gewstQuartal': 2000, 'ustSondervorauszahlung': 2349}
+    assert r['quelle'] == 'Steuerkalender: fristen.yaml'
+    assert r['stand'] == datetime.datetime.fromtimestamp(fristendatei.stat().st_mtime).isoformat(timespec='seconds')
+    assert len(r['eintraege']) == 9
+    assert r['eintraege'][0] == {'id': 'ust-svz-2027', 'titel': fristen[8]['titel'],
+                                 'faellig': '2027-02-10', 'betrag': 2349}
+    assert r['hinweise'] == []
+    assert fristendatei.read_bytes() == vorher
+
+
+@pytest.mark.asyncio
+async def test_fristen_abweichendes_quartal_bleibt_null_mit_einzelbeträgen(client, fristendatei):
+    fristen = schreibe_fristen(fristendatei)
+    fristen[-1]['titel'] = 'ESt 2.000,00 EUR'
+    fristen.append({'id': 'ust-svz-2027', 'titel': 'USt 1.500,00 EUR', 'faellig': '2027-02-10'})
+    fristendatei.write_text(yaml.safe_dump({'fristen': fristen}), encoding='utf-8')
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()['vorauszahlungenFolgejahr']
+    assert r['wert'] == {'estQuartal': None, 'gewstQuartal': None, 'ustSondervorauszahlung': 1500}
+    hinweis = next(h for h in r['hinweise'] if h.startswith('estQuartal:'))
+    assert 'est-vz-2027-q4: 2.000,00 EUR' in hinweis
+    assert 'est-vz-2027-q1: 1.500,00 EUR' in hinweis
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('titel,erwartet', [
+    ('1.500,00 EUR und 2.000,00 EUR', None), ('2.349,00 EUR (Bescheid vom 01.12.2026)', 2349),
+    ('1500,00 EUR', None), ('1.50,00 EUR', None), ('1.500,0 EUR', None),
+    ('-1.500,00 EUR', None), ('1,500.00 EUR', None), ('ohne Betrag', None), ('0,00 EUR', 0),
+])
+async def test_fristen_betrag_nur_bei_eindeutigem_deutschem_format(client, fristendatei, titel, erwartet):
+    fristen = schreibe_fristen(fristendatei, titel)
+    fristen.append({'id': 'ust-svz-2027', 'titel': titel, 'faellig': '2027-02-10'})
+    fristendatei.write_text(yaml.safe_dump({'fristen': fristen}), encoding='utf-8')
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()['vorauszahlungenFolgejahr']
+    if erwartet is None:
+        assert r['wert'] is None
+    else:
+        assert r['wert'] == {'estQuartal': erwartet, 'gewstQuartal': None, 'ustSondervorauszahlung': erwartet}
+    assert all(e['betrag'] == erwartet for e in r['eintraege'])
+
+
+@pytest.mark.asyncio
+async def test_fristen_fehlendes_quartal_bleibt_null(client, fristendatei):
+    schreibe_fristen(fristendatei, quartale=3)
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()['vorauszahlungenFolgejahr']
+    assert r['wert'] is None
+    assert any('est-vz-2027-q4: fehlt' in h for h in r['hinweise'])
+    assert len(r['eintraege']) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('inhalt', [None, b'fristen: [', b'[]', b'fristen: falsch',
+                                   b'fristen: [{id: fehlt}]', b'\xff'])
+async def test_fristen_fehlend_oder_ungültig_ohne_fehler(client, fristendatei, inhalt):
+    if inhalt is not None:
+        fristendatei.write_bytes(inhalt)
+    response = await client.get('/api/jahresendrechner/2026/ist')
+    assert response.status_code == 200
+    assert response.json()['vorauszahlungenFolgejahr'] == {
+        'wert': None, 'quelle': 'Steuerkalender: nicht verfügbar', 'stand': None, 'eintraege': [], 'hinweise': [],
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('feld', ['kontostand', 'gewinnOhneEntscheidungen', 'ueberschussPlanMonat', 'ueberschussRuhigMonat'])
+async def test_negative_salden_und_überschüsse_erlaubt(client, feld):
+    response = await client.put('/api/jahresendrechner/2026', json={feld: -100})
+    assert response.status_code == 200
+    assert response.json()[feld] == -100
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('heute, letztes_datum, flags, mittel', [
+    ('2026-03-15', '2026-03-31', [True, True, False], 150),
+    ('2026-04-15', '2026-03-15', [True, True, False], 150),
+    ('2026-04-15', '2026-03-31', [True, True, True], 200),
+    ('2026-01-15', '2026-03-31', [False, False, False], None),
+])
+async def test_mittel_nur_abgeschlossene_monate(client, connection, monkeypatch, heute, letztes_datum, flags, mittel):
+    class Testdatum(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls.fromisoformat(heute)
+    monkeypatch.setattr(datetime, 'date', Testdatum)
+    for monat in (1, 2, 3):
+        await bank(connection, str(monat), monat, monat * 100, 'inflow')
+    await connection.execute("UPDATE bank_transaction SET date = ? WHERE id = '3'", (letztes_datum,))
+    await connection.commit()
+    r = (await client.get('/api/jahresendrechner/2026/ist')).json()['ueberschussRuhigMonat']
+    assert r['wert'] == mittel
+    assert [m['abgeschlossen'] for m in r['monatswerte']] == flags
+    assert len(r['monatswerte']) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('zahlungsdatum', ['2027-01-05', '2027-01-05 12:30:00'])
+async def test_ausgabe_zählt_im_zahlungsjahr(client, connection, zahlungsdatum):
+    await connection.execute("INSERT INTO vendor (id, name) VALUES ('lieferant', 'Testlieferant')")
+    await connection.execute(
+        "INSERT INTO belegtransaktion (id, type, vendor_id, date, month, year, netto, payment_date, bezahlt_am) "
+        "VALUES ('ausgabe', 'expense', 'lieferant', '2026-12-20', 12, 2026, 250, ?, '2026-12-21')",
+        (zahlungsdatum,),
+    )
+    await connection.commit()
+    vorher = connection.total_changes
+    for jahr, wert, anzahl, stand in [(2026, None, 0, None), (2027, -250, 1, '2027-01-05')]:
+        response = await client.get(f'/api/jahresendrechner/{jahr}/ist')
+        assert response.status_code == 200, response.text
+        gewinn = response.json()['gewinnBisher']
+        assert gewinn['wert'] == wert
+        assert gewinn['stand'] == stand
+        assert gewinn['belegeMitZahlungsdatum'] == anzahl
+        assert gewinn['belegeNachRechnungsdatum'] == 0
+        if anzahl:
+            assert gewinn['quelle'] == 'Steuerpaket nach Zahlungsdatum (§ 11 EStG): Einnahmen netto minus Betriebsausgaben'
+    assert connection.total_changes == vorher
+
+
+@pytest.mark.asyncio
+async def test_ausgabe_ohne_zahlungsdatum_zählt_nach_rechnungsdatum(client, connection):
+    await connection.execute("INSERT INTO vendor (id, name, biz_share) VALUES ('lieferant', 'Testlieferant', 0.5)")
+    await connection.execute(
+        "INSERT INTO belegtransaktion (id, type, vendor_id, date, month, year, netto) "
+        "VALUES ('ausgabe', 'expense', 'lieferant', '2026-12-20', 12, 2026, 400)"
+    )
+    await connection.commit()
+    gewinn = (await client.get('/api/jahresendrechner/2026/ist')).json()['gewinnBisher']
+    assert gewinn['wert'] == -200
+    assert gewinn['stand'] == '2026-12-20'
+    assert gewinn['belegeMitZahlungsdatum'] == 0
+    assert gewinn['belegeNachRechnungsdatum'] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('art,quelle,status,bezahlt,realisiert,wert,mit_zahlung,ohne_zahlung', [
+    ('expense', 'manual', 'paid', '2027-01-05 12:00:00', None, -100, 1, 0),
+    ('income', 'manual', 'paid', None, '2027-01-05 12:00:00', 100, 1, 0),
+    ('income', 'manual', 'paid', None, None, None, 0, 0),
+    ('income', 'manual', 'open', '2027-01-05', None, None, 0, 0),
+    ('income', 'lexoffice', 'paid', '2027-01-05', None, 100, 1, 0),
+])
+async def test_zahlungsmodus_behält_rückfälle_und_ausschlüsse(
+    client, connection, art, quelle, status, bezahlt, realisiert, wert, mit_zahlung, ohne_zahlung,
+):
+    await connection.execute("INSERT INTO vendor (id, name) VALUES ('lieferant', 'Testlieferant')")
+    await connection.execute("INSERT INTO customer (id, name) VALUES ('kunde', 'Testkunde')")
+    await connection.execute(
+        "INSERT INTO belegtransaktion "
+        "(id, type, vendor_id, customer_id, date, month, year, netto, source, payment_status, bezahlt_am, realisiert_am) "
+        "VALUES ('beleg', ?, ?, ?, '2026-12-20', 12, 2026, 100, ?, ?, ?, ?)",
+        (art, 'lieferant' if art == 'expense' else None, 'kunde' if art == 'income' else None,
+         quelle, status, bezahlt, realisiert),
+    )
+    await connection.commit()
+    gewinn = (await client.get('/api/jahresendrechner/2027/ist')).json()['gewinnBisher']
+    assert gewinn['wert'] == wert
+    assert gewinn['belegeMitZahlungsdatum'] == mit_zahlung
+    assert gewinn['belegeNachRechnungsdatum'] == ohne_zahlung

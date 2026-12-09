@@ -122,6 +122,14 @@
       "stoerung": null
     },
     {
+      "id": "jahresendrechner",
+      "titel": "Jahresendrechner",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": true,
+      "stoerung": null
+    },
+    {
       "id": "uva",
       "titel": "USt-Voranmeldung",
       "aktiv": true,
@@ -140,6 +148,14 @@
     {
       "id": "bwa",
       "titel": "Betriebswirtschaftliche Auswertung",
+      "aktiv": true,
+      "kern": false,
+      "sperrt_api": false,
+      "stoerung": null
+    },
+    {
+      "id": "import",
+      "titel": "Daten importieren",
       "aktiv": true,
       "kern": false,
       "sperrt_api": false,

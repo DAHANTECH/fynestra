@@ -592,3 +592,26 @@ async def test_steuerpaket_live_matcher_uses_tax_package_review_without_changing
     assert output['ausgangs_ust'] == tax_summen['ausgangs_ust'] == 190.0
     assert output['vorsteuer'] == tax_summen['vorsteuer_total'] == 95.0
     assert output['ust_zahllast'] == tax_summen['zahllast'] == 95.0
+
+
+@pytest.mark.asyncio
+async def test_gewinn_standard_bleibt_trotz_zahlungsdatum_im_rechnungsmonat():
+    from app.services.steuerpaket_native.rechner import _period_profit_inputs
+
+    db = await _setup_live_uva_db()
+    try:
+        await db.execute('ALTER TABLE belegtransaktion ADD COLUMN payment_date TEXT')
+        fenster = ('2026-06-01', '2026-07-01')
+        vorher = await _period_profit_inputs(db, fenster)
+        assert vorher == {'einnahmen_netto': 1300, 'betriebsausgaben': 500}
+        await db.execute("UPDATE belegtransaktion SET payment_date = '2027-01-05' WHERE id = 'exp-de'")
+        assert await _period_profit_inputs(db, fenster) == vorher
+        assert await _period_profit_inputs(db, fenster, nach_zahlung=False) == vorher
+        assert await _period_profit_inputs(db, fenster, nach_zahlung=True) == {
+            'einnahmen_netto': 1300, 'betriebsausgaben': 0,
+        }
+        assert await _period_profit_inputs(db, ('2027-01-01', '2027-02-01'), nach_zahlung=True) == {
+            'einnahmen_netto': 0, 'betriebsausgaben': 500,
+        }
+    finally:
+        await db.close()

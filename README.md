@@ -2,7 +2,7 @@
 
 Lokales Finanz- und Steuer-Cockpit für Einzelunternehmen und kleine Firmen in Deutschland und Österreich:
 Belege, Bankumsätze, Rechnungen, Umsatzsteuer-Voranmeldung, OSS, Steuerpaket für die Buchhaltung,
-Break-even und ein Fahrten- und Tankbeleg-Abgleich. Die Daten bleiben auf deinem Rechner (SQLite).
+Break-even, Jahresendrechner und ein Fahrten- und Tankbeleg-Abgleich. Die Daten bleiben auf deinem Rechner (SQLite).
 
 - **Demo:** https://dahantech.github.io/fynestra/ (erfundene Daten, Änderungen werden nicht gespeichert)
 - **Lizenz:** [AGPL-3.0](LICENSE). Wer FYNESTRA verändert und anderen, auch über ein Netzwerk,

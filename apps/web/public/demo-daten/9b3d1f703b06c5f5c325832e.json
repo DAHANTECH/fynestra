@@ -1,0 +1,69 @@
+{
+  "status": 200,
+  "body": {
+    "jahr": 2026,
+    "kontostand": 60000,
+    "gewinnOhneEntscheidungen": 90000,
+    "vorauszahlungenEst": 12000,
+    "vorauszahlungenGewst": 6000,
+    "krankenkasseJahr": 10000,
+    "abzugsanteilKrankenkasse": 1,
+    "sonderausgabenPauschale": 0,
+    "hebesatz": 400,
+    "weitereOffeneSteuern": 2000,
+    "familienLizenz": {
+      "betragJahr": 4000,
+      "empfaengerUebrigesZvE": 20000
+    },
+    "zusatzAbschreibung": 2000,
+    "investitionsabzug": 5000,
+    "material": 3000,
+    "materialAktiv": true,
+    "puffer": 5000,
+    "entnahmeMonat": 2000,
+    "krankenkasseMonat": 800,
+    "fixkostenMonat": 1000,
+    "lizenzMonat": 0,
+    "vorsorgeMonat": 200,
+    "etfMonat": 300,
+    "ueberschussPlanMonat": 8000,
+    "ueberschussRuhigMonat": 4000,
+    "vorauszahlungenFolgejahr": {
+      "gewstQuartal": 2000,
+      "estQuartal": 3000,
+      "ustSondervorauszahlung": 1000
+    },
+    "gewstRuecklage": true,
+    "estRuecklage": true,
+    "vzLueckeRuecklage": true,
+    "positionen": [
+      {
+        "id": "demo-messe",
+        "name": "Messestand Frühjahr",
+        "betrag": 4000,
+        "art": "ausgabe",
+        "pflicht": true,
+        "an": true,
+        "wann": "folgejahr"
+      },
+      {
+        "id": "demo-software",
+        "name": "Software-Jahreslizenz",
+        "betrag": 1000,
+        "art": "ausgabe",
+        "pflicht": false,
+        "an": true,
+        "wann": "jetzt"
+      },
+      {
+        "id": "demo-umzug",
+        "name": "Privater Umzug",
+        "betrag": 3000,
+        "art": "privat",
+        "pflicht": false,
+        "an": true,
+        "wann": "folgejahr"
+      }
+    ]
+  }
+}

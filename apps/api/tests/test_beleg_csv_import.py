@@ -194,6 +194,12 @@ async def test_migration_erhält_schema_daten_und_fremdschlüssel(tmp_path, monk
     for path in sorted(original.glob('*.sql')):
         if path.name < '113':
             (previous / path.name).write_bytes(path.read_bytes())
+    # Nur bis einschließlich 113 vergleichen; spätere Migrationen ändern das Schema legitim.
+    bis_113 = tmp_path / 'bis_113'
+    bis_113.mkdir()
+    for path in sorted(original.glob('*.sql')):
+        if path.name < '114':
+            (bis_113 / path.name).write_bytes(path.read_bytes())
     async with aiosqlite.connect(tmp_path / 'migration.sqlite') as db:
         await db.execute(f'PRAGMA foreign_keys={foreign_keys}')
         monkeypatch.setattr(database, '_MIGRATIONS_DIR', previous)
@@ -215,7 +221,7 @@ async def test_migration_erhält_schema_daten_und_fremdschlüssel(tmp_path, monk
             return [await (await db.execute(f'SELECT * FROM {table}')).fetchall() for table in
                     ('belegtransaktion','belegtransaktion_position','vat_entry','woocommerce_warenbewegung')]
         before_schema, before_data = await schema(), await data()
-        monkeypatch.setattr(database, '_MIGRATIONS_DIR', original)
+        monkeypatch.setattr(database, '_MIGRATIONS_DIR', bis_113)
         await database._run_migrations(db)
         await database._run_migrations(db)  # Wiederholung bleibt wirkungslos.
         after_schema = await schema()

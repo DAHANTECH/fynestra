@@ -7,6 +7,12 @@
    passend zum Teal) statt der früheren kühlen Blau-Slate-Töne. Helligkeiten
    bewusst beibehalten, damit alle WCAG-Kontraste unverändert bleiben. */
 :root {
+  /* Kategorien des Jahresendrechners, über die vorhandenen Theme-Farben. */
+  --jahresend-gespart: var(--status-active-fg);
+  --jahresend-verschoben: var(--status-paused-fg);
+  --jahresend-familie: var(--status-linked-fg);
+  --jahresend-risiko: var(--status-cancelled-fg);
+
   --color-surface:         #ffffff;
   --color-surface-raised:  #f4f6f5;
   --color-surface-overlay: #ffffff;
@@ -66,6 +72,12 @@
 
 /* ---- DARK ---- */
 html.dark {
+  /* Kategorien des Jahresendrechners, über die vorhandenen Theme-Farben. */
+  --jahresend-gespart: var(--status-active-fg);
+  --jahresend-verschoben: var(--status-paused-fg);
+  --jahresend-familie: var(--status-linked-fg);
+  --jahresend-risiko: var(--status-cancelled-fg);
+
   /* CTA im Dark-Modus = Akzent-600 (der dunkle Light-CTA wuerde auf dunklem BG
      verschwinden). 600 statt 500, damit weisser Text die WCAG-AA-Schwelle (4.5:1)
      bei allen Akzenten haelt - inkl. hellem Magenta (#9B5F90 = 4.7:1). Hover

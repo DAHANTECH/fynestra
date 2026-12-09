@@ -171,6 +171,8 @@ def concrete_paths(route, ids: dict) -> list[str]:
     names = re.findall(r'\{([^}]+)\}', path)
     if not names:
         return [path]
+    if path.startswith('/api/jahresendrechner/') and names == ['jahr']:
+        return [path.replace('{jahr}', str(jahr)) for jahr in YEARS]
     if path.startswith('/api/invoices/'):
         values = ids['invoice']
     elif path.startswith('/api/customers/'):
