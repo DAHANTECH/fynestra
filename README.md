@@ -4,7 +4,7 @@ Lokales Finanz- und Steuer-Cockpit für Einzelunternehmen und kleine Firmen in D
 Belege, Bankumsätze, Rechnungen, Umsatzsteuer-Voranmeldung, OSS, Steuerpaket für die Buchhaltung,
 Break-even und ein Fahrten- und Tankbeleg-Abgleich. Die Daten bleiben auf deinem Rechner (SQLite).
 
-- **Demo:** https://fynestra.pages.dev (erfundene Daten, Änderungen werden nicht gespeichert)
+- **Demo:** https://fynestra-demo.pages.dev (erfundene Daten, Änderungen werden nicht gespeichert)
 - **Lizenz:** [AGPL-3.0](LICENSE). Wer FYNESTRA verändert und anderen, auch über ein Netzwerk,
   zur Verfügung stellt, muss den Quellcode seiner Fassung offenlegen.
 - **Beiträge:** willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md) (mit Contributor License Agreement).
