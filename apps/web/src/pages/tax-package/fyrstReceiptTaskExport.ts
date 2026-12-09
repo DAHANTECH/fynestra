@@ -49,7 +49,7 @@ function amount(n: number | null | undefined): string {
 
 function appBaseUrl(): string {
   if (typeof window === 'undefined') return ''
-  return `${window.location.origin}/tax-package`
+  return `${window.location.origin}${import.meta.env.BASE_URL}tax-package`
 }
 
 const TASK_PAGE_SIZE = 50

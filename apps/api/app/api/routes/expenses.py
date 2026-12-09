@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, File, UploadFile
 from pydantic import BaseModel
 from typing import List, Optional
 import aiosqlite
@@ -52,3 +52,20 @@ async def list_expenses(
         )
         for r in results
     ]
+
+
+@router.post('/expenses/import')
+async def import_expenses(
+    file: UploadFile = File(...),
+    commit: bool = Query(default=False),
+    db: aiosqlite.Connection = Depends(get_v2_db),
+) -> dict:
+    from app.services.beleg_csv_import import import_beleg_csv
+
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail='CSV-Datei darf höchstens 5 MB groß sein')
+    try:
+        return await import_beleg_csv(db, data, commit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

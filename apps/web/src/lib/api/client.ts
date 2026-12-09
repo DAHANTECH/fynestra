@@ -22,8 +22,8 @@ export function apiUrl(path: string): string {
   if (!isDemo) return `/api${path}`
   const filename = fileIndex?.[demoKey(path)]
   return filename && /^[a-zA-Z0-9_-]+\.(pdf|xml)$/.test(filename)
-    ? `/demo-daten/${filename}`
-    : '/demo-datei.html'
+    ? `${import.meta.env.BASE_URL}demo-daten/${filename}`
+    : `${import.meta.env.BASE_URL}demo-datei.html`
 }
 
 export function demoKey(path: string): string {
@@ -38,7 +38,7 @@ async function demoResponse(path: string, init?: RequestInit): Promise<Response>
   if ((init?.method ?? 'GET').toUpperCase() !== 'GET' || path.includes('/oauth/')) demoBlocked()
   init?.signal?.throwIfAborted()
   // Ein fehlender Datensatz darf niemals auf das Backend zurückfallen.
-  indexPromise ??= fetch('/demo-daten/index.json').then(async res => {
+  indexPromise ??= fetch(`${import.meta.env.BASE_URL}demo-daten/index.json`).then(async res => {
     if (!res.ok) throw new ApiError(res.status, 'Demo: Datenindex konnte nicht geladen werden')
     return res.json() as Promise<DemoIndex>
   }).catch(error => { indexPromise = undefined; throw error })
@@ -49,7 +49,7 @@ async function demoResponse(path: string, init?: RequestInit): Promise<Response>
   if (!/^[a-zA-Z0-9_-]+\.(json|pdf|xml)$/.test(filename)) {
     throw new ApiError(500, 'Demo: Ungültiger Dateneintrag')
   }
-  const res = await fetch(`/demo-daten/${filename}`, { signal: init?.signal })
+  const res = await fetch(`${import.meta.env.BASE_URL}demo-daten/${filename}`, { signal: init?.signal })
   if (!res.ok || !filename.endsWith('.json')) return res
   const recorded = await res.json() as { status: number; body: unknown }
   return new Response(recorded.status === 204 ? null : JSON.stringify(recorded.body), {

@@ -1,5 +1,8 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api/client'
+import { belegImportText, belegErfolgText, belegMuster, type BelegImportSummary } from './belegImportText'
 import { PageContainer } from '@/components/layout/PageContainer'
 import {
   useCommitDocumentFyrstCsvDraft,
@@ -8,9 +11,8 @@ import {
 import { fahrtenMuster, tankMuster } from './importMuster'
 import { ablageText, bankImportText } from './importText'
 
-// Eine Seite, die erklärt, welche Daten wohin gehören. Hochgeladen wird hier nur der
-// Kontoauszug; Kunden, Fixkosten und Fahrten haben ihren Import mit Vorschau bereits auf
-// ihrer eigenen Seite, dorthin wird verlinkt statt die Logik zu verdoppeln.
+// Kontoauszüge und Ausgabebelege werden hier geprüft und übernommen.
+// Weitere Importe sind auf den jeweiligen Fachseiten verlinkt.
 
 const bankMuster = `Datum;Betrag;Gegenpartei;Verwendungszweck
 02.01.2026;1.250,00;Muster GmbH;Rechnung 2026-001
@@ -91,6 +93,61 @@ function BankUpload() {
   </div>
 }
 
+interface BelegImportResult extends BelegImportSummary {
+  rows: { row_no: number; status: 'neu' | 'schon vorhanden' | 'fehlerhaft'; reason: string | null }[]
+}
+
+function BelegUpload() {
+  const [datei, setDatei] = useState<File>()
+  const qc = useQueryClient()
+  const senden = (commit: boolean) => {
+    if (!datei) throw new Error('Bitte eine CSV-Datei auswählen')
+    if (datei.size > 5 * 1024 * 1024) throw new Error('CSV-Datei darf höchstens 5 MB groß sein')
+    const form = new FormData()
+    form.append('file', datei)
+    return apiClient.upload<BelegImportResult>(`/expenses/import?commit=${commit}`, form)
+  }
+  const prüfen = useMutation({ mutationFn: () => senden(false) })
+  const übernehmen = useMutation({
+    mutationFn: () => senden(true),
+    onSuccess: async () => {
+      await Promise.all([
+        'belegliste', 'vorsteuer-belegliste', 'tax-classification', 'steuerpaket-preview',
+        'tax-package-source-readiness', 'tax-package', 'finance-cockpit', 'overview', 'vendors',
+        'ustva-protokoll', 'tax-filing', 'tax-package-runs', 'steuerpaket-zahlungshistorie',
+      ].map(key => qc.invalidateQueries({ queryKey: [key] })))
+    },
+  })
+  const läuft = prüfen.isPending || übernehmen.isPending
+  const entwurf = prüfen.data
+  const ergebnis = übernehmen.data ?? entwurf
+  const fehler = prüfen.error ?? übernehmen.error
+  const fehlerZeilen = (ergebnis?.rows ?? []).filter(row => row.status === 'fehlerhaft').slice(0, 5)
+
+  return <div className="flex flex-col gap-3">
+    <label className="text-sm">CSV-Datei (höchstens 5 MB)<br />
+      <input type="file" accept=".csv" disabled={läuft} className="max-w-full"
+        onChange={event => { setDatei(event.target.files?.[0]); prüfen.reset(); übernehmen.reset() }} />
+    </label>
+    <div className="flex flex-wrap gap-2">
+      <button style={knopf} disabled={!datei || läuft} onClick={() => { übernehmen.reset(); prüfen.mutate() }}>Prüfen</button>
+      <button style={knopf} disabled={!entwurf || entwurf.new_count === 0 || läuft || übernehmen.isSuccess}
+        onClick={() => übernehmen.mutate()}>
+        {entwurf ? `${entwurf.new_count} Belege übernehmen` : 'Übernehmen'}
+      </button>
+    </div>
+    {fehler && <p role="alert" style={{ color: 'var(--color-danger)' }}>{fehler.message}</p>}
+    {ergebnis && <p role="status" className="text-sm">{belegImportText(ergebnis)}</p>}
+    {fehlerZeilen.length > 0 && <ul className="text-sm list-disc pl-5" style={leise}>
+      {fehlerZeilen.map(row => <li key={row.row_no}>Zeile {row.row_no}: {row.reason}</li>)}
+    </ul>}
+    {übernehmen.data && <p role="status" className="text-sm">
+      {belegErfolgText(übernehmen.data)}{' '}
+      <Link className="underline" to="/finanz-cockpit">Zum Finanz-Cockpit</Link>
+    </p>}
+  </div>
+}
+
 export default function ImportSeite() {
   return <PageContainer title="Daten importieren">
     <div className="flex flex-col gap-4" style={{ color: 'var(--color-text-primary)' }}>
@@ -161,10 +218,22 @@ export default function ImportSeite() {
         </Abschnitt>
 
         <Abschnitt titel="Ausgabebelege" wirkung="Betriebsausgaben und Vorsteuer.">
-          <p className="text-sm">
-            Ein allgemeiner Import für Eingangsrechnungen fehlt noch. Bis dahin zeigt das Cockpit
-            deine Ausgänge aus den Bankumsätzen.
+          <Spalten zeilen={[
+            ['Datum', 'Pflicht: TT.MM.JJJJ, TT.MM.JJ oder JJJJ-MM-TT'],
+            ['Lieferant, Rechnungsnummer', 'Pflicht'],
+            ['Brutto', 'Pflicht: positiver Euro-Betrag, z. B. 119,00'],
+            ['USt-Satz', 'Pflicht: 0, 7 oder 19, auch mit Prozentzeichen'],
+            ['Netto', 'optional: höchstens 1 Cent Abweichung vom berechneten Netto'],
+            ['Beschreibung', 'optional'],
+            ['Land', 'optional: Ländercode; ohne Spalte gilt das Lieferantenland, bei neuen Lieferanten DE'],
+          ]} />
+          <p className="text-sm" style={leise}>
+            Semikolon, Komma oder Tabulator; UTF-8 oder Windows-1252. Vorsteuer zählt nur bei
+            deutschem Lieferantenland und 7 oder 19 Prozent. Abweichende Lieferantenländer sind
+            Zeilenfehler. Vorhandene Lieferantendaten werden nicht geändert.
           </p>
+          <Muster name="ausgabebelege.csv" inhalt={belegMuster} />
+          <BelegUpload />
         </Abschnitt>
 
         <Abschnitt titel="Per Skript oder KI-Agent" wirkung="Alle Importe gibt es auch als REST-Schnittstelle auf diesem Rechner.">

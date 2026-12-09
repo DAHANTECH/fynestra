@@ -1,9 +1,4 @@
-"""EUeR-Einnahmenbasis (_period_profit_inputs) - nur realisierte Ausgangsumsaetze.
-
-Verriegelt die Konsistenz zur UVA-Ausgangsseite: WooCommerce nur completed+bezahlt,
-faelschlich als income getypte Vision-Eingangsrechnungs-Scans raus. Sonst divergiert die
-EUeR-Gewinn-/ESt-Schaetzung von der Kz81-Bemessung (zwei Einnahmen-Wahrheiten).
-"""
+"""EÜR: manuelle Rechnungen erst bezahlt, andere Quellen wie bisher."""
 import aiosqlite
 import pytest
 
@@ -20,7 +15,8 @@ async def _db(with_order_snapshot: bool) -> aiosqlite.Connection:
         CREATE TABLE vendor (id TEXT PRIMARY KEY, biz_share REAL);
         CREATE TABLE belegtransaktion (
           id TEXT PRIMARY KEY, type TEXT, vendor_id TEXT, date TEXT,
-          netto REAL, source TEXT, external_id TEXT, is_cancelled INTEGER DEFAULT 0
+          netto REAL, source TEXT, external_id TEXT, is_cancelled INTEGER DEFAULT 0,
+          payment_status TEXT DEFAULT 'open', bezahlt_am TEXT, realisiert_am TEXT
         );
         """
     )
@@ -63,9 +59,9 @@ async def test_income_basis_nur_realisierte_mit_order_snapshot():
         res = await _period_profit_inputs(db, WINDOW)
     finally:
         await db.close()
-    # completed-WC (1000) + manual (200) + vision-ohne-external_id (150); processing-WC,
-    # Vision-EK und Storno raus.
-    assert res['einnahmen_netto'] == 1350.0
+    # completed-WC (1000) + Vision ohne external_id (150).
+    # Offene manuelle Rechnung, processing-WC, Vision-EK und Storno zählen nicht.
+    assert res['einnahmen_netto'] == 1150.0
     assert res['betriebsausgaben'] == 100.0
 
 
@@ -78,6 +74,6 @@ async def test_income_basis_ohne_order_snapshot_faellt_auf_alle_wc_zurueck():
         res = await _period_profit_inputs(db, WINDOW)
     finally:
         await db.close()
-    # 1000 + 500 (proc zaehlt mangels Snapshot) + 200 + 150 (vision-ohne-id); Vision-EK (300)
-    # + Storno raus.
-    assert res['einnahmen_netto'] == 1850.0
+    # 1000 + 500 (processing zählt mangels Snapshot) + 150 (Vision ohne ID).
+    # Offene manuelle Rechnung, Vision-EK und Storno zählen nicht.
+    assert res['einnahmen_netto'] == 1650.0

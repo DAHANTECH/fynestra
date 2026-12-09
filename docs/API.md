@@ -22,7 +22,7 @@ API nutzt, läuft auf demselben Rechner.
 | Daten | Weg | Wirkung im Cockpit |
 |---|---|---|
 | Bankumsätze | CSV-Import mit Vorschau (unten) | Kontostand, Ein- und Ausgänge je Monat |
-| Ausgangsrechnungen | `POST /api/invoices` oder Seite „Rechnungen“ | Umsatz (zählt wie in UStVA und EÜR) |
+| Ausgangsrechnungen | `POST /api/invoices` oder Seite „Rechnungen“ | Umsatz; EÜR erst bei Zahlung |
 | Kunden | `POST /api/customers`, `POST /api/customers/import-csv` | Kundenliste, Rechnungsempfänger |
 | Fixkosten (Firma, privat) | `POST /api/breakeven/firm-costs/import/preview` und `/commit`, ebenso `priv-costs` | Fixkosten, Break-even |
 | Fahrten und Tankbuchungen | `POST /api/fahrten/import/{fahrten|tankbuchungen}/vorschau`, dann ohne `/vorschau` | Fahrtenbuch, Kilometerpauschale |
@@ -30,6 +30,15 @@ API nutzt, läuft auf demselben Rechner.
 
 Die Seite **Daten importieren** in der App (`/import`) zeigt dieselben Formate mit
 Beispieldateien zum Herunterladen.
+
+## Ausgangsrechnungen
+
+Mit `PATCH /api/invoices/{invoice_id}/payment-status` und
+`{"status": "paid", "paid_on": "2026-01-05"}` wird eine Rechnung mit Zahlungsdatum
+als bezahlt markiert. `paid_on` ist optional (Standard: heute), muss JJJJ-MM-TT
+entsprechen und darf nicht in der Zukunft liegen. Jeder andere Zahlstatus leert
+das Zahlungsdatum. In der EÜR zählen manuelle Rechnungen erst bei Zahlung und im
+Zeitraum des Zahlungsdatums. Die UStVA bleibt beim Rechnungsdatum.
 
 ## Bankumsätze
 
@@ -56,7 +65,7 @@ Datum;Betrag;Gegenpartei;Verwendungszweck
   und englische (`1,234.56`) Schreibweise werden erkannt. Statt einer Betragsspalte gehen
   auch zwei Spalten `Eingang` und `Ausgang` (oder `Haben`/`Soll`, `Credit`/`Debit`), statt
   Vorzeichen eine Kennzeichenspalte `Soll/Haben` (`S`/`H`).
-- Abgelehnt statt geraten: Fremdwährungen, mehrdeutige Beträge wie `1,234`, falsch gruppierte
+- Abgelehnt statt geraten: Fremdwährungen, mehrdeutige Beträge wie `1,234` oder `1.234`, falsch gruppierte
   Zahlen und Dateien mit Kategorie-Spalte, aber ohne einen einzigen Ausgang (Beträge ohne
   Vorzeichen).
 - Exporte vieler Banken passen direkt, weil gängige Spaltennamen erkannt werden
@@ -121,3 +130,55 @@ Erst `.../vorschau` (schreibt nichts), dann derselbe Pfad ohne `/vorschau`. Tank
 
 Eine Schnittstelle für KI-Agenten über MCP gibt es noch nicht; ein Agent kann die REST-API
 direkt nutzen und sich die Endpunkte aus `openapi.json` holen.
+
+## Ausgabebelege importieren
+
+`POST /api/expenses/import` liest Eingangsrechnungen als Multipart-Datei `file`.
+Standardmäßig wird nur geprüft. Mit `?commit=true` werden neue gültige Belege und nötige
+Lieferanten gemeinsam in einer Transaktion gespeichert. Fehlerhafte Zeilen blockieren die
+übrigen nicht; vorhandene Lieferantenstammdaten bleiben unverändert.
+
+Die CSV darf höchstens 5 MB groß sein (sonst HTTP 413). Unterstützt werden Semikolon,
+Komma oder Tabulator und UTF-8 mit/ohne BOM, ersatzweise Windows-1252.
+
+| Spalte | Inhalt |
+| --- | --- |
+| Datum | Pflicht, TT.MM.JJJJ, TT.MM.JJ oder JJJJ-MM-TT, Jahr 2000 bis 2100 |
+| Lieferant | Pflicht; Abgleich ohne Groß-/Kleinschreibung und mit vereinheitlichten Leerzeichen |
+| Rechnungsnummer | Pflicht |
+| Brutto | Pflicht, positiver Euro-Betrag, höchstens zwei Nachkommastellen |
+| USt-Satz | Pflicht, nur 0, 7 oder 19; auch `19%` oder `19,0` |
+| Netto | Optional, höchstens 1 Cent Abweichung vom aus Brutto berechneten Netto |
+| Beschreibung | Optional |
+| Land | Optional, zweistelliger Ländercode; leeres Feld bedeutet DE |
+| Währung | Optional, nur EUR oder €; Fremdwährung wird abgelehnt |
+
+Aliasse wie Belegdatum, Rechnungsdatum, Kreditor, Belegnummer, Betrag brutto und
+Steuersatz werden erkannt. Beträge wie `1.234,56` oder `1,234.56` sind zulässig;
+mehrdeutige Beträge wie `1,234` oder `1.234` werden abgelehnt.
+
+Fehlt die Land-Spalte, gilt das Land des vorhandenen Lieferanten, sonst DE für einen
+neuen Lieferanten. Ein leerer Länderwert im Lieferantenstamm gilt als DE. Bei abweichendem
+CSV-Land ist die Zeile fehlerhaft: `Land weicht vom Lieferanten ab (CSV X, Lieferant Y)`.
+
+Vorsteuer (Kz66) zählt nur bei deutschem Lieferantenland und deutschem Satz 7 oder 19 Prozent,
+unter den bestehenden Regeln für betrieblichen Anteil und Kategorie. Ausland und Satz 0
+führen zu keiner deutschen Vorsteuer. Die EÜR berücksichtigt wie bisher Netto multipliziert
+mit dem betrieblichen Anteil des Lieferanten. Neue Lieferanten haben den Anteil 1, sind
+manuell, einmalig und mit Planpreis 0 angelegt; die Fixkostenplanung bleibt unverändert.
+
+```bash
+# Prüfen, ohne Daten zu speichern
+curl -F 'file=@ausgabebelege.csv' 'http://localhost:8000/api/expenses/import'
+
+# Neue gültige Zeilen übernehmen; dieselbe Datei wird erneut geprüft
+curl -F 'file=@ausgabebelege.csv' 'http://localhost:8000/api/expenses/import?commit=true'
+```
+
+Die Antwort enthält `rows` mit `row_no`, `status` (`neu`, `schon vorhanden`, `fehlerhaft`)
+und `reason`, dazu `row_count`, `new_count`, `duplicate_count`, `error_count`,
+`inserted_count` und `totals` (Netto, Brutto, gebuchte USt der neuen gültigen Zeilen).
+`ust_amount` enthält auch ausgewiesene ausländische USt und ist deshalb keine Kz66-Summe.
+Dubletten werden über normalisierten Lieferantennamen, Rechnungsnummer, Datum und Brutto
+innerhalb der Datei und gegen vorhandene `imp-`-Schlüssel erkannt. Nach der Übernahme bleibt
+`status` für die gerade importierten Zeilen `neu`; `inserted_count` bestätigt die Speicherung.

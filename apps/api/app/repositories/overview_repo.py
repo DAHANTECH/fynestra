@@ -45,7 +45,8 @@ async def _fetch_plan_metrics(db: aiosqlite.Connection) -> List[MetricResult]:
     """Vendor-basierte Planwerte. Unabhaengig vom Jahr."""
     async with db.execute("""
         SELECT
-            COUNT(CASE WHEN v.status = 'active'    THEN 1 END) AS active_count,
+            COUNT(CASE WHEN v.status = 'active'
+                        AND NOT (v.rhythm = 'onetime' AND v.price_netto = 0) THEN 1 END) AS active_count,
             COUNT(CASE WHEN v.status = 'cancelled' THEN 1 END) AS cancelled_count,
             COUNT(CASE WHEN v.status = 'paused'    THEN 1 END) AS paused_count,
             ROUND(SUM(

@@ -126,11 +126,12 @@ def live_zeitraum_window(zeitraum: str) -> Tuple[Zeitraum, Tuple[str, str]]:
 
 
 async def _period_profit_inputs(db: aiosqlite.Connection, window: Tuple[str, str]) -> Dict[str, float]:
-    # EUeR-Einnahmenbasis = REALISIERTE Ausgangsumsaetze, dieselbe Realisierungsregel wie die
-    # UVA-Ausgangsseite (income_realisierungs_filter): WooCommerce nur completed+bezahlt, keine
-    # Vision-EK-Scans. So divergiert die Gewinn-/ESt-Schaetzung nicht von der Kz81-Bemessung.
-    # Der Filter wirkt nur im income-Zweig; betriebliche Ausgaben bleiben unberuehrt.
+    # Manuelle Einnahmen zählen nur bezahlt und im Zeitraum ihres Zuflusses.
+    # Für alle anderen Quellen und für Ausgaben bleibt das Rechnungsdatum maßgeblich.
     realisiert = income_realisierungs_filter(await _has_order_snapshot(db))
+    realisiert += " AND (COALESCE(b.source, '') <> 'manual' OR b.payment_status = 'paid')"
+    zuflussdatum = """CASE WHEN b.type = 'income' AND b.source = 'manual'
+        THEN COALESCE(b.bezahlt_am, date(b.realisiert_am), b.date) ELSE b.date END"""
     async with db.execute(
         f"""
         SELECT
@@ -139,8 +140,8 @@ async def _period_profit_inputs(db: aiosqlite.Connection, window: Tuple[str, str
         FROM belegtransaktion b
         LEFT JOIN vendor v ON v.id = b.vendor_id
         WHERE COALESCE(b.is_cancelled, 0) = 0
-          AND b.date >= ?
-          AND b.date < ?
+          AND ({zuflussdatum}) >= ?
+          AND ({zuflussdatum}) < ?
         """,
         window,
     ) as cur:

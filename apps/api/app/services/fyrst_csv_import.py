@@ -424,9 +424,9 @@ def _parse_bank_amount(value: str) -> tuple[Optional[float], Optional[str]]:
         raw = raw[1:]
         if raw.startswith('-'):
             return None, f'Betrag nicht lesbar: {value}'
-    if re.fullmatch(r'-?\d{1,3}(,\d{3})+', raw):
-        # "1,234" ist englisch 1234 oder deutsch 1,234: nicht raten.
-        return None, f'Betrag mehrdeutig (Tausender- oder Dezimalkomma?): {value}'
+    if re.fullmatch(r'-?\d{1,3}(,\d{3})+', raw) or re.fullmatch(r'-?\d{1,3}\.\d{3}', raw):
+        # "1,234" und "1.234" können Tausendergruppen oder Dezimalbeträge sein: nicht raten.
+        return None, f'Betrag mehrdeutig (Tausender- oder Dezimaltrennzeichen?): {value}'
     # Nur eindeutige Schreibweisen, Tausendergruppen positionsgenau; "12.34,56" wird nicht geraten.
     if re.fullmatch(r'-?\d{1,3}(\.\d{3})+(,\d+)?', raw):          # deutsch gruppiert
         raw = raw.replace('.', '').replace(',', '.')

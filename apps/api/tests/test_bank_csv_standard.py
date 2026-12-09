@@ -79,7 +79,7 @@ def test_fehlende_pflichtspalten(text):
         _parse(text)
 
 
-@pytest.mark.parametrize('raw,expected', [('1.234', 1234), ('-1.234.567', 1234567), ('1234.56', 1234.56),
+@pytest.mark.parametrize('raw,expected', [('1.234,56', 1234.56), ('-1.234.567', 1234567), ('1234.56', 1234.56),
                                          ('€ + 12,50', 12.5), ('1,234.56', 1234.56)])
 def test_betragsvarianten(raw, expected):
     row = _parse(f'Datum;Betrag\n01.03.2026;{raw}').rows[0]
@@ -326,7 +326,7 @@ def test_fyrst_gegenpartei_mit_komma():
 
 @pytest.mark.parametrize('roh,erwartet', [
     ('1.234,56', 1234.56), ('1,234.56', 1234.56), ('1.234.567,8', 1234567.8), ('12,5', 12.5),
-    ('12.5', 12.5), ('1.234', 1234.0), ('-0,99', -0.99), ('100', 100.0),
+    ('12.5', 12.5), ('-0,99', -0.99), ('100', 100.0),
 ])
 def test_eindeutige_betraege(roh, erwartet):
     assert _parse_bank_amount(roh) == (erwartet, None)
@@ -342,3 +342,11 @@ def test_minus_mit_soll_ist_ausgang_minus_mit_haben_ist_fehler():
     rows = _parse('Datum;Betrag;Soll/Haben\n01.03.2026;-12,50;S\n02.03.2026;-5,00;H\n').rows
     assert (rows[0].is_valid, rows[0].direction, rows[0].amount) == (True, 'outflow', 12.5)
     assert not rows[1].is_valid
+
+
+@pytest.mark.parametrize('roh', ['1.234', '-12.345', '+123.456', '1,234', '€ + 1.234 EUR'])
+def test_mehrdeutige_beträge_mit_drei_nachkommastellen(roh):
+    betrag, fehler = _parse_bank_amount(roh)
+    assert betrag is None and fehler.startswith('Betrag mehrdeutig')
+    row = _parse(f'Datum;Betrag\n01.03.2026;{roh}').rows[0]
+    assert not row.is_valid and row.import_key is None

@@ -1012,6 +1012,7 @@ async def _setup_db() -> aiosqlite.Connection:
           billing_land TEXT,
           payment_status TEXT NOT NULL DEFAULT 'unknown',
           realisiert_am TEXT,
+          bezahlt_am TEXT,
           description TEXT,
           notes TEXT,
           -- Migration 100: der Sync liest und schreibt die Bemessungsbasis in jedem

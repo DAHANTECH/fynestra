@@ -159,17 +159,25 @@ const invoicePreviewActionStyle: CSSProperties = {
 
 function StatusSelect({ invoiceId, currentStatus }: { invoiceId: string; currentStatus: string }) {
   const updateMut = useUpdatePaymentStatus()
+  const [confirmPaid, setConfirmPaid] = useState(false)
+  const [paidOn, setPaidOn] = useState('')
+  const today = new Date().toLocaleDateString('sv-SE')
   const busy = updateMut.isPending
   const hasError = updateMut.isError
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const newStatus = e.target.value
     if (newStatus === currentStatus) return
+    if (newStatus === 'paid') {
+      setPaidOn(today)
+      setConfirmPaid(true)
+      return
+    }
     updateMut.mutate({ invoiceId, status: newStatus })
   }
 
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       <select
         value={currentStatus}
         onChange={handleChange}
@@ -201,7 +209,43 @@ function StatusSelect({ invoiceId, currentStatus }: { invoiceId: string; current
           !
         </span>
       )}
-    </span>
+      {confirmPaid && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1000, padding: 16, background: 'var(--color-overlay-scrim)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rechnung als bezahlt markieren"
+            onKeyDown={e => { if (e.key === 'Escape' && !busy) setConfirmPaid(false) }}
+            onSubmit={e => {
+              e.preventDefault()
+              updateMut.mutate({ invoiceId, status: 'paid', paid_on: paidOn }, {
+                onSuccess: () => setConfirmPaid(false),
+              })
+            }}
+            style={{ padding: 24, maxWidth: '100%', textAlign: 'left', color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-card)' }}
+          >
+            <label style={{ display: 'block', marginBottom: 16 }}>
+              Bezahlt am
+              <input
+                type="date"
+                autoFocus
+                required
+                max={today}
+                value={paidOn}
+                onChange={e => setPaidOn(e.target.value)}
+                disabled={busy}
+                style={{ display: 'block', marginTop: 8, padding: 8, color: 'var(--color-text-primary)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)' }}
+              />
+            </label>
+            {hasError && <p role="alert">Zahlungsdatum konnte nicht gespeichert werden. Bitte prüfen und erneut versuchen.</p>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" style={invoicePreviewActionStyle} disabled={busy} onClick={() => setConfirmPaid(false)}>Abbrechen</button>
+              <button type="submit" style={invoicePreviewActionStyle} disabled={busy}>Als bezahlt markieren</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -645,7 +689,9 @@ export function InvoiceList() {
                   {inv.customer_name}
                   {inv.description && <span style={{ fontSize: 11, color: 'var(--color-text-muted)', display: 'block' }}>{inv.description}</span>}
                 </div>
-                <div style={{ padding: '6px 12px', fontSize: 12, color: 'var(--color-text-muted)' }}>{fmtDate(inv.date)}</div>
+                <div style={{ padding: '6px 12px', fontSize: 12, color: 'var(--color-text-muted)' }}>{fmtDate(inv.date)}
+                  {inv.bezahlt_am && <span style={{ display: 'block', marginTop: 2, fontSize: 11 }}>Bezahlt am {fmtDate(inv.bezahlt_am)}</span>}
+                </div>
                 <div style={{ padding: '6px 12px', textAlign: 'right' }}>
                   {inv.is_cancelled ? (
                     <span style={{ color: 'var(--color-danger)', fontSize: 11, fontWeight: 700 }}>Storniert</span>

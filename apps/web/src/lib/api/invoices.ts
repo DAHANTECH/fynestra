@@ -25,6 +25,7 @@ export interface InvoiceRow {
   ust_amount: number
   ust_rate: number
   payment_status: 'paid' | 'open' | 'overdue' | 'unknown'
+  bezahlt_am?: string | null
   description: string | null
   notes: string | null
   is_cancelled: boolean
@@ -202,10 +203,11 @@ export function useUpdateInvoice() {
 export function useUpdatePaymentStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ invoiceId, status }: { invoiceId: string; status: string }) =>
-      apiClient.patch<InvoiceRow>(`/invoices/${invoiceId}/payment-status`, { status }),
+    mutationFn: ({ invoiceId, status, paid_on }: { invoiceId: string; status: string; paid_on?: string }) =>
+      apiClient.patch<InvoiceRow>(`/invoices/${invoiceId}/payment-status`, { status, paid_on }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['invoices'] })
+      qc.invalidateQueries({ queryKey: ['steuerpaket-preview'] })
     },
   })
 }

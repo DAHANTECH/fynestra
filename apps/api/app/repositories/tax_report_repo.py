@@ -201,8 +201,8 @@ async def fetch_tax_classification(db: aiosqlite.Connection,
 # Der Vorsteuerabzug folgt dem Rechnungsdatum, nicht dem Zahlungsdatum.
 # Beide Importquellen können unterschiedliche Belege enthalten; keine ersetzt die andere.
 # Geparste und manuelle Werte ohne Belegautorität werden gesondert als unbestimmt gezählt.
-VORSTEUER_BELEG_QUELLEN = ('lexoffice', 'datev_import')
-_VORSTEUER_QUELLE_SQL = "b.source IN ('lexoffice', 'datev_import')"
+VORSTEUER_BELEG_QUELLEN = ('lexoffice', 'datev_import', 'beleg_import')
+_VORSTEUER_QUELLE_SQL = "b.source IN ('lexoffice', 'datev_import', 'beleg_import')"
 
 
 def _ist_vorsteuer_quelle(source: object) -> bool:

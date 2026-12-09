@@ -184,7 +184,7 @@ type ChartThemePayload = {
   chartPoint: string
 }
 
-const CHART_BASE = '/tools/finanz-cockpit-beispiel'
+const CHART_BASE = `${import.meta.env.BASE_URL}tools/finanz-cockpit-beispiel`
 const LAYOUT_STORAGE_KEY = 'fynestra-finanzcockpit-live-layout'
 const HIDDEN_STORAGE_KEY = 'fynestra-finanzcockpit-hidden-tiles'
 const SAVED_LAYOUTS_STORAGE_KEY = 'fynestra-finanzcockpit-saved-layouts'

@@ -1,8 +1,9 @@
 import re
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 import aiosqlite
 
@@ -68,6 +69,7 @@ class InvoiceRowOut(BaseModel):
     ust_amount: float
     ust_rate: float
     payment_status: str
+    bezahlt_am: Optional[str] = None
     description: Optional[str] = None
     notes: Optional[str] = None
     is_cancelled: bool = False
@@ -84,6 +86,22 @@ class NextNumberOut(BaseModel):
 
 class PaymentStatusBody(BaseModel):
     status: str = Field(..., description='open | paid | overdue | unknown')
+    paid_on: Optional[str] = None
+
+    @field_validator('paid_on')
+    @classmethod
+    def validate_paid_on(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}', value):
+            raise ValueError('Zahlungsdatum muss das Format JJJJ-MM-TT haben.')
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            raise ValueError('Ungültiges Zahlungsdatum.') from None
+        if parsed > date.today():
+            raise ValueError('Zahlungsdatum darf nicht in der Zukunft liegen.')
+        return value
 
 
 class CancelInvoiceBody(BaseModel):
@@ -478,7 +496,7 @@ async def update_invoice_payment_status(
     if body.status not in _ALLOWED_STATUSES:
         raise HTTPException(status_code=422, detail=f'Ungueltiger Status. Erlaubt: {sorted(_ALLOWED_STATUSES)}')
     try:
-        found = await update_payment_status(db, invoice_id, body.status)
+        found = await update_payment_status(db, invoice_id, body.status, body.paid_on)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not found:

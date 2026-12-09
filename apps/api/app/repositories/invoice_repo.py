@@ -6,7 +6,7 @@ Positions: belegtransaktion_position JOIN.
 Invoice-Nr: MAX-Suche + Vorschlag (kein harter Sequence-Constraint).
 """
 import aiosqlite
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 import uuid
 
@@ -44,6 +44,7 @@ class InvoiceRow:
     notes: Optional[str]
     is_cancelled: bool
     created_at: str
+    bezahlt_am: Optional[str] = field(default=None, kw_only=True)
 
 
 @dataclass
@@ -112,6 +113,7 @@ _LIST_SQL = """
         COALESCE(bt.ust_amount, 0.0) AS ust_amount,
         COALESCE(bt.ust_rate, 0.0)   AS ust_rate,
         bt.payment_status,
+        bt.bezahlt_am,
         bt.description,
         bt.notes,
         COALESCE(bt.is_cancelled, 0) AS is_cancelled,
@@ -149,6 +151,7 @@ def _map_row(r) -> InvoiceRow:
         ust_amount=float(r['ust_amount']),
         ust_rate=float(r['ust_rate']),
         payment_status=str(r['payment_status']),
+        bezahlt_am=r['bezahlt_am'],
         description=r['description'],
         notes=r['notes'],
         is_cancelled=bool(r['is_cancelled']),
@@ -515,6 +518,7 @@ async def update_payment_status(
     db: aiosqlite.Connection,
     invoice_id: str,
     status: str,
+    paid_on: Optional[str] = None,
 ) -> bool:
     """Setzt payment_status für eine manuelle Ausgangsrechnung. Gibt True zurück wenn gefunden.
 
@@ -530,6 +534,8 @@ async def update_payment_status(
         """
         UPDATE belegtransaktion
            SET payment_status = :status,
+               bezahlt_am = CASE WHEN :status = 'paid'
+                  THEN COALESCE(:paid_on, date('now')) ELSE NULL END,
                realisiert_am = CASE
                   WHEN :status = 'paid' THEN COALESCE(realisiert_am, datetime('now'))
                   ELSE realisiert_am
@@ -539,7 +545,7 @@ async def update_payment_status(
            AND source = 'manual'
            AND is_cancelled = 0
         """,
-        {'status': status, 'id': invoice_id},
+        {'status': status, 'id': invoice_id, 'paid_on': paid_on},
     ) as cur:
         updated = cur.rowcount
     await db.commit()

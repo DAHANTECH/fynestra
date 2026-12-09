@@ -13,6 +13,7 @@ if (![apiValue, webValue].every(value => /^[1-9][0-9]{3,4}$/.test(value)) || ![a
 }
 
 export default defineConfig({
+  base: process.env.VITE_BASE ?? '/',
   // Worktrees können node_modules teilen, ihren Prüf-Cache aber nicht.
   cacheDir: '.vite-cache',
   plugins: [react()],
