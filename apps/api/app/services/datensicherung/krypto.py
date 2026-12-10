@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import os
 import struct
+import unicodedata
 from typing import BinaryIO
 
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
@@ -28,8 +29,11 @@ class PasswortFehler(ValueError):
 
 
 def _ableiten(passwort: str, salt: bytes, log2N: int, r: int, p: int) -> bytes:
-    if not (14 <= log2N <= 20 and 1 <= r <= 16 and 1 <= p <= 4):
+    if not (14 <= log2N <= 18 and 1 <= r <= 8 and 1 <= p <= 2):
         raise EntschluesselungsFehler('Ungültige scrypt-Parameter.')
+    passwort = unicodedata.normalize('NFC', passwort)
+    if not passwort.strip():
+        raise PasswortFehler('Das Passwort darf nicht nur aus Leerraum bestehen.')
     return Scrypt(salt=salt, length=32, n=2 ** log2N, r=r, p=p).derive(passwort.encode('utf-8'))
 
 
@@ -80,6 +84,7 @@ def verschluesseln(quelle: BinaryIO, ziel: BinaryIO, schluessel: bytes | None = 
         raise ValueError('Genau eines von Schlüssel und Passwort angeben.')
     prefix = os.urandom(8)
     if passwort is not None:
+        passwort = unicodedata.normalize('NFC', passwort)
         if len(passwort) < 12:
             raise PasswortFehler('Das Passwort muss mindestens 12 Zeichen lang sein.')
         parameter = KDF_PARAMETER if kdf_parameter is None else kdf_parameter

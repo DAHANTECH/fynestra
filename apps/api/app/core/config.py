@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     fynestra_backup_remote_dir: str | None = None
     fynestra_backup_key: str = ''
     fynestra_backup_upload_max_mb: int = 4096
+    fynestra_backup_unpack_max_mb: int = 20480
     fynestra_backup_keep_daily: int = 30
     fynestra_backup_keep_monthly: int = 12
 

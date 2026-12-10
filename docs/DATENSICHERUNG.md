@@ -7,6 +7,11 @@ Es werden keine neuen Python-Abhängigkeiten benötigt.
 
 ## Sicherung in der App
 
+**Die API hat keine Anmeldung. Jeder lokale Prozess kann eine Wiederherstellung
+vormerken. Deshalb nur auf dem eigenen Rechner betreiben und nicht öffentlich
+erreichbar machen.** Die Herkunftsprüfung erlaubt lokale Adressen; sie ersetzt
+keine Anmeldung.
+
 Die API für einen Knopf „Sicherung herunterladen“ ist vorhanden; die Anbindung eines
 Knopfs in der Oberfläche gehört nicht zu dieser Backend-Erweiterung. Der Ablauf:
 ein Passwort mit mindestens 12 Zeichen wählen und die heruntergeladene `.fbk`-Datei
@@ -20,7 +25,10 @@ Datenunterordner `.wiederherstellung/`. Der Bericht nennt Erstellungszeit, Umgeb
 Commit, Schema sowie Datei-, Tabellen- und Zeilenzahlen der Hauptdatenbank. Nur ein
 erfolgreich geprüfter Stand kann ausdrücklich vorgemerkt werden. Eine fremde Umgebung
 oder ein abweichender Hauptdatenbankpfad benötigt zusätzlich
-`andere_umgebung_erlauben: true`. Die Vormerkung verändert keine Live-Daten.
+`andere_umgebung_erlauben: true`. Diese Erlaubnis wird gespeichert; beim Start
+wird die Umgebung erneut geprüft. Eine Schema-Version oberhalb der höchsten
+Migration im Code erfordert beim Vormerken zusätzlich `neueres_schema_erlauben: true`
+(Standard `false`). Die Vormerkung verändert keine Live-Daten.
 
 **Der Ersatz erfolgt beim nächsten Start der App, vor dem Öffnen der Datenbank.**
 Dabei werden Manifest und Daten vollständig erneut geprüft. Die bisherigen Daten
@@ -30,7 +38,8 @@ damit funktioniert der Ersatz auch auf einem eingehängten Docker-Volume. Bei ei
 abfangbaren Fehler werden die Verschiebungen zurückgerollt und
 `.wiederherstellung/FEHLGESCHLAGEN.json` meldet den Fehler. Ein harter Prozessabbruch
 (SIGKILL, Stromausfall) ist davon nicht abgedeckt. Bei einem zusätzlich fehlgeschlagenen
-Rückrollen müssen die erhaltenen Altstände geprüft werden.
+Rückrollen wird der App-Start mit einer Fehlermeldung abgebrochen, die den
+Altordner nennt. Die erhaltenen Altstände müssen vor einem weiteren Start geprüft werden.
 
 Die Vormerkung lässt sich vor dem Neustart verwerfen. Ein neuer Upload ist erst danach
 zulässig. Frühere Altstände werden nicht automatisch gelöscht. `.wiederherstellung`
@@ -39,9 +48,16 @@ Sicherungen und deren Manifest ausgeschlossen.
 
 Endpunkte stehen in [API.md](API.md#datensicherung). Es läuft höchstens eine
 Sicherungsoperation je API-Prozess gleichzeitig. Exporte liegen bis zum Ausliefern
-in einem privaten temporären Ordner und werden danach entfernt.
+in einem privaten temporären Ordner und werden danach entfernt. Vor Export und
+Einspielprüfung werden eigene, markierte Exportreste älter als eine Stunde
+bereinigt; laufende, gesperrte Exporte bleiben erhalten. Die Statusabfrage
+bleibt auch während einer Sicherungsoperation verfügbar.
 `FYNESTRA_BACKUP_WORK_DIR` legt das Elternverzeichnis fest;
 `FYNESTRA_BACKUP_UPLOAD_MAX_MB` begrenzt Uploads, Standard 4096 MiB.
+`FYNESTRA_BACKUP_UNPACK_MAX_MB` begrenzt die entpackte Gesamtgröße auf standardmäßig
+20480 MiB. Vor dem Entpacken muss freier Speicher für die Summe aller
+Archivmitgliedsgrößen zuzüglich 10 Prozent Reserve vorhanden sein.
+Der Datenordner muss bereits existieren, bevor ein Arbeitsbereich angelegt wird.
 
 ## Einrichtung
 
@@ -289,12 +305,15 @@ AES-256-GCM und dieselben Blockdatensätze, Nonces und Endkennungen, aber einen
 | 25 | 16 | Zufälliges Salt |
 | 41 | 8 | Erste acht Byte SHA-256 des abgeleiteten Schlüssels |
 
+Das Passwort wird vor der Ableitung in Unicode NFC normalisiert und dann als
+UTF-8 kodiert. NFC und NFD derselben Zeichenkette öffnen dieselbe Datei.
+Ein Passwort aus nur Leerraum wird abgelehnt.
 scrypt leitet aus dem UTF-8-Passwort einen 32-Byte-Schlüssel ab (N=2^17, r=8, p=1).
-Beim Lesen gelten log2(N) von 14 bis 20, r von 1 bis 16 und p von 1 bis 4;
+Beim Lesen gelten log2(N) von 14 bis 18, r von 1 bis 8 und p von 1 bis 2;
 andere Parameter oder KDF-Kennungen werden vor der Ableitung abgelehnt.
 Ein abweichender Fingerabdruck meldet „falsches Passwort“, bevor Klartext entsteht.
 Die AAD jedes Blocks sind der **vollständige 49-Byte-Kopf**, die vier Byte Blocknummer
-und das eine Byte Endkennung. Mindestlänge beim Verschlüsseln: 12 Zeichen.
+und das eine Byte Endkennung. Mindestlänge beim Verschlüsseln: 12 Zeichen nach NFC-Normalisierung.
 
 ## Betrieb und Grenzen
 

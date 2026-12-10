@@ -229,7 +229,15 @@ def entpacken(archiv: Path, ziel: Path) -> None:
     ziel.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tarfile.open(archiv, 'r:gz') as tar:
         gesehen = set()
-        for info in tar.getmembers():
+        gesamt = 0
+        from app.core.config import settings
+        maximum = settings.fynestra_backup_unpack_max_mb * 1024 * 1024
+        for info in tar:
+            if info.size < 0:
+                raise ValueError('Archiv enthält eine negative Mitgliedsgröße.')
+            gesamt += info.size
+            if gesamt > maximum:
+                raise ValueError('Entpackte Gesamtgröße überschreitet die erlaubte Grenze.')
             name = info.name.rstrip('/') if info.isdir() else info.name
             rel = relativer_pfad(name)
             if not (name == 'MANIFEST.json' and info.isfile()
@@ -245,6 +253,8 @@ def entpacken(archiv: Path, ziel: Path) -> None:
                 raise ValueError('Archivpfad verlässt den Prüfort.')
             if pfad.exists():
                 raise ValueError('Archiv würde eine vorhandene Datei überschreiben.')
+        if shutil.disk_usage(ziel).free < (gesamt * 11 + 9) // 10:
+            raise ValueError('Nicht genügend freier Speicher zum Entpacken (einschließlich 10 Prozent Reserve).')
         # Modus und Eigentümer niemals aus einem fremden Archiv übernehmen.
         for info in tar.getmembers():
             info.mode = 0o700 if info.isdir() else 0o600

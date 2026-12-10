@@ -1,4 +1,5 @@
 """Lokale Sicherungs-API mit Origin-Prüfung und exklusiven Operationen."""
+import logging
 from threading import Lock
 from urllib.parse import urlsplit
 
@@ -35,6 +36,9 @@ async def _schutz(request: Request):
     if request.method == 'POST' and request.url.path != '/api/datensicherung/einspielen':
         if request.headers.get('content-type', '').split(';')[0].strip().lower() != 'application/json':
             raise HTTPException(415, 'Content-Type application/json ist erforderlich.')
+    if request.method == 'GET':
+        yield
+        return
     if not sperre.acquire(blocking=False):
         raise HTTPException(409, 'Eine Sicherungsoperation läuft bereits.')
     try:
@@ -63,7 +67,8 @@ async def _arbeit(funktion, *args):
         raise HTTPException(422, str(fehler)) from None
     except ValueError:
         raise HTTPException(422, 'Vorgang nicht möglich: Sicherung, Prüfbericht und Umgebung prüfen; eine Vormerkung zuerst verwerfen.') from None
-    except Exception:
+    except Exception as fehler:
+        logging.getLogger(__name__).error('Datensicherung: %s', type(fehler).__name__)
         raise HTTPException(500, 'Datensicherung fehlgeschlagen.') from None
 
 
@@ -120,6 +125,9 @@ async def einspielen(request: Request):
         if fehler.status_code == 400:
             raise HTTPException(422, 'Ungültiges Multipart-Formular.') from None
         raise
+    except Exception as fehler:
+        logging.getLogger(__name__).error('Datensicherung: %s', type(fehler).__name__)
+        raise HTTPException(500, 'Datensicherung fehlgeschlagen.') from None
     finally:
         request._receive = receive
 
@@ -133,9 +141,10 @@ async def status():
 async def vormerken(request: Request):
     inhalt = await _json(request)
     erlauben = inhalt.get('andere_umgebung_erlauben', False)
-    if inhalt.get('bestaetigen') is not True or type(erlauben) is not bool:
-        raise HTTPException(422, 'bestaetigen: true und eine boolesche Umgebungserlaubnis sind erforderlich.')
-    return await _arbeit(app_ablauf.vormerken, erlauben)
+    schema_erlauben = inhalt.get('neueres_schema_erlauben', False)
+    if inhalt.get('bestaetigen') is not True or type(erlauben) is not bool or type(schema_erlauben) is not bool:
+        raise HTTPException(422, 'bestaetigen: true und boolesche Erlaubnisse sind erforderlich.')
+    return await _arbeit(app_ablauf.vormerken, erlauben, schema_erlauben)
 
 
 @router.post('/verwerfen')

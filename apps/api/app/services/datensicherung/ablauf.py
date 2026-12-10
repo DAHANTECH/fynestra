@@ -78,8 +78,8 @@ def aufraeumen(entfernt: EntferntesZiel, ziel: str | None, taeglich=30, monatlic
 ARBEITSPRAEFIX = '.fynestra-datensicherung-'
 
 
-def _verwaiste_entfernen(basis: Path) -> None:
-    for pfad in basis.glob(ARBEITSPRAEFIX + '*'):
+def _verwaiste_entfernen(basis: Path, praefix=ARBEITSPRAEFIX) -> None:
+    for pfad in basis.glob(praefix + '*'):
         try:
             info = pfad.lstat()
             if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()

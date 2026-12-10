@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import fcntl
 import logging
 import os
 from pathlib import Path
@@ -12,6 +13,16 @@ import tempfile
 
 from app.core.config import settings
 from . import ablauf, archiv, krypto
+
+
+EXPORTPRAEFIX = '.fynestra-export-'
+_exportmarken = {}
+
+
+def _exportreste_entfernen(basis=None):
+    basis = basis if basis is not None else settings.fynestra_backup_work_dir
+    ablauf._verwaiste_entfernen(
+        Path(basis) if basis is not None else Path(tempfile.gettempdir()), EXPORTPRAEFIX)
 
 
 def _bereich(data_dir=None) -> Path:
@@ -59,15 +70,27 @@ def export_aufraeumen(pfad: Path) -> None:
     pfad = Path(pfad)
     if pfad.is_symlink() or not pfad.name.startswith('.fynestra-export-'):
         raise ValueError('Kein Exportarbeitsordner.')
-    shutil.rmtree(pfad)
+    try:
+        shutil.rmtree(pfad)
+    finally:
+        marke = _exportmarken.pop(pfad, None)
+        if marke is not None:
+            marke.close()
 
 
 def exportieren(passwort: str, arbeitsordner=None) -> tuple[Path, str]:
     basis = arbeitsordner if arbeitsordner is not None else settings.fynestra_backup_work_dir
     if basis is not None:
         archiv.getrennte_pfade(settings.data_dir, Path(basis))
-    arbeit = Path(tempfile.mkdtemp(prefix='.fynestra-export-', dir=basis))
+    _exportreste_entfernen(basis)
+    arbeit = Path(tempfile.mkdtemp(prefix=EXPORTPRAEFIX, dir=basis))
     try:
+        marke = (arbeit / '.werkzeug').open('xb')
+        _exportmarken[arbeit] = marke
+        os.fchmod(marke.fileno(), 0o600)
+        fcntl.flock(marke, fcntl.LOCK_EX)
+        marke.write(b'fynestra-datensicherung-v1\n')
+        marke.flush()
         ergebnis = ablauf.sichern(
             settings.data_dir, settings.db_path.relative_to(settings.data_dir).as_posix(),
             settings.app_env, nur_lokal=arbeit, arbeitsordner=basis, passwort=passwort)
@@ -79,15 +102,20 @@ def exportieren(passwort: str, arbeitsordner=None) -> tuple[Path, str]:
 
 def upload_vorbereiten() -> Path:
     bereich = _bereich()
+    if not bereich.parent.is_dir():
+        raise ValueError('Datenordner fehlt; Arbeitsbereich kann nicht angelegt werden.')
     if (bereich / 'VORGEMERKT.json').exists():
         raise ValueError('Wiederherstellung ist vorgemerkt; zuerst verwerfen.')
     verwerfen()
-    bereich.mkdir(mode=0o700, parents=True)
+    bereich.mkdir(mode=0o700, parents=False)
     return bereich / 'eingang.fbk'
 
 
 def einspielen_pruefen(upload_pfad: Path, passwort: str) -> dict:
+    _exportreste_entfernen()
     bereich = _bereich()
+    if not bereich.parent.is_dir():
+        raise ValueError('Datenordner fehlt; Arbeitsbereich kann nicht angelegt werden.')
     if (bereich / 'VORGEMERKT.json').exists():
         raise ValueError('Wiederherstellung ist vorgemerkt; zuerst verwerfen.')
     upload_pfad = Path(upload_pfad)
@@ -138,23 +166,33 @@ def einspielen_pruefen(upload_pfad: Path, passwort: str) -> dict:
 
 def status() -> dict:
     bereich = _bereich()
-    ergebnis = {'zustand': 'keiner', 'fruehere_staende': []}
+    ergebnis = {'zustand': 'keiner', 'fruehere_staende': [], 'hinweise': []}
+
+    def bericht_lesen(pfad):
+        try:
+            return _lesen(pfad)
+        except (ValueError, OSError):
+            ergebnis['hinweise'].append(f'{pfad.name} ist nicht lesbar oder beschädigt.')
+            return None
+
     ort = _ort(bereich)
     if (ort / 'PRUEFBERICHT.json').exists():
-        ergebnis.update(zustand='geprueft', bericht=_lesen(ort / 'PRUEFBERICHT.json'))
+        ergebnis.update(zustand='geprueft', bericht=bericht_lesen(ort / 'PRUEFBERICHT.json'))
     if (bereich / 'VORGEMERKT.json').exists():
         ergebnis['zustand'] = 'vorgemerkt'
     if (bereich / 'FEHLGESCHLAGEN.json').exists():
-        ergebnis.update(zustand='fehlgeschlagen', fehler=_lesen(bereich / 'FEHLGESCHLAGEN.json').get('grund'))
+        fehl = bericht_lesen(bereich / 'FEHLGESCHLAGEN.json')
+        ergebnis.update(zustand='fehlgeschlagen', fehler=fehl.get('grund') if fehl else None)
     for pfad in sorted(Path(settings.data_dir).glob('.vor-wiederherstellung-*'), reverse=True):
         if pfad.is_dir() and not pfad.is_symlink():
             meta = pfad / 'WIEDERHERSTELLUNG.json'
-            zeitpunkt = _lesen(meta).get('zeitpunkt') if meta.exists() else None
+            inhalt = bericht_lesen(meta) if meta.exists() else None
+            zeitpunkt = inhalt.get('zeitpunkt') if inhalt else None
             ergebnis['fruehere_staende'].append({'name': pfad.name, 'zeitpunkt': zeitpunkt})
     return ergebnis
 
 
-def vormerken(andere_umgebung_erlauben=False) -> dict:
+def vormerken(andere_umgebung_erlauben=False, neueres_schema_erlauben=False) -> dict:
     bereich = _bereich()
     ort = _ort(bereich)
     bericht = _lesen(ort / 'PRUEFBERICHT.json')
@@ -167,7 +205,12 @@ def vormerken(andere_umgebung_erlauben=False) -> dict:
         raise ablauf.PruefFehler('Manifest wurde nach der Prüfung verändert.')
     if not andere_umgebung_erlauben and not _umgebung(manifest):
         raise ValueError('Umgebung oder Hauptdatenbank weicht ab; ausdrückliche Erlaubnis erforderlich.')
-    ablauf._json(bereich / 'VORGEMERKT.json', {'zeitpunkt': archiv.jetzt(), 'manifest_sha256': digest})
+    code_version = max((archiv.migrationsnummer(p.name) for p in archiv.MIGRATIONEN.glob('*.sql')), default=-1)
+    if not neueres_schema_erlauben and archiv.migrationsnummer(manifest['schema_version']) > code_version:
+        raise ValueError('Schema-Version ist höher als die höchste Migration im Code; ausdrückliche Erlaubnis erforderlich.')
+    ablauf._json(bereich / 'VORGEMERKT.json', {
+        'zeitpunkt': archiv.jetzt(), 'manifest_sha256': digest,
+        'andere_umgebung_erlauben': andere_umgebung_erlauben})
     return {'zustand': 'vorgemerkt', 'hinweis': 'Der Ersatz erfolgt beim nächsten Start der App.'}
 
 
@@ -182,7 +225,11 @@ def vorgemerkte_ausfuehren(data_dir: Path) -> dict | None:
     daten = Path(data_dir)
     bereich = daten / '.wiederherstellung'
     marker = bereich / 'VORGEMERKT.json'
-    if not marker.exists() and not marker.is_symlink():
+    try:
+        if not marker.exists() and not marker.is_symlink():
+            return None
+    except OSError:
+        logging.getLogger(__name__).warning('Vormerkung der Wiederherstellung ist nicht lesbar; Start ohne Ersatz.')
         return None
     verschoben = []
     alt = None
@@ -196,6 +243,8 @@ def vorgemerkte_ausfuehren(data_dir: Path) -> dict | None:
         _reservierte_pruefen(manifest)
         if archiv.sha256(ort / 'MANIFEST.json') != vormerkung.get('manifest_sha256'):
             raise ablauf.PruefFehler('Manifest wurde nach der Vormerkung verändert.')
+        if not _umgebung(manifest) and vormerkung.get('andere_umgebung_erlauben') is not True:
+            raise ablauf.PruefFehler('Umgebung oder Hauptdatenbank weicht ab; Erlaubnis fehlt.')
         if ablauf.vergleiche(ort, manifest):
             raise ablauf.PruefFehler('Erneute vollständige Prüfung fehlgeschlagen.')
         alt = daten / datetime.now(timezone.utc).strftime('.vor-wiederherstellung-%Y%m%d-%H%M%S')
@@ -230,11 +279,11 @@ def vorgemerkte_ausfuehren(data_dir: Path) -> dict | None:
                 pass
         ursache = str(fehler) if isinstance(fehler, ablauf.PruefFehler) else type(fehler).__name__
         grund = ('Wiederherstellung fehlgeschlagen: ' + ursache + ' '
-                 + ('Rückrollen unvollständig; Altstand prüfen.' if rueckrollfehler
+                 + (f'Rückrollen unvollständig; App-Start abgebrochen. Altordner prüfen: {alt}.' if rueckrollfehler
                     else 'Bisherige Daten bleiben erhalten.'))
         try:
             bereich = _bereich(daten)
-            bereich.mkdir(mode=0o700, parents=True, exist_ok=True)
+            bereich.mkdir(mode=0o700, parents=False, exist_ok=True)
             fehl = bereich / 'FEHLGESCHLAGEN.json'
             zwischen = bereich / '.fehler.tmp'
             zwischen.unlink(missing_ok=True)
@@ -245,6 +294,8 @@ def vorgemerkte_ausfuehren(data_dir: Path) -> dict | None:
             logging.getLogger(__name__).error('Fehlerstatus der Wiederherstellung konnte nicht gespeichert werden.')
         logging.getLogger(__name__).error('%s', grund)
         print(grund, file=sys.stderr)
+        if rueckrollfehler:
+            raise RuntimeError(grund) from None
         if isinstance(fehler, (KeyboardInterrupt, SystemExit)):
             raise
         return {'ok': False, 'fehler': grund}

@@ -9,6 +9,9 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import tempfile
+import time
+import unicodedata
+import fcntl
 
 import pytest
 from fastapi.testclient import TestClient
@@ -71,7 +74,7 @@ def test_falsches_passwort_vor_klartext():
     assert ziel.getvalue() == b''
 
 
-@pytest.mark.parametrize('offset,wert', [(21, 2), (22, 13), (22, 21), (23, 0), (23, 17), (24, 0), (24, 5)])
+@pytest.mark.parametrize('offset,wert', [(21, 2), (22, 13), (22, 19), (23, 0), (23, 9), (24, 0), (24, 3)])
 def test_kdf_grenzen_vor_ableitung(offset, wert, monkeypatch):
     daten = bytearray(container())
     daten[offset] = wert
@@ -162,7 +165,6 @@ def test_start_ersetzt_innerhalb_des_datenordners(isoliert, monkeypatch):
     inode = isoliert.stat().st_ino
     app_ablauf.vormerken()
     assert (isoliert / 'beleg.txt').read_text() == 'Alter Stand'
-    monkeypatch.setattr(os.path, 'ismount', lambda _: True)
     assert app_ablauf.vorgemerkte_ausfuehren(isoliert)['ok']
     assert isoliert.stat().st_ino == inode
     assert (isoliert / 'beleg.txt').read_text() == 'Gesichert'
@@ -267,7 +269,7 @@ def test_api_formular_und_sperre(client):
     assert client.post('/api/datensicherung/vormerken', data={'bestaetigen': 'true'}).status_code == 415
     assert client.post('/api/datensicherung/verwerfen', content='{}', headers={'Content-Type': 'text/plain'}).status_code == 415
     with sperre:
-        assert client.get('/api/datensicherung/status').status_code == 409
+        assert client.get('/api/datensicherung/status').status_code == 200
         assert client.post('/api/datensicherung/export', json={'passwort': PASSWORT}).status_code == 409
     assert client.get('/api/datensicherung/status').status_code == 200
 
@@ -380,3 +382,195 @@ def test_api_status_nach_fehlgeschlagenem_start(client, isoliert):
 def test_api_herkunft_nur_dieser_rechner(client, origin, erwartet_fremd):
     antwort = client.get('/api/datensicherung/status', headers={'Origin': origin})
     assert (antwort.status_code == 403) is erwartet_fremd
+
+
+@pytest.mark.parametrize('form', ['NFC', 'NFD'])
+def test_passwort_normalisierung(form):
+    ziel = io.BytesIO()
+    krypto.verschluesseln(io.BytesIO(b'Inhalt'), ziel,
+                         passwort=unicodedata.normalize(form, PASSWORT))
+    for lesart in ('NFC', 'NFD'):
+        klar = io.BytesIO()
+        krypto.entschluesseln(io.BytesIO(ziel.getvalue()), klar,
+                             passwort=unicodedata.normalize(lesart, PASSWORT))
+        assert klar.getvalue() == b'Inhalt'
+
+
+def test_passwort_nur_leerraum():
+    with pytest.raises(krypto.PasswortFehler, match='Leerraum'):
+        krypto.verschluesseln(io.BytesIO(), io.BytesIO(), passwort=' \t\n' * 12)
+    with pytest.raises(krypto.PasswortFehler, match='Leerraum'):
+        krypto.entschluesseln(io.BytesIO(container()), io.BytesIO(), passwort=' ' * 12)
+
+
+def test_start_unlesbarer_arbeitsbereich(isoliert, caplog):
+    bereich = isoliert / '.wiederherstellung'
+    bereich.mkdir()
+    (bereich / 'VORGEMERKT.json').write_text('{}')
+    bereich.chmod(0o000)
+    try:
+        assert app_ablauf.vorgemerkte_ausfuehren(isoliert) is None
+        assert 'nicht lesbar' in caplog.text
+    finally:
+        bereich.chmod(0o700)
+
+
+def test_start_markerprüfung_oserror(isoliert, monkeypatch, caplog):
+    original = Path.exists
+    marker = isoliert / '.wiederherstellung/VORGEMERKT.json'
+
+    def fehler(pfad):
+        if pfad == marker:
+            raise OSError('Synthetischer Lesefehler')
+        return original(pfad)
+
+    monkeypatch.setattr(Path, 'exists', fehler)
+    assert app_ablauf.vorgemerkte_ausfuehren(isoliert) is None
+    assert 'nicht lesbar' in caplog.text
+
+
+def test_rückrollen_scheitert_stoppt_start(isoliert, monkeypatch):
+    geprueft()
+    app_ablauf.vormerken()
+    original = os.rename
+    anzahl = 0
+
+    def fehler(von, nach):
+        nonlocal anzahl
+        anzahl += 1
+        if anzahl in (2, 3):
+            raise OSError('Verschieben und Zurückrollen fehlgeschlagen')
+        return original(von, nach)
+
+    monkeypatch.setattr(os, 'rename', fehler)
+    with pytest.raises(RuntimeError, match='App-Start abgebrochen') as ausnahme:
+        app_ablauf.vorgemerkte_ausfuehren(isoliert)
+    alt, = isoliert.glob('.vor-wiederherstellung-*')
+    assert str(alt) in str(ausnahme.value)
+    assert (alt / 'beleg.txt').exists()
+    fehl = json.loads((isoliert / '.wiederherstellung/FEHLGESCHLAGEN.json').read_text())
+    assert str(alt) in fehl['grund']
+
+
+@pytest.mark.parametrize('erlauben', [False, True])
+def test_start_prüft_umgebung_erneut(isoliert, monkeypatch, erlauben):
+    geprueft()
+    app_ablauf.vormerken(andere_umgebung_erlauben=erlauben)
+    marker = json.loads((isoliert / '.wiederherstellung/VORGEMERKT.json').read_text())
+    assert marker['andere_umgebung_erlauben'] is erlauben
+    (isoliert / 'beleg.txt').write_text('Alt')
+    monkeypatch.setattr(settings, 'app_env', 'demo')
+    assert app_ablauf.vorgemerkte_ausfuehren(isoliert)['ok'] is erlauben
+    assert (isoliert / 'beleg.txt').read_text() == ('Gesichert' if erlauben else 'Alt')
+    assert (isoliert / '.wiederherstellung/FEHLGESCHLAGEN.json').exists() is not erlauben
+
+
+def test_neueres_schema_braucht_api_erlaubnis(isoliert, client):
+    nummer = max(archiv.migrationsnummer(p.name) for p in archiv.MIGRATIONEN.glob('*.sql')) + 1
+    with sqlite3.connect(settings.db_path) as db:
+        db.execute('CREATE TABLE _migrations (name TEXT)')
+        db.execute('INSERT INTO _migrations VALUES (?)', (f'{nummer}_zukünftig.sql',))
+    assert geprueft()['hinweise']
+    with pytest.raises(ValueError, match='Schema-Version'):
+        app_ablauf.vormerken()
+    assert client.post('/api/datensicherung/vormerken', json={'bestaetigen': True}).status_code == 422
+    assert client.post('/api/datensicherung/vormerken', json={
+        'bestaetigen': True, 'neueres_schema_erlauben': 'true'}).status_code == 422
+    assert client.post('/api/datensicherung/vormerken', json={
+        'bestaetigen': True, 'neueres_schema_erlauben': True}).status_code == 200
+
+
+@pytest.mark.parametrize('inhalt', ['{', '[]'])
+def test_status_beschädigte_berichte(isoliert, inhalt, client):
+    geprueft()
+    (isoliert / '.wiederherstellung/pruefort/PRUEFBERICHT.json').write_text(inhalt)
+    (isoliert / '.wiederherstellung/FEHLGESCHLAGEN.json').write_text(inhalt)
+    alt = isoliert / '.vor-wiederherstellung-test'
+    alt.mkdir()
+    (alt / 'WIEDERHERSTELLUNG.json').write_text(inhalt)
+    antwort = client.get('/api/datensicherung/status')
+    assert antwort.status_code == 200
+    status = antwort.json()
+    assert status['bericht'] is None and status['fehler'] is None
+    assert status['fruehere_staende'] == [{'name': alt.name, 'zeitpunkt': None}]
+    assert len(status['hinweise']) == 3
+
+
+def test_fehlender_datenordner_wird_nicht_angelegt(tmp_path, monkeypatch):
+    daten = tmp_path / 'fehlt'
+    monkeypatch.setattr(settings, 'fynestra_data_dir', daten)
+    with pytest.raises(ValueError, match='Datenordner fehlt'):
+        app_ablauf.upload_vorbereiten()
+    assert not daten.exists()
+
+
+@pytest.mark.parametrize('grund', ['grenze', 'platz'])
+def test_entpacken_grenze_und_freier_platz(isoliert, tmp_path, monkeypatch, grund):
+    tar, _, _ = archiv.erstelle_archiv(isoliert, 'dev/fynestra_v2.db', tmp_path / 'archiv', 'dev')
+    if grund == 'grenze':
+        monkeypatch.setattr(settings, 'fynestra_backup_unpack_max_mb', 0)
+        meldung = 'Gesamtgröße'
+    else:
+        from collections import namedtuple
+        verbrauch = namedtuple('Verbrauch', 'total used free')
+        with tarfile.open(tar) as datei:
+            größe = sum(info.size for info in datei.getmembers())
+        monkeypatch.setattr(archiv.shutil, 'disk_usage', lambda _: verbrauch(größe * 2, größe, größe))
+        meldung = '10 Prozent'
+    with pytest.raises(ValueError, match=meldung):
+        archiv.entpacken(tar, tmp_path / 'probe')
+    assert list((tmp_path / 'probe').iterdir()) == []
+
+
+@pytest.mark.parametrize('operation', ['export', 'einspielen'])
+def test_exportreste_nur_eigene_markierte_ungesperrte(isoliert, operation):
+    basis = settings.fynestra_backup_work_dir
+    ordner = {}
+    for name in ('alt', 'frisch', 'gesperrt', 'unmarkiert', 'falsche-marke', 'fremder-modus'):
+        pfad = basis / (app_ablauf.EXPORTPRAEFIX + name)
+        pfad.mkdir(mode=0o700)
+        if name != 'unmarkiert':
+            (pfad / '.werkzeug').write_bytes(b'falsch' if name == 'falsche-marke' else b'fynestra-datensicherung-v1\n')
+        if name != 'frisch':
+            os.utime(pfad, (time.time() - 7200,) * 2)
+        if name == 'fremder-modus':
+            pfad.chmod(0o755)
+        ordner[name] = pfad
+    link = basis / (app_ablauf.EXPORTPRAEFIX + 'link')
+    link.symlink_to(ordner['unmarkiert'], target_is_directory=True)
+    with (ordner['gesperrt'] / '.werkzeug').open('rb') as marke:
+        fcntl.flock(marke, fcntl.LOCK_EX)
+        if operation == 'export':
+            pfad, _ = app_ablauf.exportieren(PASSWORT)
+            # Auch ein über eine Stunde dauernder Download bleibt geschützt.
+            os.utime(pfad.parent, (time.time() - 7200,) * 2)
+            app_ablauf._exportreste_entfernen()
+            assert pfad.exists()
+            app_ablauf.export_aufraeumen(pfad.parent)
+        else:
+            with pytest.raises(ValueError, match='Upload fehlt'):
+                app_ablauf.einspielen_pruefen(basis / 'fehlt.fbk', PASSWORT)
+    assert not ordner['alt'].exists()
+    assert all(p.exists() for n, p in ordner.items() if n != 'alt')
+    assert link.is_symlink()
+
+
+def test_passwörter_nie_in_antworten_oder_logs(client, monkeypatch, caplog):
+    kurz = 'Privat!'
+    falsch = 'Vertrauliches falsches Passwort 987'
+    antwort = client.post('/api/datensicherung/export', json={'passwort': kurz})
+    assert antwort.status_code == 422 and kurz not in antwort.text
+    export = client.post('/api/datensicherung/export', json={'passwort': falsch})
+    assert export.status_code == 200 and falsch.encode() not in export.content
+    antwort = client.post('/api/datensicherung/einspielen',
+                          files={'datei': ('test.fbk', export.content)}, data={'passwort': PASSWORT})
+    assert antwort.status_code == 422 and PASSWORT not in antwort.text
+
+    def fehler(passwort):
+        raise RuntimeError(passwort)
+
+    monkeypatch.setattr(app_ablauf, 'exportieren', fehler)
+    antwort = client.post('/api/datensicherung/export', json={'passwort': falsch})
+    assert antwort.status_code == 500 and falsch not in antwort.text
+    assert 'Datensicherung: RuntimeError' in caplog.text
+    assert all(p not in caplog.text for p in (kurz, falsch, PASSWORT))
