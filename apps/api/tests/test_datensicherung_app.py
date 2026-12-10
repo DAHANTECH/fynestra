@@ -367,3 +367,16 @@ def test_api_status_nach_fehlgeschlagenem_start(client, isoliert):
     assert antwort.status_code == 200
     assert antwort.json()['zustand'] == 'fehlgeschlagen'
     assert 'Prüfung fehlgeschlagen' in antwort.json()['fehler']
+
+
+@pytest.mark.parametrize('origin, erwartet_fremd', [
+    ('http://localhost:5200', False),
+    ('http://127.0.0.1:8080', False),
+    ('http://[::1]:5174', False),
+    ('http://localhost.fremd.invalid:5200', True),
+    ('http://192.168.1.20:5200', True),
+    ('null', True),
+])
+def test_api_herkunft_nur_dieser_rechner(client, origin, erwartet_fremd):
+    antwort = client.get('/api/datensicherung/status', headers={'Origin': origin})
+    assert (antwort.status_code == 403) is erwartet_fremd

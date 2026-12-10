@@ -1,5 +1,6 @@
 """Lokale Sicherungs-API mit Origin-Prüfung und exklusiven Operationen."""
 from threading import Lock
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -15,9 +16,21 @@ from app.services.datensicherung import app_ablauf, krypto
 sperre = Lock()
 
 
+def _lokale_herkunft(origin: str, erlaubt) -> bool:
+    """Eigene Oberfläche auf diesem Rechner, auch auf einem anderen Port (FRONTEND_PORT, Proxy)."""
+    if origin in erlaubt:
+        return True
+    try:
+        teile = urlsplit(origin)
+        teile.port  # wirft bei ungültigem Port
+    except ValueError:
+        return False
+    return teile.scheme in ('http', 'https') and teile.hostname in ('localhost', '127.0.0.1', '::1')
+
+
 async def _schutz(request: Request):
     origin = request.headers.get('origin')
-    if origin is not None and origin not in request.app.state.local_origins:
+    if origin is not None and not _lokale_herkunft(origin, request.app.state.local_origins):
         raise HTTPException(403, 'Diese Herkunft ist nicht erlaubt.')
     if request.method == 'POST' and request.url.path != '/api/datensicherung/einspielen':
         if request.headers.get('content-type', '').split(';')[0].strip().lower() != 'application/json':
