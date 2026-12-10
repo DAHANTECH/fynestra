@@ -2,27 +2,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiClient, demoBlocked, isDemo } from './client'
 
 export interface Sicherungsbericht {
-  ok: boolean
-  abweichungen: string[]
-  hinweise: string[]
-  geprueft_am: string
-  umgebung_passt: boolean
+  ok?: boolean | null
+  abweichungen?: string[] | null
+  hinweise?: string[] | null
+  geprueft_am?: string | null
+  umgebung_passt?: boolean | null
   erstellt_am?: string | null
   app_env?: string | null
   app_commit?: string | null
-  schema_version?: string
-  anzahl_dateien?: number
-  anzahl_tabellen?: number
-  zeilen_hauptdatenbank?: number
-  tabellen?: Record<string, number>
-  manifest_sha256?: string
+  schema_version?: string | null
+  anzahl_dateien?: number | null
+  anzahl_tabellen?: number | null
+  zeilen_hauptdatenbank?: number | null
+  tabellen?: Record<string, number | null> | null
+  manifest_sha256?: string | null
 }
 
 export interface Sicherungsstatus {
-  zustand: 'keiner' | 'geprueft' | 'vorgemerkt' | 'fehlgeschlagen'
-  bericht?: Sicherungsbericht
+  zustand?: 'keiner' | 'geprueft' | 'vorgemerkt' | 'fehlgeschlagen' | null
+  bericht?: Sicherungsbericht | null
   fehler?: string | null
-  fruehere_staende: { name: string; zeitpunkt: string | null }[]
+  hinweise?: string[] | null
+  fruehere_staende?: { name?: string | null; zeitpunkt?: string | null }[] | null
+}
+
+export function istSicherungsdatei(name: string): boolean {
+  return name.toLowerCase().endsWith('.fbk')
 }
 
 export function dateinameAusDisposition(header: string | null): string {
@@ -55,6 +60,7 @@ export async function exportieren(passwort: string): Promise<{ blob: Blob; datei
 
 export async function einspielen(datei: File, passwort: string): Promise<Sicherungsbericht> {
   if (isDemo) demoBlocked()
+  if (!istSicherungsdatei(datei.name)) throw new ApiError(422, 'Bitte eine Sicherungsdatei mit der Endung .fbk auswählen.')
   const form = new FormData()
   form.append('datei', datei)
   form.append('passwort', passwort)
@@ -63,13 +69,18 @@ export async function einspielen(datei: File, passwort: string): Promise<Sicheru
 
 export async function holeStatus(): Promise<Sicherungsstatus> {
   if (isDemo) return { zustand: 'keiner', fruehere_staende: [] }
-  return apiClient.get('/datensicherung/status')
+  for (let versuch = 0; ; versuch++) {
+    try { return await apiClient.get<Sicherungsstatus>('/datensicherung/status') } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409 || versuch >= 3) throw error
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+  }
 }
 
-export async function vormerken(andereUmgebungErlauben: boolean) {
+export async function vormerken({ andereUmgebungErlauben, neueresSchemaErlauben }: { andereUmgebungErlauben: boolean; neueresSchemaErlauben: boolean }) {
   if (isDemo) demoBlocked()
   return apiClient.post<{ zustand: 'vorgemerkt'; hinweis: string }>('/datensicherung/vormerken', {
-    bestaetigen: true, andere_umgebung_erlauben: andereUmgebungErlauben,
+    bestaetigen: true, andere_umgebung_erlauben: andereUmgebungErlauben, neueres_schema_erlauben: neueresSchemaErlauben,
   })
 }
 

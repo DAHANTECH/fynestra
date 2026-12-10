@@ -553,7 +553,7 @@ export default function Page() {
           aria-labelledby="settings-tab-backup"
           hidden={activeTab !== 'backup'}
         >
-          {activeTab === 'backup' && <DatensicherungSection onToast={(msg, type) => setToast(mkToast(msg, type))} />}
+          <DatensicherungSection active={activeTab === 'backup'} onToast={(msg, type) => setToast(mkToast(msg, type))} />
         </div>
       </div>
 
