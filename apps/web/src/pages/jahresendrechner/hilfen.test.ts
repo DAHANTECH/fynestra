@@ -8,7 +8,7 @@ describe('Grundlagen und Hinweise', () => {
   it('beginnt ohne Beispielbeträge oder Positionen', () => {
     const s = grundwerte(2026)
     expect(s.positionen).toEqual([])
-    for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && k !== 'jahr') expect(v).toBe(0)
+    for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && !['jahr', 'abzugsanteilKrankenkasse', 'sonderausgabenPauschale'].includes(k)) expect(v).toBe(0)
     expect(rechne(s).steuer.summe).toBe(0)
   })
   it('übernimmt nur vorhandene Ist-Werte, gespeicherte Entscheidungen haben Vorrang', () => {
@@ -112,5 +112,13 @@ describe('Automatisches Speichern', () => {
     expect(put.mock.calls.map(c => c[0])).toEqual([1, 2])
     expect(status).not.toHaveBeenCalledWith('gespeichert')
     expect(status).toHaveBeenLastCalledWith('Fehler')
+  })
+})
+
+describe('grundwerte', () => {
+  it('nutzt die Rechenannahmen des Modells statt null für Krankenkassenanteil und Pauschale', () => {
+    const s = grundwerte(2026)
+    expect(s.abzugsanteilKrankenkasse).toBe(0.96)
+    expect(s.sonderausgabenPauschale).toBe(36)
   })
 })

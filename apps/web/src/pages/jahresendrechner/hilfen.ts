@@ -14,7 +14,7 @@ export type Ergebnis = ReturnType<typeof rechne>
 export function grundwerte(jahr: number): JahresendPlan {
   return {
     jahr, kontostand: 0, gewinnOhneEntscheidungen: 0, vorauszahlungenEst: 0,
-    vorauszahlungenGewst: 0, krankenkasseJahr: 0, hebesatz: 0, abzugsanteilKrankenkasse: 0, sonderausgabenPauschale: 0,
+    vorauszahlungenGewst: 0, krankenkasseJahr: 0, hebesatz: 0, abzugsanteilKrankenkasse: 0.96, sonderausgabenPauschale: 36,
     weitereOffeneSteuern: 0, familienLizenz: { betragJahr: 0, empfaengerUebrigesZvE: 0 },
     zusatzAbschreibung: 0, investitionsabzug: 0, material: 0, puffer: 0, positionen: [],
     entnahmeMonat: 0, krankenkasseMonat: 0, fixkostenMonat: 0, lizenzMonat: 0,
