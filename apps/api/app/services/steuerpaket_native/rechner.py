@@ -126,8 +126,10 @@ def live_zeitraum_window(zeitraum: str) -> Tuple[Zeitraum, Tuple[str, str]]:
 
 
 def _profit_date_expression(*, nach_zahlung: bool = False) -> str:
+    # realisiert_am markiert nur, dass bezahlt wurde (Zeitpunkt der Markierung), kein Zahlungstag.
+    # Ohne erfasstes Zahlungsdatum gilt deshalb das Rechnungsdatum.
     datum = """CASE WHEN b.type = 'income' AND b.source = 'manual'
-        THEN COALESCE(b.bezahlt_am, date(b.realisiert_am), b.date) ELSE b.date END"""
+        THEN COALESCE(b.bezahlt_am, b.date) ELSE b.date END"""
     if nach_zahlung:
         return f"date(COALESCE(b.payment_date, b.bezahlt_am, {datum}))"
     return datum

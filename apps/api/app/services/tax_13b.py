@@ -13,6 +13,8 @@ hier ohnehin nie betrachtet (Aufrufer filtern is_cancelled=0).
 """
 from __future__ import annotations
 
+from app.core.operator_rules import rule_strings
+
 EU27 = frozenset({
     'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'GR', 'HU',
     'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI',
@@ -37,7 +39,9 @@ def is_junk_name(name: str | None) -> bool:
     (matcht JUNK_NAME_HINTS). Dann nie automatisch §13b - in der UI als 'eher Unklar'
     markieren, damit nicht versehentlich Reverse-Charge geklickt wird."""
     nl = (name or '').lower()
-    return any(x in nl for x in JUNK_NAME_HINTS)
+    return any(x in nl for x in JUNK_NAME_HINTS) or any(
+        hint.lower() in nl for hint in rule_strings('junk_name_hints')
+    )
 
 
 def normalize_land(land: str | None) -> str | None:

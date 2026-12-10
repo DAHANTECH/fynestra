@@ -16,7 +16,6 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import fristen_quelle
 from app.core.database import get_v2_db
-from app.core.operator_rules import generic_private_marker, rule_strings
 from app.repositories import finance_cockpit_repo, tax_payment_repo
 from app.repositories.company_profile_repo import fetch_company_profile
 from app.services.euer_zufluss import euer_monate
@@ -224,9 +223,8 @@ async def get_ist(jahr: Jahr, db: aiosqlite.Connection = Depends(_nur_lesen)):
     window = (f'{jahr}-01-01', f'{jahr + 1}-01-01')
     realisiert = income_realisierungs_filter(await _has_order_snapshot(db))
     zufluss = _profit_date_expression(nach_zahlung=True)
-    ohne_zahlungsdatum = """b.payment_date IS NULL AND b.bezahlt_am IS NULL
-        AND (CASE WHEN b.type = 'income' AND b.source = 'manual'
-             THEN date(b.realisiert_am) ELSE NULL END) IS NULL"""
+    # Die Realisierungsmarke (realisiert_am) ist kein Zahlungsdatum.
+    ohne_zahlungsdatum = "b.payment_date IS NULL AND b.bezahlt_am IS NULL"
     belege = await (await db.execute(
         f"""SELECT COUNT(*), MAX({zufluss}),
           COALESCE(SUM(CASE WHEN {ohne_zahlungsdatum} THEN 1 ELSE 0 END), 0)
@@ -271,17 +269,14 @@ async def get_ist(jahr: Jahr, db: aiosqlite.Connection = Depends(_nur_lesen)):
         'WHERE year = ? ORDER BY date', (jahr,),
     )).fetchall()
     monate = {}
-    owners = (*rule_strings('owner_names'), str(profile.get('inhaber') or '').strip().lower())
-    markers = rule_strings('private_bank_markers')
+    owners = (str(profile.get('inhaber') or '').strip().lower(),)
     for row in rows:
         m = monate.setdefault(row['month'], {'monat': row['month'], 'saldo': 0.0, 'stand': row['date']})
         m['stand'] = row['date']
         if row['direction'] not in ('inflow', 'outflow'):
             m['saldo'] = None
             continue
-        text = f"{row['counterparty']} {row['purpose']}".lower()
-        privat = generic_private_marker(text) or any(marker.lower() in text for marker in markers)
-        privat = privat or ('gehalt' in text and any(owner.lower() in text for owner in owners if owner))
+        privat = finance_cockpit_repo.ist_privater_abfluss(row['counterparty'], row['purpose'], owners)
         # Dieselben Erkennungsregeln wie im Cockpit; Steuerzahlungen aller Bezugsjahre ausschließen.
         if tax_payment_repo._is_tax_candidate(row['counterparty'], row['purpose']):
             continue

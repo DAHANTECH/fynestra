@@ -84,14 +84,13 @@ async def test_kz81_enthaelt_offene_und_spaeter_bezahlte_rechnung(db):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('marker,window', [
-    ('2027-01-05 12:00:00', ('2027-01-01', '2027-02-01')),
-    (None, ('2026-12-01', '2027-01-01')),
-])
-async def test_altbestand_nutzt_marker_dann_rechnungsdatum(db, marker, window):
+@pytest.mark.parametrize('marker', ['2027-01-05 12:00:00', None])
+async def test_altbestand_ohne_zahlungsdatum_nutzt_rechnungsdatum(db, marker):
+    # Die Realisierungsmarke ist der Zeitpunkt der Markierung, kein Zahlungstag.
     await rechnung(db, status='paid')
     await db.execute("UPDATE belegtransaktion SET realisiert_am = ?", (marker,))
-    assert (await _period_profit_inputs(db, window))['einnahmen_netto'] == 200
+    assert (await _period_profit_inputs(db, ('2026-12-01', '2027-01-01')))['einnahmen_netto'] == 200
+    assert (await _period_profit_inputs(db, ('2027-01-01', '2027-02-01')))['einnahmen_netto'] == 0
 
 
 @pytest.mark.asyncio

@@ -423,7 +423,7 @@ async def test_ausgabe_ohne_zahlungsdatum_zählt_nach_rechnungsdatum(client, con
 @pytest.mark.asyncio
 @pytest.mark.parametrize('art,quelle,status,bezahlt,realisiert,wert,mit_zahlung,ohne_zahlung', [
     ('expense', 'manual', 'paid', '2027-01-05 12:00:00', None, -100, 1, 0),
-    ('income', 'manual', 'paid', None, '2027-01-05 12:00:00', 100, 1, 0),
+    ('income', 'manual', 'paid', None, '2027-01-05 12:00:00', None, 0, 0),
     ('income', 'manual', 'paid', None, None, None, 0, 0),
     ('income', 'manual', 'open', '2027-01-05', None, None, 0, 0),
     ('income', 'lexoffice', 'paid', '2027-01-05', None, 100, 1, 0),

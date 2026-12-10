@@ -29,17 +29,22 @@ def _read_rules(path: str, modified: int, size: int) -> dict:
         return {}
 
 
-def rule_list(key: str) -> list:
-    """Eine Regelliste lesen; fehlende Datei, Schlüssel und falsche Typen bleiben neutral."""
+def rule_value(key: str, default=None):
+    """Einen Regelwert lesen; fehlende oder unlesbare Dateien bleiben neutral."""
     configured = os.environ.get('FYNESTRA_RULES_FILE', str(settings.fynestra_rules_file or '')).strip()
     if not configured:
-        return []
+        return default
     path = Path(configured).expanduser()
     try:
         stat = path.stat()
     except OSError:
-        return []
-    value = _read_rules(str(path), stat.st_mtime_ns, stat.st_size).get(key)
+        return default
+    return _read_rules(str(path), stat.st_mtime_ns, stat.st_size).get(key, default)
+
+
+def rule_list(key: str) -> list:
+    """Eine Regelliste lesen; fehlende Datei, Schlüssel und falsche Typen bleiben neutral."""
+    value = rule_value(key)
     return list(value) if isinstance(value, list) else []
 
 

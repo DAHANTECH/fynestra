@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.core.operator_rules import generic_private_marker, rule_strings
+from app.core.operator_rules import generic_private_marker, rule_list, rule_strings, rule_value
 from app.repositories.company_profile_repo import fetch_company_profile
 
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ from datetime import date
 import aiosqlite
 
 from app.repositories.invoice_repo import fetch_woocommerce_revenue_summary
+from app.repositories.tax_report_repo import income_realisierungs_filter, _has_order_snapshot
 
 
 @dataclass
@@ -461,22 +462,54 @@ async def _fetch_expense_coverage_months(
     return coverage
 
 
+def ist_privater_abfluss(counterparty: str | None, purpose: str | None, owners=()) -> bool:
+    """Bestehende Privatmarker um feldbezogene Betreiberregeln ergänzen."""
+    text = f"{counterparty or ''} {purpose or ''}".lower()
+    if rule_value('privatabfluss_heuristik', True) is not False and generic_private_marker(text):
+        return True
+    regeln = rule_list('privatabfluss_regeln')
+    # Feldbezogene Regeln ersetzen die allgemeinen Marker; ohne sie gilt die bisherige Prüfung.
+    if not regeln:
+        if any(marker.lower() in text for marker in rule_strings('private_bank_markers')):
+            return True
+        return 'gehalt' in text and any(
+            owner.lower() in text for owner in (*rule_strings('owner_names'), *owners) if owner)
+
+    ascii_klein = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+    def normalisieren(value):
+        return (value or '').split('\x00', 1)[0].translate(ascii_klein)
+
+    fields = {'gegenpartei': normalisieren(counterparty), 'zweck': normalisieren(purpose)}
+    for rule in regeln:
+        if not isinstance(rule, dict) or not any(field in rule for field in fields):
+            continue
+        matches = []
+        for field, value in fields.items():
+            if field not in rule:
+                continue
+            patterns = rule[field]
+            matches.append(isinstance(patterns, list) and any(
+                isinstance(pattern, str) and normalisieren(pattern).strip()
+                and normalisieren(pattern) in value for pattern in patterns
+            ))
+        if all(matches):
+            return True
+    return False
+
+
 async def _fetch_private_outflow_months(db: aiosqlite.Connection, year: int) -> dict[int, float]:
     months = {month: 0.0 for month in range(1, 13)}
     if not await _table_exists(db, 'bank_transaction'):
         return months
 
     profile = (await fetch_company_profile(db) or {}) if await _table_exists(db, 'company_profile') else {}
-    owners = (*rule_strings('owner_names'), str(profile.get('inhaber') or '').strip().lower())
-    markers = rule_strings('private_bank_markers')
+    owners = (str(profile.get('inhaber') or '').strip().lower(),)
     rows = await (await db.execute(
         "SELECT month, amount, counterparty, purpose FROM bank_transaction "
         "WHERE year = ? AND amount IS NOT NULL AND direction = 'outflow'", (year,),
     )).fetchall()
     for row in rows:
-        text = f"{row['counterparty'] or ''} {row['purpose'] or ''}".lower()
-        private = generic_private_marker(text) or any(marker.lower() in text for marker in markers)
-        private = private or ('gehalt' in text and any(owner.lower() in text for owner in owners if owner))
+        private = ist_privater_abfluss(row['counterparty'], row['purpose'], owners)
         if private and row['month'] in months:
             months[row['month']] = _money(months[row['month']] + float(row['amount']))
     return months
@@ -1112,13 +1145,50 @@ async def _has_woocommerce_income(db: aiosqlite.Connection, year: int) -> bool:
     return row is not None
 
 
+async def _fetch_cockpit_revenue(db: aiosqlite.Connection, year: int):
+    sources = rule_value('cockpit_umsatz_quellen')
+    if not isinstance(sources, list):
+        return await fetch_woocommerce_revenue_summary(db, year, alle_quellen=True)
+    sources = rule_strings('cockpit_umsatz_quellen')
+    # Dieser bestehende Pfad entspricht der früheren Umsatzberechnung vollständig.
+    if sources == ('woocommerce',):
+        return await fetch_woocommerce_revenue_summary(db, year)
+
+    revenue = await fetch_woocommerce_revenue_summary(db, year, alle_quellen=True)
+    rows = []
+    if sources and await _table_exists(db, 'belegtransaktion'):
+        realis_filter = income_realisierungs_filter(
+            await _has_order_snapshot(db), alias='bt',
+            has_positions=await _table_exists(db, 'belegtransaktion_position'),
+        )
+        rows = await (await db.execute(
+            f"""SELECT bt.month, COALESCE(SUM(bt.brutto), 0) AS brutto,
+                       COALESCE(SUM(bt.netto), 0) AS netto
+                FROM belegtransaktion bt
+                WHERE bt.type = 'income' AND bt.year = ?
+                  AND COALESCE(bt.is_cancelled, 0) = 0
+                  AND bt.source IN ({','.join('?' for _ in sources)})
+                  {realis_filter}
+                GROUP BY bt.month""",
+            (year, *sources),
+        )).fetchall()
+    by_month = {row['month']: row for row in rows}
+    for month in revenue.months:
+        row = by_month.get(month.month)
+        month.brutto = _money(row['brutto']) if row else 0.0
+        month.netto = _money(row['netto']) if row else 0.0
+    revenue.total_brutto = _money(sum(month.brutto for month in revenue.months))
+    revenue.total_netto = _money(sum(month.netto for month in revenue.months))
+    return revenue
+
+
 async def fetch_finance_cockpit_summary(db: aiosqlite.Connection, year: int) -> FinanceCockpitSummary:
     db.row_factory = aiosqlite.Row
     bank_months, bank_booking_count, bank_period_start, bank_period_end = await fetch_bank_months(db, year)
     business_expense_months = await _fetch_business_expense_months(db, year)
     expense_coverage = await _fetch_expense_coverage_months(db, year, business_expense_months)
     private_outflow_months = await _fetch_private_outflow_months(db, year)
-    revenue = await fetch_woocommerce_revenue_summary(db, year, alle_quellen=True)
+    revenue = await _fetch_cockpit_revenue(db, year)
     base_balance = await _fetch_latest_account_balance(db, year)
     reserve_balance = await _fetch_latest_reserve_account_balance(db, year)
     annual_statement = await _fetch_annual_statement(db, year)

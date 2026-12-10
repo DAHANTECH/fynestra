@@ -105,3 +105,80 @@ Geschenk- und Adressfragen im Feedbackimport.
 `verified_ustva_periods` enthält ausdrücklich geprüfte UStVA-Perioden (z. B. `2030-Q1`). Ohne diesen Eintrag markiert der PDF-Import keine Periode automatisch als vom Inhaber geprüft.
 
 `rc_service_vendors` enthält Suchtexte für zusätzliche Dienstleistungsanbieter. Die zugehörigen Länder werden mit `vendor_countries` konfiguriert. Ohne private Regeln gibt es keine lieferantenspezifischen Ergänzungen.
+
+
+## Betreiber-Skripte
+
+Die Skripte unter `apps/api/scripts/` verwenden folgende zusätzliche Listen aus
+`FYNESTRA_RULES_FILE`; ohne Regeldatei sind sie leer:
+
+- `belegnachlauf_zuordnungen`: Objekte mit eindeutiger `beleg_guid`, `import` und
+  `grund`. Für Importe zusätzlich `vendor_hint`, `satz`, `vorsteuer` und `privat`.
+  Der Konverter `belegfakten_zu_nachlauf.py` erhält das inklusive Zeitfenster über
+  `--start` und `--ende` sowie `--input` und `--output`. Nicht aufgeführte GUIDs
+  werden übersprungen; ihre Existenz in der Datenbank wird dabei nicht geprüft.
+- `belegnachlauf_private_lieferanten`: reguläre Ausdrücke für Lieferanten, die der
+  Nachlaufimport bei Neuanlage mit `biz_share=0` führt, beispielsweise
+  `["beispiel privatbedarf", "\\bmuster\\b"]`. Der Vergleich ignoriert Großschreibung;
+  ein ungültiger Ausdruck bricht den Import mit Fehlermeldung ab.
+  Wortgrenzen werden nur über `\\b` im Ausdruck selbst geprüft.
+  Ohne diese Liste wird kein neuer Lieferant anhand seines Namens als privat eingestuft.
+- `tax_backfill_gesperrte_jahre`: Ganzzahlige Jahre, beispielsweise `[2033, 2034]`.
+  Der Backfill sperrt diese Jahre anhand der gespeicherten `year`-Spalte sowohl
+  beim Sammeln als auch beim Schreiben. Ungeklärte Versandherkunft bleibt unabhängig
+  vom Jahr gesperrt.
+
+Für vollständige Monatszuordnungen verwendet `belegfakten_zu_nachlauf_monat.py`
+weiterhin `--zuordnung` und `--belegfakten`. Die lokale Zuordnungsdatei enthält
+Fenster, Kurse, erwartete Anzahlen und Belegentscheidungen. `belegabgleich_monat.py`
+liest seine Korrekturmatrix über `--matrix`. Diese Eingabedateien gehören außerhalb
+des Repositorys. Datenbankpfade kommen aus den Einstellungen oder aus `--db`.
+`import_datev_data_root.py` verwendet `DATEV_DATA_ROOT` oder `--root`.
+
+`pytest-serial.sh` akzeptiert `FYNESTRA_PYTEST_LOCK` für den gemeinsamen Lockpfad
+und `FYNESTRA_PYTEST_TIMEOUT` für die maximale Laufzeit in Sekunden (Standard 1800,
+Werte bis einschließlich 0 deaktivieren das Limit). Ohne Lockpfad wird das temporäre
+Verzeichnis aus `TMPDIR` verwendet, ersatzweise das Systemverzeichnis `/tmp`.
+
+## Cockpit und Klassifikation: zusätzliche Betreiberregeln
+
+Die folgenden Schlüssel stehen ebenfalls in der privaten JSON-Datei unter
+`FYNESTRA_RULES_FILE`. Ohne Datei oder ohne diese Schlüssel bleibt das bisherige
+Verhalten unverändert. Dieses Beispiel enthält ausschließlich erfundene Suchtexte:
+
+```json
+{
+  "cockpit_umsatz_quellen": ["woocommerce"],
+  "privatabfluss_heuristik": false,
+  "privatabfluss_regeln": [
+    {"gegenpartei": ["Beispiel Versicherung"]},
+    {"gegenpartei": ["Beispiel Verein", "Beispiel Verband"], "zweck": ["Beitrag", "Umlage"]},
+    {"zweck": ["Wohnkosten"]}
+  ],
+  "junk_name_hints": ["Beispiel Sammelname"]
+}
+```
+
+- `cockpit_umsatz_quellen` begrenzt die Einnahmen für sämtliche berechneten
+  Umsatz-, Gewinn- und Monatswerte im Cockpit auf die angegebenen Werte von
+  `belegtransaktion.source`. Quellen werden exakt verglichen. Ohne Liste zählen
+  weiterhin alle Quellen; eine leere Liste zählt keine Einnahmen. Mit
+  `["woocommerce"]` gilt die frühere WooCommerce-Umsatzberechnung einschließlich
+  ihrer Realisierungs-, Storno- und Mitgliedschaftsfilter. Betriebsausgaben und
+  Bankbewegungen bleiben unverändert. Importierte Jahresabschlüsse behalten wie
+  bisher Vorrang bei den effektiven Jahresabschlusswerten.
+- `privatabfluss_regeln` ersetzt im Cockpit `private_bank_markers` und die Gehaltsprüfung
+  mit dem Inhaber, sobald die Liste mindestens einen Eintrag hat. Ein Objekt
+  trifft, wenn jede angegebene Feldliste mindestens einen enthaltenen Suchtext
+  trifft: UND zwischen `gegenpartei` und `zweck`, ODER innerhalb einer Liste und
+  zwischen Objekten. Leere Objekte, leere Listen und leere Suchtexte treffen
+  nichts. Es werden nur ASCII-Großbuchstaben A bis Z kleingeschrieben; Umlaute
+  bleiben unverändert. Felder und Suchtexte enden beim ersten Nullzeichen.
+- `privatabfluss_heuristik` ist standardmäßig `true`. Nur der JSON-Wert `false`
+  schaltet die generischen Privatmarker einschließlich Tankstellen für diese
+  Cockpit-Prüfung ab. Ohne `privatabfluss_regeln` bleiben `private_bank_markers`,
+  `owner_names` und die Gehaltsprüfung mit dem Inhaber aus dem Firmenprofil aktiv.
+  Andere Klassifikationsheuristiken außerhalb des Cockpits bleiben unverändert.
+- `junk_name_hints` ergänzt `JUNK_NAME_HINTS` bei der Klassifikation. Enthaltene
+  Suchtexte werden ohne Beachtung der Großschreibung gesucht; generische
+  Junk-Muster bleiben aktiv. Leere Suchtexte werden ignoriert.
