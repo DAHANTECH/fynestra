@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { appStorage } from '@/lib/storage'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, DEMO_MESSAGE, isDemo } from '@/lib/api/client'
 import { einspielen, exportieren, istSicherungsdatei, sicherungsstatusKey, useSicherungsstatus, useVerwerfen, useVormerken, type Sicherungsbericht, type Sicherungsstatus } from '@/lib/api/datensicherung'
@@ -131,6 +132,8 @@ function DatensicherungInhalt({ onToast }: { onToast: (msg: string, type?: 'succ
     }
     onToast('Sicherung zum Download bereitgestellt.')
     setPasswort(''); setWiederholung('')
+    // Hakt in „Starte hier“ den Schritt „Erste Sicherung herunterladen“ ab (nur dieser Browser).
+    try { appStorage.setItem('fynestra.starteHier.sicherung', '1') } catch { /* ohne Browserspeicher bleibt das Kästchen */ }
   })
 
   const pruefen = () => ausfuehren(async () => {

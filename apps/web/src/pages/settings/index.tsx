@@ -344,7 +344,7 @@ export default function Page() {
 
   useEffect(() => {
     const tab = new URLSearchParams(location.search).get('tab')
-    if (tab === 'data' || tab === 'ai' || tab === 'customers' || tab === 'module') setActiveTab(tab)
+    if (tab === 'data' || tab === 'ai' || tab === 'customers' || tab === 'module' || tab === 'backup') setActiveTab(tab)
   }, [location.search])
 
   const onSave = async () => {

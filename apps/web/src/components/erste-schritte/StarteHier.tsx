@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { appStorage } from '@/lib/storage'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Circle } from 'lucide-react'
 import { useModulAktiv } from '@/app/modules/useModulZustand'
@@ -28,13 +29,13 @@ export function startseitenSichtbarkeit(
 }
 
 function gespeichert(name: string) {
-  try { return localStorage.getItem(schlüssel + name) === '1' } catch { return false }
+  try { return appStorage.getItem(schlüssel + name) === '1' } catch { return false }
 }
 
 function speichern(name: string, wert: boolean) {
   try {
-    if (wert) localStorage.setItem(schlüssel + name, '1')
-    else localStorage.removeItem(schlüssel + name)
+    if (wert) appStorage.setItem(schlüssel + name, '1')
+    else appStorage.removeItem(schlüssel + name)
   } catch { /* Die Checkliste bleibt auch ohne Browserspeicher nutzbar. */ }
 }
 
@@ -67,7 +68,7 @@ export function StarteHier({ startseite = false }: { startseite?: boolean }) {
     { titel: 'Ausgangsrechnungen und Kunden', wozu: 'Damit du Rechnungen schreiben und Kunden wiederfinden kannst.', links: [['/rechnung-erstellen', 'Rechnung erstellen'], ['/import#kunden', 'Kunden importieren']], fertig: pflicht[3] },
     { titel: 'Fixkosten eintragen', wozu: 'Damit du deinen monatlichen Bedarf siehst.', links: [['/breakeven', 'Zu den Fixkosten']], fertig: pflicht[4] },
     ...(fahrtenAktiv ? [{ titel: 'Fahrten erfassen (optional)', wozu: 'Damit du betriebliche Fahrten nachvollziehen kannst.', links: [['/fahrten', 'Zu den Fahrten']], fertig: data.fahrten > 0 }] : []),
-    { titel: 'Erste Sicherung herunterladen', wozu: 'Damit du deine Daten wiederherstellen kannst.', links: [['https://github.com/DAHANTECH/fynestra/blob/main/docs/DATENSICHERUNG.md', 'Anleitung zur Datensicherung']], fertig: speicher.sicherung, sicherung: true },
+    { titel: 'Erste Sicherung herunterladen', wozu: 'Damit du deine Daten wiederherstellen kannst.', links: [['/settings?tab=backup', 'Sicherung herunterladen'], ['https://github.com/DAHANTECH/fynestra/blob/main/docs/DATENSICHERUNG.md', 'Anleitung zur Datensicherung']], fertig: speicher.sicherung, sicherung: true },
   ] : []
 
   const erledigt = pflicht.filter(Boolean).length
