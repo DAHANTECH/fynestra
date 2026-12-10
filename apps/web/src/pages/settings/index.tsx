@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Blocks, Brain, Database, Plus, Save, Trash2, UserRound, X } from 'lucide-react'
+import { Blocks, Brain, Database, Plus, Save, ShieldCheck, Trash2, UserRound, X } from 'lucide-react'
 import { ModulVerwaltung } from './ModulVerwaltung'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { Toast, mkToast, type ToastMsg } from '@/components/ui/Toast'
 import { useCompanyProfileQuery, useUpdateCompanyProfile, type CompanyProfileUpdate, type CompanyProfileWriteBody, type UstFristen, type UstJahresregel } from '@/lib/api/companyProfile'
 import { useCreateCustomField, useCustomFieldsQuery, useDeleteCustomField, useUpdateCustomField, type CustomField } from '@/lib/api/customSettings'
 import { IntegrationsSection } from '@/features/settings/IntegrationsSection'
+import { DatensicherungSection } from '@/features/settings/DatensicherungSection'
 import { ApiError } from '@/lib/api/client'
 
 type FieldKey = keyof CompanyProfileUpdate
-type SettingsTab = 'customers' | 'data' | 'ai' | 'module'
+type SettingsTab = 'customers' | 'data' | 'ai' | 'module' | 'backup'
 
 interface FieldDef { key: FieldKey; label: string; placeholder?: string; help?: string }
 interface Group { title: string; fields: FieldDef[] }
@@ -102,6 +103,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; Icon: typeof UserRound }[
   { id: 'data', label: 'Datenanbindung', Icon: Database },
   { id: 'ai', label: 'KI-Modelle', Icon: Brain },
   { id: 'module', label: 'Module', Icon: Blocks },
+  { id: 'backup', label: 'Datensicherung', Icon: ShieldCheck },
 ]
 
 function CustomCustomerFields({
@@ -342,7 +344,7 @@ export default function Page() {
 
   useEffect(() => {
     const tab = new URLSearchParams(location.search).get('tab')
-    if (tab === 'data' || tab === 'ai' || tab === 'customers' || tab === 'module') setActiveTab(tab)
+    if (tab === 'data' || tab === 'ai' || tab === 'customers' || tab === 'module' || tab === 'backup') setActiveTab(tab)
   }, [location.search])
 
   const onSave = async () => {
@@ -543,6 +545,15 @@ export default function Page() {
           hidden={activeTab !== 'module'}
         >
           {activeTab === 'module' && <ModulVerwaltung onToast={(msg, type) => setToast(mkToast(msg, type))} />}
+        </div>
+
+        <div
+          role="tabpanel"
+          id="settings-panel-backup"
+          aria-labelledby="settings-tab-backup"
+          hidden={activeTab !== 'backup'}
+        >
+          <DatensicherungSection active={activeTab === 'backup'} onToast={(msg, type) => setToast(mkToast(msg, type))} />
         </div>
       </div>
 

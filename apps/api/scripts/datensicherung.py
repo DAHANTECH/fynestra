@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import json
 import re
 import signal
@@ -36,6 +38,7 @@ def parser() -> argparse.ArgumentParser:
         if name in ('sichern', 'schluessel-nach-ziel'):
             befehl.add_argument('--arbeitsordner', type=Path, default=settings.fynestra_backup_work_dir)
         if name == 'sichern':
+            befehl.add_argument('--mit-passwort', action='store_true')
             befehl.add_argument('--nur-lokal', type=Path)
             befehl.add_argument('--ohne-aufraeumen', action='store_true')
         elif name == 'aufraeumen':
@@ -61,6 +64,23 @@ def _kurztext(fehler):
     return re.sub(r'(?<![\w/+=.-])[A-Za-z0-9_+=-]{43,}(?![\w/+=.-])', '[vertraulicher Wert]', str(fehler))
 
 
+def _passwort(bestaetigen=False):
+    wert = os.environ.get('FYNESTRA_BACKUP_PASSWORD')
+    if wert is None:
+        wert = getpass.getpass('Passwort der Sicherung: ')
+        if bestaetigen and wert != getpass.getpass('Passwort wiederholen: '):
+            raise krypto.PasswortFehler('Die Passwörter stimmen nicht überein.')
+    return wert
+
+
+class _VerzoegerteAblage:
+    def __init__(self, einstellung):
+        self.einstellung = einstellung
+
+    def laden(self):
+        return ablage_aus_einstellung(self.einstellung).laden()
+
+
 def main(argv=None) -> int:
     signal.signal(signal.SIGTERM, _abbruch)
     signal.signal(signal.SIGHUP, _abbruch)
@@ -71,7 +91,11 @@ def main(argv=None) -> int:
                 or args.befehl == 'pruefen' and args.datei is None):
             ziel_ordner(args.ziel)
         entfernt = MegaCmd()
-        ablage = ablage_aus_einstellung(args.schluessel) if hasattr(args, 'schluessel') else None
+        ablage = None
+        if args.befehl in ('sichern', 'pruefen'):
+            ablage = _VerzoegerteAblage(args.schluessel)
+        elif hasattr(args, 'schluessel'):
+            ablage = ablage_aus_einstellung(args.schluessel)
         if args.befehl == 'schluessel-anlegen':
             print(krypto.fingerabdruck(ablage.anlegen()))
             return 0
@@ -81,7 +105,8 @@ def main(argv=None) -> int:
             rel = settings.db_path.relative_to(settings.data_dir).relative_to(settings.app_env)
             ergebnis = ablauf.sichern(args.data_dir, (Path(args.env) / rel).as_posix(), args.env,
                                      ablage, entfernt, args.ziel, args.nur_lokal,
-                                     args.ohne_aufraeumen, args.taeglich, args.monatlich, args.arbeitsordner)
+                                     args.ohne_aufraeumen, args.taeglich, args.monatlich, args.arbeitsordner,
+                                     passwort=_passwort(True) if args.mit_passwort else None)
         elif args.befehl == 'liste':
             ergebnis = ablauf.liste(entfernt, args.ziel)
         elif args.befehl == 'aufraeumen':
@@ -89,7 +114,7 @@ def main(argv=None) -> int:
                                         args.monatlich, args.ausfuehren, umgebung=args.env)
         elif args.befehl == 'pruefen':
             ergebnis = ablauf.pruefen(args.data_dir, args.pruefort, ablage, args.datei,
-                                     args.stand, entfernt, args.ziel, args.env)
+                                     args.stand, entfernt, args.ziel, args.env, passwort_lesen=_passwort)
             print('Prüfung erfolgreich.' if ergebnis['ok'] else 'Prüfung fehlgeschlagen.')
             print(json.dumps(ergebnis, ensure_ascii=False, indent=2))
             return 0 if ergebnis['ok'] else 1

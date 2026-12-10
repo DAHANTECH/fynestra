@@ -5,6 +5,60 @@ konsistente Schnappschüsse, verschlüsselt das Archiv und lädt es über MEGAcm
 Die Wiederherstellungsprobe läuft in einem getrennten, zunächst leeren Prüfort.
 Es werden keine neuen Python-Abhängigkeiten benötigt.
 
+## Sicherung in der App
+
+**Die API hat keine Anmeldung. Jeder lokale Prozess kann eine Wiederherstellung
+vormerken. Deshalb nur auf dem eigenen Rechner betreiben und nicht öffentlich
+erreichbar machen.** Die Herkunftsprüfung erlaubt lokale Adressen; sie ersetzt
+keine Anmeldung.
+
+Die API für einen Knopf „Sicherung herunterladen“ ist vorhanden; die Anbindung eines
+Knopfs in der Oberfläche gehört nicht zu dieser Backend-Erweiterung. Der Ablauf:
+ein Passwort mit mindestens 12 Zeichen wählen und die heruntergeladene `.fbk`-Datei
+aufbewahren. **Passwort weg = Sicherung wertlos.** Es gibt keinen Ersatzschlüssel
+und keine Passwortwiederherstellung. Ein langes, zufälliges Passwort getrennt von
+der Datei aufbewahren. Export und Probe-Entschlüsselung benötigen keine Schlüsselablage.
+
+Beim Einspielen werden Datei und Passwort an die API gesendet. Die App entschlüsselt
+und prüft Dateihashes, SQLite-Integrität, Tabellenzeilen und Schema im privaten
+Datenunterordner `.wiederherstellung/`. Der Bericht nennt Erstellungszeit, Umgebung,
+Commit, Schema sowie Datei-, Tabellen- und Zeilenzahlen der Hauptdatenbank. Nur ein
+erfolgreich geprüfter Stand kann ausdrücklich vorgemerkt werden. Eine fremde Umgebung
+oder ein abweichender Hauptdatenbankpfad benötigt zusätzlich
+`andere_umgebung_erlauben: true`. Diese Erlaubnis wird gespeichert; beim Start
+wird die Umgebung erneut geprüft. Eine Schema-Version oberhalb der höchsten
+Migration im Code erfordert beim Vormerken zusätzlich `neueres_schema_erlauben: true`
+(Standard `false`). Die Vormerkung verändert keine Live-Daten.
+
+**Der Ersatz erfolgt beim nächsten Start der App, vor dem Öffnen der Datenbank.**
+Dabei werden Manifest und Daten vollständig erneut geprüft. Die bisherigen Daten
+bleiben unter `.vor-wiederherstellung-JJJJMMTT-HHMMSS/` im Datenordner erhalten,
+zusammen mit `WIEDERHERSTELLUNG.json`. Der Datenordner selbst wird nicht umbenannt;
+damit funktioniert der Ersatz auch auf einem eingehängten Docker-Volume. Bei einem
+abfangbaren Fehler werden die Verschiebungen zurückgerollt und
+`.wiederherstellung/FEHLGESCHLAGEN.json` meldet den Fehler. Ein harter Prozessabbruch
+(SIGKILL, Stromausfall) ist davon nicht abgedeckt. Bei einem zusätzlich fehlgeschlagenen
+Rückrollen wird der App-Start mit einer Fehlermeldung abgebrochen, die den
+Altordner nennt. Die erhaltenen Altstände müssen vor einem weiteren Start geprüft werden.
+
+Die Vormerkung lässt sich vor dem Neustart verwerfen. Ein neuer Upload ist erst danach
+zulässig. Frühere Altstände werden nicht automatisch gelöscht. `.wiederherstellung`
+und alle obersten Einträge mit Präfix `.vor-wiederherstellung-` sind von neuen
+Sicherungen und deren Manifest ausgeschlossen.
+
+Endpunkte stehen in [API.md](API.md#datensicherung). Es läuft höchstens eine
+Sicherungsoperation je API-Prozess gleichzeitig. Exporte liegen bis zum Ausliefern
+in einem privaten temporären Ordner und werden danach entfernt. Vor Export und
+Einspielprüfung werden eigene, markierte Exportreste älter als eine Stunde
+bereinigt; laufende, gesperrte Exporte bleiben erhalten. Die Statusabfrage
+bleibt auch während einer Sicherungsoperation verfügbar.
+`FYNESTRA_BACKUP_WORK_DIR` legt das Elternverzeichnis fest;
+`FYNESTRA_BACKUP_UPLOAD_MAX_MB` begrenzt Uploads, Standard 4096 MiB.
+`FYNESTRA_BACKUP_UNPACK_MAX_MB` begrenzt die entpackte Gesamtgröße auf standardmäßig
+20480 MiB. Vor dem Entpacken muss freier Speicher für die Summe aller
+Archivmitgliedsgrößen zuzüglich 10 Prozent Reserve vorhanden sein.
+Der Datenordner muss bereits existieren, bevor ein Arbeitsbereich angelegt wird.
+
 ## Einrichtung
 
 Befehle aus `apps/api` mit dessen Python-Umgebung ausführen:
@@ -98,6 +152,20 @@ sind ungültig. `aufraeumen` zeigt zunächst nur einen Plan. Mit `--ausfuehren`
 werden ausschließlich passende Dateien der aktuellen Umgebung (`--env` beziehungsweise `APP_ENV`) direkt im Ziel gelöscht; andere Umgebungen bleiben unverändert. Unterordner,
 Schlüsselkopien und fremde Namen bleiben erhalten. `.teil`-Dateien werden nie
 gelöscht; anhand des Namens über einen Tag alte Reste werden nur gemeldet.
+
+### CLI mit Passwort
+
+```sh
+.venv/bin/python scripts/datensicherung.py sichern --mit-passwort --nur-lokal /PFAD/ZUM/EXPORT
+.venv/bin/python scripts/datensicherung.py pruefen --datei /PFAD/ZUR/DATEI.fbk --pruefort /PFAD/ZUR/PROBE
+```
+
+`sichern --mit-passwort` erzeugt Version 2. `pruefen` erkennt die Version automatisch,
+auch nach einem Download mit `--stand`. Beide lesen `FYNESTRA_BACKUP_PASSWORD`, wenn
+diese Umgebungsvariable gesetzt ist, sonst verdeckt per `getpass`. Beim interaktiven
+Sichern muss das Passwort zweimal gleich eingegeben werden. Passwörter niemals als
+Shellargument oder in Protokolle schreiben. Im Passwortmodus wird keine
+Schlüsselablage benötigt; ohne `--mit-passwort` bleibt der v1-Schlüsselmodus erhalten.
 
 ## Wiederherstellung
 
@@ -217,6 +285,35 @@ oder fehlerhafter Hauptdatenbank-Schnappschuss bricht die Sicherung ab;
 Nebendatenbankfehler werden im Manifest gemeldet. Symlinks und Sonderdateien
 werden übersprungen. Die SQLite-Schnappschüsse sind jeweils konsistent, aber
 keine gemeinsame Transaktion über mehrere Datenbanken und Belegdateien.
+
+## Passwortcontainer Version 2
+
+Version 1 bleibt unverändert lesbar und schreibbar. Version 2 verwendet ebenfalls
+AES-256-GCM und dieselben Blockdatensätze, Nonces und Endkennungen, aber einen
+49-Byte-Kopf. Alle Integer sind unsigned und Big-Endian:
+
+| Offset | Länge | Inhalt |
+| --- | --- | --- |
+| 0 | 8 | Magic `FYNBAK1\0` |
+| 8 | 1 | Version `02` |
+| 9 | 4 | Blockgröße |
+| 13 | 8 | Zufälliges Nonce-Präfix |
+| 21 | 1 | KDF-Kennung `01` für scrypt |
+| 22 | 1 | log2(N), Standard 17 |
+| 23 | 1 | r, Standard 8 |
+| 24 | 1 | p, Standard 1 |
+| 25 | 16 | Zufälliges Salt |
+| 41 | 8 | Erste acht Byte SHA-256 des abgeleiteten Schlüssels |
+
+Das Passwort wird vor der Ableitung in Unicode NFC normalisiert und dann als
+UTF-8 kodiert. NFC und NFD derselben Zeichenkette öffnen dieselbe Datei.
+Ein Passwort aus nur Leerraum wird abgelehnt.
+scrypt leitet aus dem UTF-8-Passwort einen 32-Byte-Schlüssel ab (N=2^17, r=8, p=1).
+Beim Lesen gelten log2(N) von 14 bis 18, r von 1 bis 8 und p von 1 bis 2;
+andere Parameter oder KDF-Kennungen werden vor der Ableitung abgelehnt.
+Ein abweichender Fingerabdruck meldet „falsches Passwort“, bevor Klartext entsteht.
+Die AAD jedes Blocks sind der **vollständige 49-Byte-Kopf**, die vier Byte Blocknummer
+und das eine Byte Endkennung. Mindestlänge beim Verschlüsseln: 12 Zeichen nach NFC-Normalisierung.
 
 ## Betrieb und Grenzen
 

@@ -64,6 +64,7 @@ describe('Checkliste', () => {
     expect(html).toContain('1 von 6 erledigt')
     expect(html).toContain('aria-label="Erste Sicherung herunterladen: erledigt"')
     expect(html).toContain('target="_blank" rel="noreferrer"')
+    expect(html).toContain('href="/settings?tab=backup"')
     expect(html).toContain('checked=""')
   })
 

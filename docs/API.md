@@ -26,7 +26,7 @@ API nutzt, läuft auf demselben Rechner.
 | Kunden | `POST /api/customers`, `POST /api/customers/import-csv` | Kundenliste, Rechnungsempfänger |
 | Fixkosten (Firma, privat) | `POST /api/breakeven/firm-costs/import/preview` und `/commit`, ebenso `priv-costs` | Fixkosten, Break-even |
 | Fahrten und Tankbuchungen | `POST /api/fahrten/import/{fahrten|tankbuchungen}/vorschau`, dann ohne `/vorschau` | Fahrtenbuch, Kilometerpauschale |
-| Ausgabebelege | noch kein allgemeiner Import | – |
+| Ausgabebelege | `POST /api/expenses/import`, Feld `file`; CSV bis 5 MB; `?commit=false` Vorschau, `?commit=true` Übernahme | Übernommene Zeilen werden Belegtransaktionen mit Quelle `beleg_import` und zählen in Vorsteuer (Kz66), EÜR und Cockpit-Monatsausgaben. Im Cockpit zählen nicht stornierte Ausgaben der Kategorie `BETRIEBSAUSG` (auch bei fehlender Kategorie), netto nach betrieblichem Lieferantenanteil. Sobald solche Belegtransaktionen in einem gültigen Monat des Jahres vorliegen, ersetzt `belegtransaktion` die alte Ausgabentabelle `expense` als Quelle für das ganze Jahr, auch in Monaten ohne Belege; kein Filter auf `beleg_import`. Keine Änderung der Fixkostenplanung |
 
 Die Seite **Daten importieren** in der App (`/import`) zeigt dieselben Formate mit
 Beispieldateien zum Herunterladen.
@@ -196,3 +196,32 @@ innerhalb der Datei und gegen vorhandene `imp-`-Schlüssel erkannt. Nach der Üb
   sind `null`. Die Oberfläche erlaubt eigene Werte und die erneute Übernahme der Quelle.
 
 Zulässige Jahre: 2000 bis 2100. Rechenstand im Frontend: Tarifjahr 2026 für beide Jahre.
+
+## Datensicherung
+
+Die Backend-API ermöglicht passwortgeschützte Downloads und eine geprüfte
+Wiederherstellung beim nächsten App-Start. Die Oberfläche muss diese Endpunkte noch
+anbinden. Passwörter haben beim Export mindestens 12 Zeichen und werden nicht gespeichert.
+Ohne Passwort ist die Sicherung wertlos; Version 1 mit Ablageschlüssel bleibt über die CLI nutzbar.
+
+| Endpunkt | Eingabe und Ergebnis |
+| --- | --- |
+| `POST /api/datensicherung/export` | JSON `{"passwort": "…"}`; `.fbk`-Download als `application/octet-stream` mit `Content-Disposition: attachment` |
+| `POST /api/datensicherung/einspielen` | Multipart-Felder `datei`, `passwort`; Prüfbericht mit `ok`, Abweichungen, Hinweisen, Umgebung, Commit, Schema, Datei-, Tabellen- und Zeilenzahlen |
+| `GET /api/datensicherung/status` | `zustand`: `keiner`, `geprueft`, `vorgemerkt` oder `fehlgeschlagen`; Bericht, gegebenenfalls Fehler und `fruehere_staende` |
+| `POST /api/datensicherung/vormerken` | JSON `{"bestaetigen": true, "andere_umgebung_erlauben": false, "neueres_schema_erlauben": false}`; erfolgreicher unveränderter Prüfstand erforderlich; ersetzt beim nächsten Start |
+| `POST /api/datensicherung/verwerfen` | JSON `{}`; entfernt den Prüfbereich einschließlich Vormerkung und Fehlerstatus |
+
+Jede Route verweigert einen vorhandenen fremden `Origin` mit 403. Zugelassen sind die
+konfigurierten lokalen Ursprünge sowie HTTP-/HTTPS-Ursprünge mit `localhost`,
+`127.0.0.1` oder `::1` auf beliebigen gültigen Ports. Lokale API-Clients können
+ohne `Origin` zugreifen. Die API hat keine Anmeldung; jeder lokale Prozess kann
+eine Wiederherstellung vormerken. Deshalb nur auf dem eigenen Rechner betreiben. Schreibende Routen außer dem Multipart-Upload verlangen
+`Content-Type: application/json`, sonst 415. Eine gleichzeitig laufende Sicherungsoperation
+führt bei schreibenden Routen zu 409; `GET /status` bleibt verfügbar. Ungültige Eingaben und falsche Passwörter führen zu 422; ein zu großer Upload
+zu 413 (Standard 4096 MiB, Einstellung `FYNESTRA_BACKUP_UPLOAD_MAX_MB`). Prüfabweichungen
+liefern dagegen 200 mit `ok: false` und erlauben keine Vormerkung.
+
+Der Start prüft den vorgemerkten Stand erneut vor der Datenbankinitialisierung. Alte
+Daten bleiben unter `.vor-wiederherstellung-*` im Datenordner. Einzelheiten und CLI-Modus:
+[Datensicherung](DATENSICHERUNG.md).
