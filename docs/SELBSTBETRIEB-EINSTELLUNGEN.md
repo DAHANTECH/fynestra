@@ -24,6 +24,24 @@ Betreiberdaten werden lokal konfiguriert und gehören nicht ins Repository. Für
 
 Die Regeldatei unterstützt `owner_names`, `stopwords`, `own_domains`, `private_bank_markers`, `other_account_markers` und `de_vat_bank_markers` als Listen von Suchtexten. `issuer_aliases` und `card_merchants` enthalten Suchtext-/Namenspaare; `vendor_countries` enthält Suchtext, Land und Begründung. `vendor_categories` enthält `contains`, `category`, `receipt_status`, `note` und `direction`. Ohne Datei gelten keine Betreiberregeln. Generische Privatmarker für Tankstellen, Krankenkassen und Kfz-Steuer bleiben aktiv; diese bestehende Heuristik behandelt Kraftstoff bei Abrechnung über die Kilometerpauschale als privat. Firmenname und Inhaber aus dem Profil ergänzen automatisch die Matcher-Stoppwörter. Eigene Regeln vor dem Echtbetrieb fachlich prüfen.
 
+Für den Jahresendrechner ergänzt `euer_privat_empfaenger` die privaten Empfänger
+als Paare `[Regex, Begründung]`. Die Muster werden ohne Beachtung der Großschreibung
+nur im Empfängerfeld geprüft, nicht im Verwendungszweck. Ungültige reguläre Ausdrücke
+werden übersprungen. `owner_names` und das Profilfeld `inhaber` ergänzen automatisch
+Privatentnahmen; die Namen werden als wörtlicher Text mit flexiblem Leerraum behandelt.
+Ohne diese Einstellungen gelten keine empfängerbezogenen Privatregeln.
+
+Beispiel mit ausschließlich erfundenen Namen für `FYNESTRA_RULES_FILE`:
+
+```json
+{
+  "owner_names": ["Erika Muster"],
+  "euer_privat_empfaenger": [
+    ["Musterkasse Gesundheit", "Private Krankenversicherung"]
+  ]
+}
+```
+
 `DATEV_AUTHORITY_FILE` enthält je Eintrag `year`, `file`, `label`, `income`, `expenses`, `result` und `notes`. Nur anhand der Originalunterlagen geprüfte Werte eintragen.
 
 `apps/start-dev.sh` startet standardmäßig `APP_ENV=dev` mit `data/` im Repository.

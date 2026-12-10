@@ -85,3 +85,6 @@ apps/web/public/tools/finanz-cockpit/*.html
 
 # Synthetische Steuerpaket-Fixtures (erzeugt von erzeuge_fixtures.py)
 !apps/api/tests/steuerpaket/fixtures/*.csv
+
+/data.vor-wiederherstellung-*/
+/.wiederherstellung-*/

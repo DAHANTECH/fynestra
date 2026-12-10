@@ -6,6 +6,7 @@ import datetime
 import json
 import math
 import re
+from decimal import Decimal
 from typing import Annotated, Any
 
 import yaml
@@ -18,6 +19,7 @@ from app.core.database import get_v2_db
 from app.core.operator_rules import generic_private_marker, rule_strings
 from app.repositories import finance_cockpit_repo, tax_payment_repo
 from app.repositories.company_profile_repo import fetch_company_profile
+from app.services.euer_zufluss import euer_monate
 from app.services.steuerpaket_native.rechner import _period_profit_inputs, _profit_date_expression
 from app.repositories.tax_report_repo import _has_order_snapshot, income_realisierungs_filter
 
@@ -233,12 +235,25 @@ async def get_ist(jahr: Jahr, db: aiosqlite.Connection = Depends(_nur_lesen)):
           AND (b.type = 'expense' OR (b.type = 'income' {realisiert}
             AND (COALESCE(b.source, '') <> 'manual' OR b.payment_status = 'paid')))""", window,
     )).fetchone()
+    belegwert = None
     if belege[0]:
         inputs = await _period_profit_inputs(db, window, nach_zahlung=True)
-        ergebnis['gewinnBisher'] = _wert(round(inputs['einnahmen_netto'] - inputs['betriebsausgaben'], 2),
-                                       'Steuerpaket nach Zahlungsdatum (§ 11 EStG): Einnahmen netto minus Betriebsausgaben', belege[1])
+        belegwert = round(inputs['einnahmen_netto'] - inputs['betriebsausgaben'], 2)
+    bank_monate = await euer_monate(db, jahr)
+    if any(m['anzahl'] for m in bank_monate.values()):
+        ergebnis['gewinnBisher'] = _wert(
+            float(round(sum((m['ergebnis'] for m in bank_monate.values()), Decimal('0')), 2)),
+            'Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)',
+            max(m['stand'] for m in bank_monate.values() if m['anzahl']),
+        )
     ergebnis['gewinnBisher'].update(
         belegeMitZahlungsdatum=belege[0] - belege[2], belegeNachRechnungsdatum=belege[2],
+        belegsicht={'wert': belegwert, 'belegeMitZahlungsdatum': belege[0] - belege[2],
+                    'belegeNachRechnungsdatum': belege[2]},
+        monate=[{'monat': monat, 'ergebnis': float(round(m['ergebnis'], 2)),
+                 'anzahl': m['anzahl'], 'unklarAnzahl': m['unklar_anzahl']}
+                for monat, m in bank_monate.items()],
+        unklarAnzahl=sum(m['unklar_anzahl'] for m in bank_monate.values()),
     )
 
     payments = (await tax_payment_repo.fetch_tax_payments(db, jahr)).payments

@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     backend_host: str = '127.0.0.1'
     backend_port: int = 8001          # 8001 um Konflikt mit altem System zu vermeiden
     log_level: str = 'info'
+    fynestra_backup_work_dir: Path | None = None
+    fynestra_backup_remote_dir: str | None = None
+    fynestra_backup_key: str = ''
+    fynestra_backup_keep_daily: int = 30
+    fynestra_backup_keep_monthly: int = 12
 
     @field_validator('app_env')
     @classmethod

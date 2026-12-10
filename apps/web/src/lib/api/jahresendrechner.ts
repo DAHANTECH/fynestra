@@ -15,7 +15,11 @@ export type JahresendPlan = JahresendEingaben & JahresendSchalter & {
 export interface IstWert<T = number> { wert: T | null; quelle: string; stand: string | null }
 export interface JahresendIst {
   kontostand: IstWert
-  gewinnBisher: IstWert & { belegeMitZahlungsdatum?: number; belegeNachRechnungsdatum?: number }
+  gewinnBisher: IstWert & {
+    belegeMitZahlungsdatum?: number; belegeNachRechnungsdatum?: number; unklarAnzahl?: number
+    monate?: { monat: number; ergebnis: number; anzahl: number; unklarAnzahl: number }[]
+    belegsicht?: { wert: number | null; belegeMitZahlungsdatum: number; belegeNachRechnungsdatum: number }
+  }
   vorauszahlungenEst: IstWert
   vorauszahlungenGewst: IstWert
   hebesatz: IstWert

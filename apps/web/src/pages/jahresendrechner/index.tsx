@@ -55,9 +55,10 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
   const vergleich = plan.vergleich ? rechne(eingaben(plan.vergleich)) : undefined
   const meldungen = hinweise(r, s)
   const ohneZahlungsdatum = ist?.gewinnBisher.belegeNachRechnungsdatum
-  if (ohneZahlungsdatum != null && ohneZahlungsdatum > 0) meldungen.push({
+  const unklar = ist?.gewinnBisher.unklarAnzahl
+  if (unklar != null && unklar > 0) meldungen.push({
     kategorie: 'risiko',
-    text: `Für ${ohneZahlungsdatum} Belege fehlt das Zahlungsdatum; im Dezember gestellte, im Januar bezahlte Rechnungen werden so noch diesem Jahr zugerechnet.`,
+    text: `${unklar} Bankumsätze sind nicht eindeutig zuzuordnen und fehlen im Gewinn bisher.`,
   })
   type Zahlenfeld = 'material' | 'investitionsabzug' | 'zusatzAbschreibung' | 'puffer' | 'entnahmeMonat' | 'vorsorgeMonat' | 'etfMonat' | 'ueberschussPlanMonat' | 'fixkostenMonat' | 'krankenkasseMonat' | 'lizenzMonat'
   const abwahlen = { material: 'materialAktiv', investitionsabzug: 'investitionsabzugAktiv', zusatzAbschreibung: 'zusatzAbschreibungAktiv' } as const
@@ -160,7 +161,7 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
             return <div key={feld}>
               <label>{label}<Zahl min={feld === 'kontostand' || feld === 'gewinnOhneEntscheidungen' || feld === 'ueberschussRuhigMonat' ? null : 0} label={label} wert={plan[feld] ?? 0} ändern={v => patch({ [feld]: v })} /></label>
               {quelle === 'gewinnBisher' && ist?.gewinnBisher.belegeMitZahlungsdatum != null && ohneZahlungsdatum != null && <small>
-                {ist.gewinnBisher.belegeMitZahlungsdatum} Belege nach Zahlungsdatum, {ohneZahlungsdatum} ohne Zahlungsdatum nach Rechnungsdatum gezählt
+                Belegsicht zum Vergleich: {ist.gewinnBisher.belegeMitZahlungsdatum} Belege nach Zahlungsdatum, {ohneZahlungsdatum} ohne Zahlungsdatum nach Rechnungsdatum gezählt
               </small>}
               {feld === 'ueberschussRuhigMonat' && <small>Ist-Referenz: {daten?.wert == null ? 'nicht ermittelbar' : euro(daten.wert)}; enthält Fixkosten und Vergütung bereits; beim Übernehmen diese Felder nicht doppelt zählen</small>}
               <small>{daten?.wert == null ? 'nicht ermittelbar, bitte eintragen' : `${daten.quelle} · Stand: ${daten.stand ?? 'nicht angegeben'}${plan[feld] !== daten.wert ? ' · überschrieben' : ''}`}</small>

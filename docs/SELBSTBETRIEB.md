@@ -74,6 +74,8 @@ Die Daten bleiben im Volume. Ausstehende Migrationen laufen beim Backend-Start.
 
 ### Sicherung des Volumes
 
+Für verschlüsselte Exporte mit MEGA-Upload und geprüfter Wiederherstellung siehe [Datensicherung](DATENSICHERUNG.md).
+
 Für eine konsistente Sicherung beide Dienste stoppen. Das folgende Beispiel
 erzeugt ein datiertes Archiv im aktuellen Verzeichnis und liest das vollständige
 Volume einschließlich Datenbanken und Verschlüsselungsschlüssel:

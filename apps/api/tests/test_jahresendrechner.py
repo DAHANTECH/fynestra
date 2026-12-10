@@ -204,8 +204,15 @@ async def test_ist_aus_bank_belegen_und_firmenprofil(client, connection):
     assert db.total_changes == vorher
     assert r['kontostand']['wert'] == 16000
     assert r['kontostand']['stand'] == '2026-02-10'
-    assert r['gewinnBisher']['wert'] == 18000
-    assert r['gewinnBisher']['stand'] == '2026-02-01'
+    assert r['gewinnBisher']['wert'] == 10000
+    assert r['gewinnBisher']['belegsicht']['wert'] == 18000
+    assert r['gewinnBisher']['monate'] == [
+        {'monat': 1, 'ergebnis': 6000, 'anzahl': 4, 'unklarAnzahl': 0},
+        {'monat': 2, 'ergebnis': 4000, 'anzahl': 5, 'unklarAnzahl': 0},
+    ]
+    assert r['gewinnBisher']['unklarAnzahl'] == 0
+    assert r['gewinnBisher']['quelle'] == 'Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)'
+    assert r['gewinnBisher']['stand'] == '2026-02-10'
     assert r['vorauszahlungenEst']['wert'] == 2000
     assert r['vorauszahlungenGewst']['wert'] == 1000
     assert r['vorauszahlungenFolgejahr']['wert'] is None
@@ -384,16 +391,16 @@ async def test_ausgabe_zählt_im_zahlungsjahr(client, connection, zahlungsdatum)
     )
     await connection.commit()
     vorher = connection.total_changes
-    for jahr, wert, anzahl, stand in [(2026, None, 0, None), (2027, -250, 1, '2027-01-05')]:
+    for jahr, wert, anzahl in [(2026, None, 0), (2027, -250, 1)]:
         response = await client.get(f'/api/jahresendrechner/{jahr}/ist')
         assert response.status_code == 200, response.text
         gewinn = response.json()['gewinnBisher']
-        assert gewinn['wert'] == wert
-        assert gewinn['stand'] == stand
+        assert gewinn['wert'] is None
+        assert gewinn['belegsicht']['wert'] == wert
+        assert gewinn['stand'] is None
         assert gewinn['belegeMitZahlungsdatum'] == anzahl
         assert gewinn['belegeNachRechnungsdatum'] == 0
-        if anzahl:
-            assert gewinn['quelle'] == 'Steuerpaket nach Zahlungsdatum (§ 11 EStG): Einnahmen netto minus Betriebsausgaben'
+        assert gewinn['quelle'] == 'nicht ermittelbar'
     assert connection.total_changes == vorher
 
 
@@ -406,8 +413,9 @@ async def test_ausgabe_ohne_zahlungsdatum_zählt_nach_rechnungsdatum(client, con
     )
     await connection.commit()
     gewinn = (await client.get('/api/jahresendrechner/2026/ist')).json()['gewinnBisher']
-    assert gewinn['wert'] == -200
-    assert gewinn['stand'] == '2026-12-20'
+    assert gewinn['wert'] is None
+    assert gewinn['belegsicht']['wert'] == -200
+    assert gewinn['stand'] is None
     assert gewinn['belegeMitZahlungsdatum'] == 0
     assert gewinn['belegeNachRechnungsdatum'] == 1
 
@@ -434,9 +442,32 @@ async def test_zahlungsmodus_behält_rückfälle_und_ausschlüsse(
     )
     await connection.commit()
     gewinn = (await client.get('/api/jahresendrechner/2027/ist')).json()['gewinnBisher']
-    assert gewinn['wert'] == wert
+    assert gewinn['wert'] is None
+    assert gewinn['belegsicht']['wert'] == wert
     assert gewinn['belegeMitZahlungsdatum'] == mit_zahlung
     assert gewinn['belegeNachRechnungsdatum'] == ohne_zahlung
+
+
+@pytest.mark.asyncio
+async def test_bankgewinn_centgenau_ohne_belege_mit_unklaren_zahlungen(client, connection):
+    await bank(connection, 'kunde', 1, 119.19, 'inflow')
+    await bank(connection, 'uva', 1, 19.19, 'outflow', 'UVA', 'Finanzamt')
+    await bank(connection, 'erstattung', 2, 10.05, 'inflow', 'Umsatzsteuer Erstattung', 'Finanzamt')
+    await bank(connection, 'unklar', 2, 30, 'outflow', 'ESt und USt', 'Finanzamt')
+    await connection.commit()
+    vorher = connection.total_changes
+    gewinn = (await client.get('/api/jahresendrechner/2026/ist')).json()['gewinnBisher']
+    assert gewinn['wert'] == 110.05
+    assert gewinn['stand'] == '2026-02-10'
+    assert gewinn['unklarAnzahl'] == 1
+    assert gewinn['monate'] == [
+        {'monat': 1, 'ergebnis': 100.0, 'anzahl': 2, 'unklarAnzahl': 0},
+        {'monat': 2, 'ergebnis': 10.05, 'anzahl': 2, 'unklarAnzahl': 1},
+    ]
+    assert gewinn['belegsicht'] == {
+        'wert': None, 'belegeMitZahlungsdatum': 0, 'belegeNachRechnungsdatum': 0,
+    }
+    assert connection.total_changes == vorher
 
 
 @pytest.mark.asyncio
