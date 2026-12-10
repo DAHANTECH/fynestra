@@ -250,7 +250,10 @@ main:has(> .jahresendrechner){overflow:visible}
 .jahresendrechner .pfl{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--je-text2);cursor:pointer}
 .jahresendrechner .px{background:transparent;border:0;color:var(--je-muted);font-size:16px;line-height:1;cursor:pointer;padding:0}
 .jahresendrechner .px:hover{color:var(--je-risiko)}
-.jahresendrechner .pneu{display:flex;gap:10px;align-items:center;height:26px;border-top:1px solid var(--je-border);font-size:11px;color:var(--je-muted)}
+.jahresendrechner .pneu{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0 2px;border-top:1px solid var(--je-border);font-size:11px;color:var(--je-muted)}
+.jahresendrechner .neu-knopf{background:var(--je-cta);color:var(--je-cta-fg);border:0;border-radius:var(--radius-md);font:inherit;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.jahresendrechner .neu-knopf:hover{filter:brightness(1.08)}
+.jahresendrechner .neu-knopf:disabled{opacity:.5;cursor:not-allowed}
 .jahresendrechner .link{background:transparent;border:0;color:var(--je-primary-l);font:inherit;font-size:13px;cursor:pointer;padding:0}
 .jahresendrechner .rz{display:grid;grid-template-columns:22px minmax(100px,1fr) minmax(60px,150px) 86px 112px;align-items:center;gap:8px;height:30px;border-top:1px solid var(--je-border)}
 .jahresendrechner .kopfzeile + .rz{border-top:0}

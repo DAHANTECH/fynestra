@@ -86,10 +86,10 @@ export function Positionen({ positionen, ändern, wirkung, jahr }: {
         <button type="button" className="px" aria-label={`Position ${i + 1} entfernen`} title="Position entfernen" onClick={() => ändern(positionen.filter(pos => pos.id !== p.id))}>×</button>
       </div>
     })}
-    <div className="pneu"><button type="button" className="link" disabled={positionen.length >= 200} onClick={() => {
+    <div className="pneu"><span>Zahlung oder Kauf, den du noch planst</span><button type="button" className="neu-knopf" disabled={positionen.length >= 200} onClick={() => {
       const id = crypto.randomUUID()
       neuerName.current = id
       ändern([...positionen, { id, name: 'Neue Position', betrag: 1000, art: 'ausgabe', pflicht: false, an: true, wann: 'jetzt' }])
-    }}>+ Position hinzufügen</button><span>Zahlung oder Kauf, den du noch planst</span></div>
+    }}>+ Position hinzufügen</button></div>
   </div>
 }

@@ -109,7 +109,7 @@ describe('Ansicht nach Vorlage', () => {
     const html = renderToStaticMarkup(<Jahresendrechner />)
     expect(html).toContain('class="rz pz pflicht aus"')
     expect(html).toContain('Pflicht: Januar')
-    expect(html).toContain('class="link" disabled="">+ Position hinzufügen')
+    expect(html).toContain('class="neu-knopf" disabled="">+ Position hinzufügen')
     expect(html).toContain('Testposition ist eine Pflichtzahlung: sie entfällt nicht')
     expect(html).toContain('>Dez.</button>')
     expect(html).toContain('>2027</button>')
