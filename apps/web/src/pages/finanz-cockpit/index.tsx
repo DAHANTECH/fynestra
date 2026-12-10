@@ -1,4 +1,5 @@
 import { appStorage } from '@/lib/storage'
+import { StarteHier } from '@/components/erste-schritte/StarteHier'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import {
   RefreshCw, X, Maximize2, ChevronDown,
@@ -3175,6 +3176,7 @@ export default function FinanzCockpitPage() {
   return (
     <PageContainer title="Finanzcockpit" description="Tracke und manage deine Finanzen.">
       <style>{cockpitCss}</style>
+      <StarteHier startseite />
       <div className={`fc-cockpit ${amountsVisible ? '' : 'fc-amounts-hidden'} ${isSyncing ? 'fc-syncing' : ''}`}>
         <div className="fc-demo">Echte Datenquellen: Bankbewegungen aus DATEV-Import, WooCommerce-Umsätze, klassifizierte Betriebsausgaben und erkannte Steuerzahlungen. Fehlende Salden werden nicht geschätzt.</div>
         <div className="fc-shell">

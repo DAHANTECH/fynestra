@@ -1,5 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { StarteHier } from '@/components/erste-schritte/StarteHier'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api/client'
 import { belegImportText, belegErfolgText, belegMuster, type BelegImportSummary } from './belegImportText'
@@ -10,23 +11,12 @@ import {
 } from '@/lib/api/documents'
 import { fahrtenMuster, tankMuster } from './importMuster'
 import { ablageText, bankImportText } from './importText'
+import bankMuster from './muster/bankumsaetze.csv?raw'
+import kundenMuster from './muster/kunden.csv?raw'
+import fixkostenMuster from './muster/fixkosten.csv?raw'
 
 // Kontoauszüge und Ausgabebelege werden hier geprüft und übernommen.
 // Weitere Importe sind auf den jeweiligen Fachseiten verlinkt.
-
-const bankMuster = `Datum;Betrag;Gegenpartei;Verwendungszweck
-02.01.2026;1.250,00;Muster GmbH;Rechnung 2026-001
-05.01.2026;-49,90;Beispiel Software AG;Abo Januar
-12.01.2026;-450,00;Erika Beispiel;Büromiete Januar
-`
-const kundenMuster = `name;email;strasse;plz;ort;land
-Muster GmbH;info@example.com;Musterweg 1;10115;Berlin;DE
-Erika Beispiel;erika@example.com;Beispielstraße 5;80331;München;DE
-`
-const fixkostenMuster = `Name;Kategorie;Betrag;Vorsteuer;Einmalig
-Büromiete;Raum;450,00;nein;nein
-Buchhaltungssoftware;Software;29,90;ja;nein
-`
 
 const knopf: CSSProperties = {
   border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: '6px 12px',
@@ -48,8 +38,8 @@ function Spalten({ zeilen }: { zeilen: [string, string][] }) {
   </tr>)}</tbody></table>
 }
 
-function Abschnitt({ titel, wirkung, children }: { titel: string; wirkung: string; children: ReactNode }) {
-  return <section className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={karte}>
+function Abschnitt({ id, titel, wirkung, children }: { id?: string; titel: string; wirkung: string; children: ReactNode }) {
+  return <section id={id} className="rounded-[var(--radius-card)] p-4 flex flex-col gap-3" style={karte}>
     <div>
       <h2 className="font-semibold">{titel}</h2>
       <p className="text-sm" style={leise}>{wirkung}</p>
@@ -149,8 +139,16 @@ function BelegUpload() {
 }
 
 export default function ImportSeite() {
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [hash])
   return <PageContainer title="Daten importieren">
     <div className="flex flex-col gap-4" style={{ color: 'var(--color-text-primary)' }}>
+      <details>
+        <summary className="cursor-pointer font-semibold">Starte hier: Schritt für Schritt</summary>
+        <StarteHier />
+      </details>
       <p className="text-sm" style={leise}>
         So kommen deine eigenen Zahlen in FYNESTRA. Jede Datei wird erst geprüft, bevor Buchungen
         gespeichert werden; doppelte Zeilen werden erkannt. Verarbeitet wird nur in deiner eigenen
@@ -159,7 +157,7 @@ export default function ImportSeite() {
       </p>
 
       <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-        <Abschnitt titel="Bankumsätze" wirkung="Füllt Kontostand, Ein- und Ausgänge je Monat und den Geschäftsverlauf.">
+        <Abschnitt id="bankumsaetze" titel="Bankumsätze" wirkung="Füllt Kontostand, Ein- und Ausgänge je Monat und den Geschäftsverlauf.">
           <Spalten zeilen={[
             ['Datum', 'TT.MM.JJJJ, TT.MM.JJ oder JJJJ-MM-TT'],
             ['Betrag', 'positiv = Eingang, negativ = Ausgang; 1.234,56 oder 1,234.56'],
@@ -183,7 +181,7 @@ export default function ImportSeite() {
           <Link className="underline" to="/rechnung-erstellen">Rechnung erstellen</Link>
         </Abschnitt>
 
-        <Abschnitt titel="Kunden" wirkung="Kundenliste und Rechnungsempfänger.">
+        <Abschnitt id="kunden" titel="Kunden" wirkung="Kundenliste und Rechnungsempfänger.">
           <Spalten zeilen={[
             ['name', 'Pflicht'],
             ['email', 'optional; gleiche E-Mail aktualisiert einen vorhandenen Kunden'],
@@ -217,7 +215,7 @@ export default function ImportSeite() {
           <Link className="underline" to="/fahrten">Zum Fahrten-Import</Link>
         </Abschnitt>
 
-        <Abschnitt titel="Ausgabebelege" wirkung="Betriebsausgaben und Vorsteuer.">
+        <Abschnitt id="ausgabebelege" titel="Ausgabebelege" wirkung="Betriebsausgaben und Vorsteuer.">
           <Spalten zeilen={[
             ['Datum', 'Pflicht: TT.MM.JJJJ, TT.MM.JJ oder JJJJ-MM-TT'],
             ['Lieferant, Rechnungsnummer', 'Pflicht'],
