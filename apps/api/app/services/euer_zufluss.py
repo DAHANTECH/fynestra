@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 
-from app.core.operator_rules import rule_pairs, rule_strings
+from app.core.operator_rules import rule_list, rule_pairs, rule_strings
 from app.repositories.company_profile_repo import fetch_company_profile
 
 PRIVAT_VWZ_IMMER = [
@@ -120,6 +120,28 @@ _KARTEN_ZEITSTEMPEL = re.compile(r"(?<!\d)\d{2}-\d{2}-\d{4}T\d{2}:\d{2}:\d{2}(?!
 
 def _umsatzart(vwz: str) -> str:
     return 'Kartenzahlung' if _KARTEN_ZEITSTEMPEL.search(vwz) else ''
+
+
+def kanzleiwert(jahr: int) -> dict | None:
+    """Den jüngsten gültigen Kanzleistand des Jahres mit Decimal-Beträgen lesen."""
+    gewählt = None
+    for eintrag in rule_list('euer_kanzleiwerte'):
+        if not isinstance(eintrag, dict):
+            continue
+        if (type(eintrag.get('jahr')) is not int or eintrag['jahr'] != jahr
+                or type(eintrag.get('bis_monat')) is not int
+                or not 1 <= eintrag['bis_monat'] <= 12
+                or not isinstance(eintrag.get('quelle'), str)):
+            continue
+        beträge = [eintrag.get('ergebnis'), eintrag.get('nicht_abziehbare_gewst', 0)]
+        if any(type(wert) not in (int, float) for wert in beträge):
+            continue
+        ergebnis, gewst = (Decimal(str(wert)) for wert in beträge)
+        if not ergebnis.is_finite() or not gewst.is_finite():
+            continue
+        if gewählt is None or eintrag['bis_monat'] > gewählt['bis_monat']:
+            gewählt = {**eintrag, 'ergebnis': ergebnis, 'nicht_abziehbare_gewst': gewst}
+    return gewählt
 
 
 async def euer_monate(db, jahr: int) -> dict[int, dict]:

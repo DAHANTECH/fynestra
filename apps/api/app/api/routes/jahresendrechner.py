@@ -18,7 +18,7 @@ from app.api.routes import fristen_quelle
 from app.core.database import get_v2_db
 from app.repositories import finance_cockpit_repo, tax_payment_repo
 from app.repositories.company_profile_repo import fetch_company_profile
-from app.services.euer_zufluss import euer_monate
+from app.services.euer_zufluss import euer_monate, kanzleiwert
 from app.services.steuerpaket_native.rechner import _period_profit_inputs, _profit_date_expression
 from app.repositories.tax_report_repo import _has_order_snapshot, income_realisierungs_filter
 
@@ -238,20 +238,38 @@ async def get_ist(jahr: Jahr, db: aiosqlite.Connection = Depends(_nur_lesen)):
         inputs = await _period_profit_inputs(db, window, nach_zahlung=True)
         belegwert = round(inputs['einnahmen_netto'] - inputs['betriebsausgaben'], 2)
     bank_monate = await euer_monate(db, jahr)
-    if any(m['anzahl'] for m in bank_monate.values()):
+    kanzlei = kanzleiwert(jahr)
+    bis_monat = kanzlei['bis_monat'] if kanzlei else 0
+    bank_gewinn = sum((m['ergebnis'] for monat, m in bank_monate.items()
+                       if monat > bis_monat), Decimal('0'))
+    gewinn_quelle = 'Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)'
+    if kanzlei:
+        bank_gewinn += kanzlei['ergebnis'] + kanzlei['nicht_abziehbare_gewst']
+        monatsname = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+                     'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember')[bis_monat - 1]
+        gewinn_quelle = (f"Kanzlei-Auswertung Januar bis {monatsname} ({kanzlei['quelle']}), "
+                         'danach Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)')
+    if kanzlei or any(m['anzahl'] for m in bank_monate.values()):
         ergebnis['gewinnBisher'] = _wert(
-            float(round(sum((m['ergebnis'] for m in bank_monate.values()), Decimal('0')), 2)),
-            'Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)',
-            max(m['stand'] for m in bank_monate.values() if m['anzahl']),
+            float(round(bank_gewinn, 2)), gewinn_quelle,
+            max((m['stand'] for m in bank_monate.values() if m['anzahl']), default=None),
         )
     ergebnis['gewinnBisher'].update(
         belegeMitZahlungsdatum=belege[0] - belege[2], belegeNachRechnungsdatum=belege[2],
         belegsicht={'wert': belegwert, 'belegeMitZahlungsdatum': belege[0] - belege[2],
                     'belegeNachRechnungsdatum': belege[2]},
         monate=[{'monat': monat, 'ergebnis': float(round(m['ergebnis'], 2)),
-                 'anzahl': m['anzahl'], 'unklarAnzahl': m['unklar_anzahl']}
+                 'anzahl': m['anzahl'], 'unklarAnzahl': m['unklar_anzahl'],
+                 'zaehlt': monat > bis_monat}
                 for monat, m in bank_monate.items()],
-        unklarAnzahl=sum(m['unklar_anzahl'] for m in bank_monate.values()),
+        unklarAnzahl=sum(m['unklar_anzahl'] for monat, m in bank_monate.items() if monat > bis_monat),
+        kanzlei={
+            'bisMonat': bis_monat, 'ergebnis': float(kanzlei['ergebnis']),
+            'nichtAbziehbareGewst': float(kanzlei['nicht_abziehbare_gewst']),
+            'quelle': kanzlei['quelle'],
+            'bankVergleich': float(round(sum((m['ergebnis'] for monat, m in bank_monate.items()
+                                            if monat <= bis_monat), Decimal('0')), 2)),
+        } if kanzlei else None,
     )
 
     payments = (await tax_payment_repo.fetch_tax_payments(db, jahr)).payments

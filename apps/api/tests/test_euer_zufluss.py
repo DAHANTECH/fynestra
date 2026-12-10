@@ -5,7 +5,7 @@ import json
 import aiosqlite
 import pytest
 
-from app.services.euer_zufluss import KATEGORIEN, _privat_empfänger, euer_monate, klassifiziere
+from app.services.euer_zufluss import KATEGORIEN, _privat_empfänger, euer_monate, kanzleiwert, klassifiziere
 
 
 @pytest.fixture(autouse=True)
@@ -141,3 +141,51 @@ async def test_ohne_regeldatei_und_profil_keine_privaten_empfänger():
         assert muster == []
         for name in ('Erika Muster', 'Musterkasse Gesundheit', 'Max Muster'):
             assert klassifiziere(name, '', Decimal('-75'), privat_empfaenger=muster)[0] == 'betrieb'
+
+
+@pytest.mark.parametrize('änderung', [
+    {'jahr': None}, {'jahr': True}, {'jahr': 2026.0}, {'jahr': 2025},
+    {'bis_monat': None}, {'bis_monat': 0}, {'bis_monat': 13},
+    {'bis_monat': True}, {'bis_monat': 3.5}, {'bis_monat': '3'},
+    {'ergebnis': None}, {'ergebnis': True}, {'ergebnis': '12.34'},
+    {'ergebnis': float('nan')}, {'ergebnis': float('inf')}, {'ergebnis': float('-inf')},
+    {'nicht_abziehbare_gewst': None}, {'nicht_abziehbare_gewst': False},
+    {'nicht_abziehbare_gewst': '12.34'}, {'nicht_abziehbare_gewst': float('nan')},
+    {'nicht_abziehbare_gewst': float('inf')}, {'nicht_abziehbare_gewst': float('-inf')},
+    {'quelle': None}, {'quelle': 123},
+])
+def test_kanzleiwert_ignoriert_ungültige_einträge(tmp_path, monkeypatch, änderung):
+    eintrag = {'jahr': 2026, 'bis_monat': 3, 'ergebnis': 123.45, 'quelle': 'Testauswertung'}
+    pfad = tmp_path / 'regeln.json'
+    pfad.write_text(json.dumps({'euer_kanzleiwerte': [None, [], 42, {**eintrag, **änderung}]}), encoding='utf-8')
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(pfad))
+    assert kanzleiwert(2026) is None
+
+
+@pytest.mark.parametrize('fehlend', ['jahr', 'bis_monat', 'ergebnis', 'quelle'])
+def test_kanzleiwert_ignoriert_fehlende_pflichtfelder(tmp_path, monkeypatch, fehlend):
+    eintrag = {'jahr': 2026, 'bis_monat': 3, 'ergebnis': 123.45, 'quelle': 'Testauswertung'}
+    del eintrag[fehlend]
+    pfad = tmp_path / 'regeln.json'
+    pfad.write_text(json.dumps({'euer_kanzleiwerte': [eintrag]}), encoding='utf-8')
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(pfad))
+    assert kanzleiwert(2026) is None
+
+
+@pytest.mark.parametrize('monate', [(1, 12, 3), (12, 3, 1)])
+def test_kanzleiwert_größter_monat_und_decimal(tmp_path, monkeypatch, monate):
+    pfad = tmp_path / 'regeln.json'
+    pfad.write_text(json.dumps({'euer_kanzleiwerte': [
+        {'jahr': 2026, 'bis_monat': monat, 'ergebnis': -123.45, 'quelle': 'Testauswertung'}
+        for monat in monate
+    ]}), encoding='utf-8')
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(pfad))
+    assert kanzleiwert(2026) == {
+        'jahr': 2026, 'bis_monat': 12, 'ergebnis': Decimal('-123.45'),
+        'nicht_abziehbare_gewst': Decimal('0'), 'quelle': 'Testauswertung',
+    }
+    assert kanzleiwert(2027) is None
+
+
+def test_kanzleiwert_ohne_regeldatei():
+    assert kanzleiwert(2026) is None
