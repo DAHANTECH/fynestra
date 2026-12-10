@@ -26,6 +26,8 @@ def keine_echten_programme(monkeypatch, tmp_path):
     temp = tmp_path / 'system-temp'
     temp.mkdir()
     monkeypatch.setattr(tempfile, 'tempdir', str(temp))
+    # Tests rechnen mit der Umgebung dev, unabhängig von der Vorbelegung der Installation.
+    monkeypatch.setattr(ablauf.settings, 'app_env', 'dev')
     handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
     original = subprocess.run
 
