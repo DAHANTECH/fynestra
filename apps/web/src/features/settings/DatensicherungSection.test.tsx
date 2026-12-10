@@ -107,8 +107,9 @@ describe('Datensicherung', () => {
     }
     for (const wert of [leer, {}]) {
       const html = renderToStaticMarkup(<SicherungsberichtAnzeige bericht={wert} />)
-      expect(html).toContain('>Abweichungen</h3>')
-      expect(html).toContain('>Hinweise</h3>')
+      // Leere Listen zeigen keine leeren Überschriften.
+      expect(html).not.toContain('>Abweichungen</h3>')
+      expect(html).not.toContain('>Hinweise</h3>')
       expect(html).toContain('Nicht verfügbar')
     }
     for (const status of [{}, { zustand: null, bericht: null, fehler: null, hinweise: null, fruehere_staende: null }]) expect(render(status)).toContain('Sicherung herunterladen')
@@ -225,5 +226,14 @@ describe('Datensicherung', () => {
     }
     render()
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('Bericht mit Einträgen', () => {
+  it('zeigt Abweichungen und Hinweise getrennt mit Überschrift', () => {
+    const html = renderToStaticMarkup(<SicherungsberichtAnzeige bericht={{ ok: false, abweichungen: ['Größe abweichend: a.txt'], hinweise: ['Schema-Version ist höher als die höchste Migration im Code.'] }} />)
+    expect(html).toContain('>Abweichungen</h3>')
+    expect(html).toContain('Größe abweichend: a.txt')
+    expect(html).toContain('>Hinweise</h3>')
   })
 })

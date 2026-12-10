@@ -40,14 +40,14 @@ export function SicherungsberichtAnzeige({ bericht }: { bericht: Sicherungsberic
   ]
   return <div className="flex flex-col gap-2 text-sm">
     <p className="font-semibold">Prüfergebnis: {bericht.ok ? 'ok' : 'Abweichungen'}</p>
-    <div style={{ color: 'var(--color-danger)' }}>
+    {(bericht.abweichungen ?? []).length > 0 && <div style={{ color: 'var(--color-danger)' }}>
       <h3 className="font-semibold">Abweichungen</h3>
       <ul className="list-disc pl-5">{(bericht.abweichungen ?? []).map((text, i) => <li key={i}>{text}</li>)}</ul>
-    </div>
-    <div>
+    </div>}
+    {(bericht.hinweise ?? []).length > 0 && <div>
       <h3 className="font-semibold">Hinweise</h3>
       <ul className="list-disc pl-5">{(bericht.hinweise ?? []).map((text, i) => <li key={i}>{text}</li>)}</ul>
-    </div>
+    </div>}
     <dl className="grid grid-cols-2 gap-2">
       {kennzahlen.map(([label, wert]) => <div key={label} className="min-w-0">
         <dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{label}</dt>
@@ -68,7 +68,7 @@ export function SicherungsberichtAnzeige({ bericht }: { bericht: Sicherungsberic
 
 const feldStyle = { background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-text-primary)' }
 const hauptknopfStyle = { background: 'var(--color-primary-600)', color: 'var(--color-cta-fg, #fff)' }
-const nebenknopfStyle = { color: 'var(--color-text-secondary)' }
+const nebenknopfStyle = { color: 'var(--color-text-secondary)', border: '1px solid var(--color-border)', background: 'transparent' }
 const knopfKlasse = 'px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-40'
 
 export function DatensicherungSection({ onToast, active = true }: { onToast: (msg: string, type?: 'success' | 'error') => void; active?: boolean }) {
