@@ -30,7 +30,7 @@ describe('Vorbelegung aus dem Steuerkalender', () => {
       },
     }
     const html = renderToStaticMarkup(<Jahresendrechner />)
-    const ruhig = html.split('<label>Überschuss ohne großen Launch / Monat')[1].split('</div>')[0]
+    const ruhig = html.split('<label>Rein je Monat im schwachen Jahr')[1].split('</div>')[0]
     expect(ruhig).toContain('value="0"')
     expect(ruhig).toContain('Ist-Referenz: 4.000')
     expect(ruhig).toContain('enthält Fixkosten und Vergütung bereits; beim Übernehmen diese Felder nicht doppelt zählen')

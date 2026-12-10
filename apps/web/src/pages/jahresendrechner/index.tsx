@@ -97,7 +97,7 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
           <div className="kpi" title={`GewSt ${euro(r.steuer.gewst)} · ESt nach § 35 ${euro(r.steuer.est)} · Soli ${euro(r.steuer.soli)}`}>
             <div className="label">Steuer {jahr}</div><div className="wert">{euro(r.steuer.summe)}</div><div className="neben">Rücklage {euro(r.ruecklage)}</div></div>
           <div className="kpi"><div className="label">Ende {jahr + 1} frei</div><div className="wert" style={{ color: ende < 0 ? 'var(--je-risiko)' : undefined }}>{euro(ende)}</div>
-            <div className="neben">an dich entnommen {euro(12 * s.entnahmeMonat)}; ohne Launch {r.leer.ruhig ? `leer ${r.leer.ruhig.text}` : `reicht ${jahr + 1}`}; Notfall {r.leer.notfall ? `leer ${r.leer.notfall.text}` : `nicht ${jahr + 1}`}</div></div>
+            <div className="neben">an dich entnommen {euro(12 * s.entnahmeMonat)}; schwaches Jahr {r.leer.ruhig ? `leer ${r.leer.ruhig.text}` : `reicht ${jahr + 1}`}; ohne Einnahmen {r.leer.notfall ? `leer ${r.leer.notfall.text}` : `nicht ${jahr + 1}`}</div></div>
         </div>
         <div className="balken" title={`Wohin die ${euro(s.kontostand)} gehen`}>
           {verteilung.map(teil => <div key={teil.name} style={{ width: `${teil.wert / verteilt * 100}%`, background: teil.farbe }} title={`${teil.name} ${euro(teil.wert)}`} />)}
@@ -128,7 +128,7 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
       </div>
       <div className="flaeche">
         <div className="kopfzeile"><span className="label">{jahr + 1} je Monat</span><span className="leg">Name antippen oder überfahren für Erklärung</span></div>
-        {regler('ueberschussPlanMonat', 'Überschuss vor Fixkosten', 'Monatlicher Überschuss vor den unten eingetragenen laufenden Kosten.', 20000, 250)}
+        {regler('ueberschussPlanMonat', 'Rein je Monat', 'Was je Monat reinkommt: Einnahmen ohne Umsatzsteuer, abzüglich Ware. Fixkosten, Entnahme und Steuer-Vorauszahlungen stehen darunter und werden abgezogen.', 20000, 250)}
         {regler('entnahmeMonat', 'Privatentnahme', 'Monatliche Privatentnahme aus dem Firmenkonto.', 6000)}
         {regler('fixkostenMonat', 'Fixkosten Firma', 'Laufende betriebliche Kosten, die vom Überschuss abgehen.', 6000)}
         {regler('krankenkasseMonat', 'Krankenkasse laufend', 'Monatliche Auszahlung und Vorsorgeabzug entsprechend dem eingetragenen Abzugsanteil.', 1600, 1)}

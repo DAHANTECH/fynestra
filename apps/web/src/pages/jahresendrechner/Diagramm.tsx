@@ -78,14 +78,14 @@ export function Diagramm({ reihen, jahr, ruecklage, offenFolgejahr, vzLueckeRuec
         {monat === 0 ? <div className="tt">Rücklage für die Steuer {jahr} schon abgezogen: {euro(ruecklage)}
           {offenFolgejahr > 1 && <><br />Im Januar fällig (verschoben): {euro(offenFolgejahr)}</>}
         </div> : teile && vis.some(r => ['plan', 'ruhig', 'notfall'].includes(r.id)) && <div className="tt">
-          {sichtbar.includes('plan') && <div className="z"><span>rein (wie geplant)</span><span>+{euro(teile.rein)}</span></div>}
-          {sichtbar.includes('ruhig') && <div className="z"><span>rein (ohne Launch)</span><span>+{euro(ruhig.verlauf!.monat[monat - 1].rein)}</span></div>}
+          {sichtbar.includes('plan') && <div className="z"><span>rein (normales Jahr)</span><span>+{euro(teile.rein)}</span></div>}
+          {sichtbar.includes('ruhig') && <div className="z"><span>rein (schwaches Jahr)</span><span>+{euro(ruhig.verlauf!.monat[monat - 1].rein)}</span></div>}
           {teile.teile.map(t => <div key={t.name} className="z"><span>{t.name}</span><span>−{euro(t.betrag)}</span></div>)}
         </div>}
       </div>}
     </div>
     <p className="chinweis">Start: Konto Ende Dezember {jahr} nach Steuerrücklage. Über die Linie fahren oder tippen: jeder Monat mit allen Zahlungen. Roter Punkt: Konto leer, geschätzt mit Zahlungen über den Monat verteilt.
-      {abgeschnitten && ' Der Notfall reicht tiefer, als das Bild zeigt.'}
+      {abgeschnitten && ' Die Linie ohne Einnahmen reicht tiefer, als das Bild zeigt.'}
       {!vzLueckeRuecklage && <span style={{ color: 'var(--je-risiko)' }}> Die höhere Steuer {jahr + 1} ist nicht abgezogen: der Endwert ist zu hoch.</span>}
     </p>
   </section>

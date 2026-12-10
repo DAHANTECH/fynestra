@@ -29,7 +29,7 @@ export const istFelder = [
   ['vorauszahlungenEst', 'vorauszahlungenEst', 'Gezahlte ESt-Vorauszahlungen inkl. Soli'],
   ['vorauszahlungenGewst', 'vorauszahlungenGewst', 'Gezahlte GewSt-Vorauszahlungen'],
   ['hebesatz', 'hebesatz', 'Hebesatz (%)'],
-  ['ueberschussRuhigMonat', 'ueberschussRuhigMonat', 'Überschuss ohne großen Launch / Monat'],
+  ['ueberschussRuhigMonat', 'ueberschussRuhigMonat', 'Rein je Monat im schwachen Jahr'],
 ] as const
 
 export function initialisiere(jahr: number, plan: Partial<JahresendPlan> | null, ist?: JahresendIst): JahresendPlan {
@@ -79,14 +79,14 @@ export interface Linie {
 export function linien(r: Ergebnis, s: JahresendEingaben, vergleich?: Ergebnis): Linie[] {
   const reihe = (v: Ergebnis['plan']) => [r.start, ...v.monat.map(m => m.saldo)]
   return [
-    { id: 'plan', name: `Wie geplant: ${euro(s.ueberschussPlanMonat)} Überschuss je Monat`,
-      titel: `Dein eingestellter Überschuss kommt ${s.jahr + 1} jeden Monat rein.`,
+    { id: 'plan', name: `Normales Jahr: ${euro(s.ueberschussPlanMonat)} je Monat rein`,
+      titel: `Was ${s.jahr + 1} jeden Monat reinkommt: Einnahmen ohne Umsatzsteuer, abzüglich Ware. Fixkosten, Entnahme und Steuer-Vorauszahlungen zieht der Rechner selbst ab.`,
       farbe: 'var(--je-primary-l)', dick: 2.5, werte: reihe(r.plan), verlauf: r.plan, marker: r.leer.plan },
-    { id: 'ruhig', name: `Ohne großen Launch: ${euro(Math.min(s.ueberschussRuhigMonat, s.ueberschussPlanMonat))} je Monat`,
-      titel: 'Der eingestellte Überschuss in Monaten ohne großen Launch, vor Fixkosten und nach Umsatzsteuer.',
+    { id: 'ruhig', name: `Schwaches Jahr: ${euro(Math.min(s.ueberschussRuhigMonat, s.ueberschussPlanMonat))} je Monat rein`,
+      titel: 'Ein Jahr mit deutlich weniger Verkäufen, etwa ohne Produktstart oder große Aktion. Gleiche Rechnung wie das normale Jahr.',
       farbe: kategorieFarbe('familie'), strich: '9 3', dick: 2, werte: reihe(r.ruhig), verlauf: r.ruhig, marker: r.leer.ruhig },
-    { id: 'notfall', name: 'Notfall: ab Januar kommt nichts mehr rein',
-      titel: 'Zeigt, wie lange das Geld reicht, wenn ab Januar keine Einnahmen mehr kommen.',
+    { id: 'notfall', name: 'Ab Januar keine Einnahmen mehr',
+      titel: 'Zeigt, wie lange das Geld reicht, wenn ab Januar nichts mehr reinkommt und die Kosten weiterlaufen.',
       farbe: 'var(--je-muted)', strich: '5 4', dick: 1.5, werte: reihe(r.notfall), verlauf: r.notfall, marker: r.leer.notfall },
     ...(vergleich ? [{ id: 'vergleich', name: 'Gemerkter Vergleich', titel: 'Der zuvor gemerkte Plan zum Vergleich.',
       farbe: 'var(--jahresend-est)', strich: '2 3', dick: 1.5, werte: [vergleich.start, ...vergleich.plan.monat.map(m => m.saldo)],
