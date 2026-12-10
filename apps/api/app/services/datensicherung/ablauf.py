@@ -31,6 +31,8 @@ class PruefFehler(ValueError):
 
 
 def _schluessel(ablage: SchluesselAblage) -> bytes:
+    if ablage is None:
+        raise ValueError('Für Version 1 ist eine Schlüsselablage erforderlich.')
     wert = ablage.laden()
     if wert is None:
         raise ValueError('Kein Schlüssel vorhanden; zuerst schluessel-anlegen ausführen.')
@@ -46,7 +48,8 @@ def _json(pfad: Path, inhalt: dict) -> None:
 def _kennzahlen(manifest: dict) -> dict:
     haupt = manifest['datenbanken'].get(manifest['haupt_datenbank'], {})
     return {'anzahl_dateien': len(manifest['dateien']), 'schema_version': manifest['schema_version'],
-            'zeilen_hauptdatenbank': sum(haupt.get('tabellen', {}).values())}
+            'zeilen_hauptdatenbank': sum(haupt.get('tabellen', {}).values()),
+            'anzahl_tabellen': len(haupt.get('tabellen', {}))}
 
 
 def liste(entfernt: EntferntesZiel, ziel: str | None) -> dict[str, int]:
@@ -131,10 +134,10 @@ def schluessel_nach_ziel(ablage: SchluesselAblage, entfernt: EntferntesZiel,
     return {'name': name, 'bereits_vorhanden': False, 'fingerabdruck': abdruck}
 
 
-def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: SchluesselAblage,
+def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: SchluesselAblage | None = None,
             entfernt: EntferntesZiel | None = None, ziel: str | None = None,
             nur_lokal: Path | None = None, ohne_aufraeumen=False, taeglich=30, monatlich=12,
-            arbeitsordner: Path | None = None) -> dict:
+            arbeitsordner: Path | None = None, passwort: str | None = None) -> dict:
     data_dir = Path(data_dir).resolve()
     if nur_lokal is None:
         ziel = ziel_ordner(ziel)
@@ -144,7 +147,7 @@ def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: Schluess
         nur_lokal = Path(nur_lokal).resolve()
         archiv.getrennte_pfade(data_dir, nur_lokal)
     zu_loeschen([], taeglich, monatlich)
-    schluessel = _schluessel(ablage)
+    schluessel = _schluessel(ablage) if passwort is None else None
     if app_env not in ('live', 'demo', 'dev'):
         raise ValueError('Ungültige Umgebung für die Sicherung.')
     name = datetime.now(timezone.utc).strftime(f'fynestra-sicherung_{app_env}_%Y-%m-%d_%H%M%S.fbk')
@@ -157,7 +160,7 @@ def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: Schluess
         container = arbeit / (name + '.teil')
         with tar.open('rb') as quelle, container.open('xb') as ausgang:
             container.chmod(0o600)
-            krypto.verschluesseln(quelle, ausgang, schluessel)
+            krypto.verschluesseln(quelle, ausgang, schluessel, passwort=passwort)
 
         class HashZiel:
             def __init__(self):
@@ -170,7 +173,7 @@ def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: Schluess
 
         probe = HashZiel()
         with container.open('rb') as quelle:
-            krypto.entschluesseln(quelle, probe, schluessel)
+            krypto.entschluesseln(quelle, probe, schluessel, passwort=passwort)
         if probe.hash.hexdigest() != digest:
             raise PruefFehler('Probe-Entschlüsselung stimmt nicht mit dem Archiv überein.')
         groesse = container.stat().st_size
@@ -202,7 +205,7 @@ def sichern(data_dir: Path, haupt_datenbank: str, app_env: str, ablage: Schluess
                 except Exception:
                     aufraeumen_fehler = 'Aufräumen fehlgeschlagen; Sicherung wurde erfolgreich hochgeladen.'
     return {'name': name, 'groesse': groesse, **_kennzahlen(manifest),
-            'fingerabdruck': krypto.fingerabdruck(schluessel),
+            'fingerabdruck': krypto.fingerabdruck(schluessel) if schluessel is not None else None,
             'uebersprungen': manifest['uebersprungen'],
             **({'aufraeumen_fehler': aufraeumen_fehler} if aufraeumen_fehler else {})}
 
@@ -311,10 +314,10 @@ def vergleiche(pruefort: Path, manifest: dict) -> list[str]:
     return fehler
 
 
-def pruefen(data_dir: Path, pruefort: Path, ablage: SchluesselAblage,
+def pruefen(data_dir: Path, pruefort: Path, ablage: SchluesselAblage | None = None,
             datei: Path | None = None, stand: str | None = None,
             entfernt: EntferntesZiel | None = None, ziel: str | None = None,
-            app_env: str | None = None) -> dict:
+            app_env: str | None = None, passwort=None, passwort_lesen=None) -> dict:
     app_env = app_env if app_env is not None else settings.app_env
     pruefort = _pruefort(pruefort, data_dir, leer=True)
     if (datei is None) == (stand is None):
@@ -330,18 +333,32 @@ def pruefen(data_dir: Path, pruefort: Path, ablage: SchluesselAblage,
             raise ValueError('Gewünschte Sicherung ist nicht vorhanden.')
     elif not Path(datei).is_file():
         raise ValueError('Lokale Sicherungsdatei fehlt.')
-    schluessel = _schluessel(ablage)
     pruefort.mkdir(mode=0o700, parents=True, exist_ok=True)
     pruefort.chmod(0o700)
-    bericht = {'ok': False, 'abweichungen': [], 'hinweise': [], 'geprueft_am': archiv.jetzt()}
     download = pruefort / '.download'
     download.mkdir(mode=0o700)
     try:
         quelle = Path(datei) if datei is not None else entfernt.herunterladen(ziel + '/' + stand, download)
+        if krypto.container_art(quelle) == 'passwort' and passwort is None and passwort_lesen:
+            passwort = passwort_lesen()
+        return _datei_pruefen(quelle, pruefort, download, ablage, passwort)
+    finally:
+        if download.exists():
+            shutil.rmtree(download)
+
+
+def _datei_pruefen(quelle: Path, pruefort: Path, download: Path, ablage=None,
+                    passwort=None, krypto_fehler_werfen=False) -> dict:
+    """Gemeinsamer Prüfkern; Aufrufer schützen und erstellen den Prüfort."""
+    bericht = {'ok': False, 'abweichungen': [], 'hinweise': [], 'geprueft_am': archiv.jetzt()}
+    try:
+        schluessel = _schluessel(ablage) if krypto.container_art(quelle) == 'schluessel' else None
+        if schluessel is not None:
+            passwort = None
         tar = download / 'klartext.tar.gz'
         with quelle.open('rb') as eingang, tar.open('xb') as ausgang:
             tar.chmod(0o600)
-            krypto.entschluesseln(eingang, ausgang, schluessel)
+            krypto.entschluesseln(eingang, ausgang, schluessel, passwort=passwort)
         archiv.entpacken(tar, pruefort)
         extras = {p.name for p in pruefort.iterdir()} - {'daten', 'MANIFEST.json', '.download'}
         if extras:
@@ -349,11 +366,18 @@ def pruefen(data_dir: Path, pruefort: Path, ablage: SchluesselAblage,
         manifest = _manifest(pruefort)
         bericht['abweichungen'] = vergleiche(pruefort, manifest)
         bericht.update(_kennzahlen(manifest))
+        haupt = manifest['datenbanken'][manifest['haupt_datenbank']]
+        bericht.update({k: manifest.get(k) for k in ('erstellt_am', 'app_env', 'app_commit')})
+        bericht.update(anzahl_tabellen=len(haupt['tabellen']), tabellen=haupt['tabellen'])
         bericht['manifest_sha256'] = archiv.sha256(pruefort / 'MANIFEST.json')
         code_version = max((archiv.migrationsnummer(p.name) for p in archiv.MIGRATIONEN.glob('*.sql')), default=-1)
         if archiv.migrationsnummer(manifest['schema_version']) > code_version:
             bericht['hinweise'].append('Schema-Version ist höher als die höchste Migration im Code.')
         bericht['ok'] = not bericht['abweichungen']
+    except krypto.EntschluesselungsFehler as fehler:
+        if krypto_fehler_werfen:
+            raise
+        bericht['abweichungen'].append(str(fehler))
     except (ValueError, OSError, sqlite3.Error, tarfile.TarError, EOFError) as fehler:
         bericht['abweichungen'].append(str(fehler))
     finally:

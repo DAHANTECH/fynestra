@@ -69,7 +69,7 @@ def bestand(tmp_path):
 
 def verschluesselt(inhalt, key, groesse=7):
     ziel = io.BytesIO()
-    krypto.verschluesseln(io.BytesIO(inhalt), ziel, key, groesse)
+    krypto.verschluesseln(io.BytesIO(inhalt), ziel, key, blockgroesse=groesse)
     return ziel.getvalue()
 
 
@@ -125,7 +125,7 @@ def test_blockzaehler_und_kurze_reads(monkeypatch):
 
     key = krypto.neuer_schluessel()
     ausgang = io.BytesIO()
-    krypto.verschluesseln(KurzeReads(b'a' * 25), ausgang, key, 7)
+    krypto.verschluesseln(KurzeReads(b'a' * 25), ausgang, key, blockgroesse=7)
     klar = io.BytesIO()
     krypto.entschluesseln(KurzeReads(ausgang.getvalue()), klar, key)
     assert klar.getvalue() == b'a' * 25

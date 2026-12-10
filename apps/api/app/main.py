@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import logging
 from contextlib import asynccontextmanager
@@ -5,6 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from app.services.datensicherung.app_ablauf import vorgemerkte_ausfuehren
+from app.api.routes.datensicherung import router as datensicherung_router
 from app.core.config import settings
 from app.core.database import init_db
 from app.api.routes.erste_schritte import router as erste_schritte_router
@@ -77,6 +80,7 @@ _LOCAL_ORIGINS = [
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await asyncio.to_thread(vorgemerkte_ausfuehren, settings.data_dir)
     await init_db()
     yield
 
@@ -122,6 +126,8 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(erste_schritte_router, prefix='/api')
+    app.state.local_origins = tuple(_LOCAL_ORIGINS)
+    app.include_router(datensicherung_router, prefix='/api')
     app.include_router(health_router)
     app.include_router(overview_router, prefix='/api')
     app.include_router(vendors_router, prefix='/api')
