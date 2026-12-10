@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import init_db
+from app.api.routes.erste_schritte import router as erste_schritte_router
 from app.api.routes.health import router as health_router
 from app.api.routes.overview import router as overview_router
 from app.api.routes.vendors import router as vendors_router
@@ -120,6 +121,7 @@ def create_app() -> FastAPI:
         allow_headers=['Content-Type'],
     )
 
+    app.include_router(erste_schritte_router, prefix='/api')
     app.include_router(health_router)
     app.include_router(overview_router, prefix='/api')
     app.include_router(vendors_router, prefix='/api')

@@ -82,6 +82,7 @@ apps/web/public/tools/finanz-cockpit/*.html
 # Synthetische Beispiel-CSVs des Fahrtenmoduls
 !apps/api/tests/fixtures/fahrten/*.csv
 !apps/web/src/pages/fahrten/*.csv
+!apps/web/src/pages/import/muster/*.csv
 
 # Synthetische Steuerpaket-Fixtures (erzeugt von erzeuge_fixtures.py)
 !apps/api/tests/steuerpaket/fixtures/*.csv

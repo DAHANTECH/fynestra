@@ -1,5 +1,7 @@
 # FYNESTRA
 
+Neu hier? Die [Anleitung für die ersten Schritte](docs/ERSTE-SCHRITTE.md) führt dich durch die Einrichtung und deine ersten Importe.
+
 Lokales Finanz- und Steuer-Cockpit für Einzelunternehmen und kleine Firmen in Deutschland und Österreich:
 Belege, Bankumsätze, Rechnungen, Umsatzsteuer-Voranmeldung, OSS, Steuerpaket für die Buchhaltung,
 Break-even, Jahresendrechner und ein Fahrten- und Tankbeleg-Abgleich. Die Daten bleiben auf deinem Rechner (SQLite).
