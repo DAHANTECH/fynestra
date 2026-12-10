@@ -17,7 +17,8 @@ export interface JahresendIst {
   kontostand: IstWert
   gewinnBisher: IstWert & {
     belegeMitZahlungsdatum?: number; belegeNachRechnungsdatum?: number; unklarAnzahl?: number
-    monate?: { monat: number; ergebnis: number; anzahl: number; unklarAnzahl: number }[]
+    monate?: { monat: number; ergebnis: number; anzahl: number; unklarAnzahl: number; zaehlt: boolean }[]
+    kanzlei?: { bisMonat: number; ergebnis: number; nichtAbziehbareGewst: number; quelle: string; bankVergleich: number } | null
     belegsicht?: { wert: number | null; belegeMitZahlungsdatum: number; belegeNachRechnungsdatum: number }
   }
   vorauszahlungenEst: IstWert

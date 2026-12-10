@@ -160,6 +160,9 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
             const daten = ist?.[quelle]
             return <div key={feld}>
               <label>{label}<Zahl min={feld === 'kontostand' || feld === 'gewinnOhneEntscheidungen' || feld === 'ueberschussRuhigMonat' ? null : 0} label={label} wert={plan[feld] ?? 0} ändern={v => patch({ [feld]: v })} /></label>
+              {quelle === 'gewinnBisher' && ist?.gewinnBisher.kanzlei && <small>
+                Januar bis {new Date(jahr, ist.gewinnBisher.kanzlei.bisMonat - 1, 1).toLocaleDateString('de-DE', { month: 'long' })} laut Kanzlei: {euro(ist.gewinnBisher.kanzlei.ergebnis + ist.gewinnBisher.kanzlei.nichtAbziehbareGewst)} (Kontoauszug: {euro(ist.gewinnBisher.kanzlei.bankVergleich)})
+              </small>}
               {quelle === 'gewinnBisher' && ist?.gewinnBisher.belegeMitZahlungsdatum != null && ohneZahlungsdatum != null && <small>
                 Belegsicht zum Vergleich: {ist.gewinnBisher.belegeMitZahlungsdatum} Belege nach Zahlungsdatum, {ohneZahlungsdatum} ohne Zahlungsdatum nach Rechnungsdatum gezählt
               </small>}

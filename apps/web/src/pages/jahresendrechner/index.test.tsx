@@ -60,6 +60,28 @@ describe('Vorbelegung aus dem Steuerkalender', () => {
 
 afterEach(() => { daten.ist = undefined; daten.plan = null })
 
+describe('Kanzleiwert beim Gewinn bisher', () => {
+  it('zeigt Kanzleiergebnis samt GewSt und Bankvergleich nur mit Kanzleistand', () => {
+    const vorhanden = { wert: 0, quelle: 'Testquelle', stand: null }
+    daten.ist = {
+      kontostand: vorhanden, vorauszahlungenEst: vorhanden, vorauszahlungenGewst: vorhanden,
+      hebesatz: vorhanden, ueberschussRuhigMonat: vorhanden,
+      vorauszahlungenFolgejahr: { ...vorhanden, wert: null },
+      gewinnBisher: { ...vorhanden, kanzlei: {
+        bisMonat: 3, ergebnis: 1234.56, nichtAbziehbareGewst: 100.44,
+        quelle: 'Testauswertung', bankVergleich: 987.65,
+      } },
+    }
+    const html = renderToStaticMarkup(<Jahresendrechner />)
+    const gewinn = html.split('<label>Gewinn bisher')[1].split('</div>')[0]
+    expect(gewinn).toContain(`<small>Januar bis März laut Kanzlei: ${euro(1335)} (Kontoauszug: ${euro(987.65)})</small>`)
+    daten.ist.gewinnBisher.kanzlei = null
+    expect(renderToStaticMarkup(<Jahresendrechner />)).not.toContain('laut Kanzlei:')
+    delete daten.ist.gewinnBisher.kanzlei
+    expect(renderToStaticMarkup(<Jahresendrechner />)).not.toContain('laut Kanzlei:')
+  })
+})
+
 describe('Ansicht nach Vorlage', () => {
   it('beginnt mit Diagramm und Kennzahlen und enthält keinen eigenen Seitentitel', () => {
     const html = renderToStaticMarkup(<Jahresendrechner />)

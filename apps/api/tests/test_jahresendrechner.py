@@ -1,5 +1,6 @@
 """Jahresendplanung mit erfundenen Daten, echten Migrationen und isolierter ASGI-API."""
 import datetime
+import json
 import sqlite3
 
 import yaml
@@ -207,8 +208,8 @@ async def test_ist_aus_bank_belegen_und_firmenprofil(client, connection):
     assert r['gewinnBisher']['wert'] == 10000
     assert r['gewinnBisher']['belegsicht']['wert'] == 18000
     assert r['gewinnBisher']['monate'] == [
-        {'monat': 1, 'ergebnis': 6000, 'anzahl': 4, 'unklarAnzahl': 0},
-        {'monat': 2, 'ergebnis': 4000, 'anzahl': 5, 'unklarAnzahl': 0},
+        {'monat': 1, 'ergebnis': 6000, 'anzahl': 4, 'unklarAnzahl': 0, 'zaehlt': True},
+        {'monat': 2, 'ergebnis': 4000, 'anzahl': 5, 'unklarAnzahl': 0, 'zaehlt': True},
     ]
     assert r['gewinnBisher']['unklarAnzahl'] == 0
     assert r['gewinnBisher']['quelle'] == 'Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)'
@@ -457,12 +458,13 @@ async def test_bankgewinn_centgenau_ohne_belege_mit_unklaren_zahlungen(client, c
     await connection.commit()
     vorher = connection.total_changes
     gewinn = (await client.get('/api/jahresendrechner/2026/ist')).json()['gewinnBisher']
+    assert gewinn['kanzlei'] is None
     assert gewinn['wert'] == 110.05
     assert gewinn['stand'] == '2026-02-10'
     assert gewinn['unklarAnzahl'] == 1
     assert gewinn['monate'] == [
-        {'monat': 1, 'ergebnis': 100.0, 'anzahl': 2, 'unklarAnzahl': 0},
-        {'monat': 2, 'ergebnis': 10.05, 'anzahl': 2, 'unklarAnzahl': 1},
+        {'monat': 1, 'ergebnis': 100.0, 'anzahl': 2, 'unklarAnzahl': 0, 'zaehlt': True},
+        {'monat': 2, 'ergebnis': 10.05, 'anzahl': 2, 'unklarAnzahl': 1, 'zaehlt': True},
     ]
     assert gewinn['belegsicht'] == {
         'wert': None, 'belegeMitZahlungsdatum': 0, 'belegeNachRechnungsdatum': 0,
@@ -519,3 +521,62 @@ async def test_gleichzeitige_puts_nur_einer_gewinnt(connection):
     assert len(erfolgreich) == len(konflikte) == 1
     assert erfolgreich[0]['revision'] == 1
     assert konflikte[0].status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('gewst', [0, 23.45])
+async def test_kanzlei_ersetzt_bankmonate_bis_abschluss(client, connection, tmp_path, monkeypatch, gewst):
+    pfad = tmp_path / 'regeln.json'
+    pfad.write_text(json.dumps({'euer_kanzleiwerte': [
+        {'jahr': 2026, 'bis_monat': 3, 'ergebnis': 234.56,
+         'nicht_abziehbare_gewst': gewst, 'quelle': 'Testauswertung'},
+        {'jahr': 2026, 'bis_monat': 1, 'ergebnis': 999, 'quelle': 'Älterer Teststand'},
+        {'jahr': 2026, 'bis_monat': 12, 'ergebnis': True, 'quelle': 'Ungültiger Teststand'},
+    ]}), encoding='utf-8')
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(pfad))
+    await bank(connection, 'vorher', 1, 100, 'inflow')
+    await bank(connection, 'grenze', 3, 50, 'outflow')
+    await bank(connection, 'danach', 4, 10.05, 'inflow')
+    await bank(connection, 'später', 5, 2.03, 'outflow')
+    await bank(connection, 'unklar-vorher', 3, 30, 'outflow', 'ESt und USt')
+    await bank(connection, 'unklar-danach', 4, 30, 'outflow', 'ESt und USt')
+    await connection.commit()
+    vorher = connection.total_changes
+    response = await client.get('/api/jahresendrechner/2026/ist')
+    assert response.status_code == 200, response.text
+    gewinn = response.json()['gewinnBisher']
+    assert gewinn['wert'] == (242.58 if gewst == 0 else 266.03)
+    assert gewinn['kanzlei'] == {
+        'bisMonat': 3, 'ergebnis': 234.56, 'nichtAbziehbareGewst': gewst,
+        'quelle': 'Testauswertung', 'bankVergleich': 50,
+    }
+    assert gewinn['quelle'] == ('Kanzlei-Auswertung Januar bis März (Testauswertung), '
+                                'danach Kontoauszug nach Zufluss/Abfluss (§ 11 EStG)')
+    assert gewinn['stand'] == '2026-05-10'
+    assert gewinn['unklarAnzahl'] == 1
+    assert [(m['monat'], m['zaehlt']) for m in gewinn['monate']] == [
+        (1, False), (3, False), (4, True), (5, True),
+    ]
+    assert connection.total_changes == vorher
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('bank_vorhanden', [False, True])
+async def test_kanzleiwert_ohne_spätere_bankzeilen(client, connection, tmp_path, monkeypatch, bank_vorhanden):
+    pfad = tmp_path / 'regeln.json'
+    pfad.write_text(json.dumps({'euer_kanzleiwerte': [
+        {'jahr': 2026, 'bis_monat': 12, 'ergebnis': -123.45, 'quelle': 'Testabschluss'},
+    ]}), encoding='utf-8')
+    monkeypatch.setenv('FYNESTRA_RULES_FILE', str(pfad))
+    if bank_vorhanden:
+        await bank(connection, 'vorher', 1, 80, 'inflow')
+        await connection.commit()
+    response = await client.get('/api/jahresendrechner/2026/ist')
+    assert response.status_code == 200, response.text
+    gewinn = response.json()['gewinnBisher']
+    assert gewinn['wert'] == -123.45
+    assert gewinn['stand'] == ('2026-01-10' if bank_vorhanden else None)
+    assert gewinn['kanzlei']['bankVergleich'] == (80 if bank_vorhanden else 0)
+    assert gewinn['kanzlei']['nichtAbziehbareGewst'] == 0
+    assert gewinn['unklarAnzahl'] == 0
+    assert all(not m['zaehlt'] for m in gewinn['monate'])

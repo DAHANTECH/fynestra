@@ -42,6 +42,44 @@ Beispiel mit ausschließlich erfundenen Namen für `FYNESTRA_RULES_FILE`:
 }
 ```
 
+Für abgeschlossene Monate verwendet der Jahresendrechner optional
+`euer_kanzleiwerte` aus derselben Regeldatei. Jeder Eintrag enthält `jahr`
+(Ganzzahl), `bis_monat` (Ganzzahl von 1 bis 12), `ergebnis` (endliche Zahl)
+und `quelle` (Text). `ergebnis` ist das kumulierte EÜR-Ergebnis von Januar bis
+einschließlich `bis_monat` laut Kanzlei-Auswertung. Das optionale Feld
+`nicht_abziehbare_gewst` (endliche Zahl, Standard 0) enthält die darin als Ausgabe
+enthaltene Gewerbesteuer, die gemäß § 4 Abs. 5b EStG wieder hinzugerechnet wird.
+Nur bereits im Ergebnis abgezogene Gewerbesteuer hier eintragen.
+
+Beispiel mit ausschließlich erfundenen Beträgen und einer erfundenen Quelle:
+
+```json
+{
+  "euer_kanzleiwerte": [
+    {
+      "jahr": 2030,
+      "bis_monat": 9,
+      "ergebnis": 12345.67,
+      "nicht_abziehbare_gewst": 890.12,
+      "quelle": "Beispielauswertung September"
+    }
+  ]
+}
+```
+
+Ungültige Einträge werden ignoriert, insbesondere fehlende Pflichtfelder,
+nicht endliche Beträge, Zahlen als Text, boolesche Werte statt Zahlen und Monate
+außerhalb von 1 bis 12. Pro Jahr gilt der gültige Eintrag mit dem größten
+`bis_monat`; bei gleichem Monat bleibt der erste gültige Eintrag maßgeblich.
+`gewinnBisher` ergibt sich aus Kanzleiergebnis plus GewSt-Hinzurechnung plus
+Kontoauszug-EÜR der späteren Monate, auf zwei Nachkommastellen gerundet.
+Das funktioniert auch ohne spätere Bankumsätze. Der Stand bleibt das letzte
+Bankdatum wie bisher; ohne Bankdaten ist er leer. Frühere Bankmonate bleiben mit
+`zaehlt: false` und ihrer Summe als `kanzlei.bankVergleich` sichtbar, ihre unklaren
+Umsätze zählen nicht zur Gesamtzahl `unklarAnzahl`. Die Belegsicht bleibt unverändert.
+Ohne gültigen Eintrag gilt weiterhin die reine Kontoauszugberechnung;
+`kanzlei` ist dann `null`, alle Bankmonate haben `zaehlt: true`.
+
 `DATEV_AUTHORITY_FILE` enthält je Eintrag `year`, `file`, `label`, `income`, `expenses`, `result` und `notes`. Nur anhand der Originalunterlagen geprüfte Werte eintragen.
 
 `apps/start-dev.sh` startet standardmäßig `APP_ENV=dev` mit `data/` im Repository.
