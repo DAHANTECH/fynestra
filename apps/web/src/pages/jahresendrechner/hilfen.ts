@@ -3,7 +3,7 @@ import type { JahresendIst, JahresendPlan } from '@/lib/api/jahresendrechner'
 
 export const euro = (wert: number) => new Intl.NumberFormat('de-DE', {
   style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
-}).format(wert)
+}).format(Math.round(wert) === 0 ? 0 : wert).replace('-', '−')
 export const kategorieText: Record<Kategorie, string> = {
   gespart: 'echt gespart', verschoben: 'nur verschoben',
   familie: 'bleibt in der Familie', risiko: 'Liquiditätsrisiko',
@@ -43,15 +43,23 @@ export function initialisiere(jahr: number, plan: Partial<JahresendPlan> | null,
     const wert = ist?.vorauszahlungenFolgejahr.wert?.[feld]
     if (wert != null) basis.vorauszahlungenFolgejahr[feld] = wert
   }
-  return { ...basis, ...plan, jahr, vergleich: plan?.vergleich ? { ...grundwerte(jahr), ...plan.vergleich, jahr } : null }
+  const { revision: _revision, vergleich: _vergleich, ...vergleich } = (plan?.vergleich ?? {}) as JahresendPlan
+  return { ...basis, ...plan, jahr, vergleich: plan?.vergleich ? { ...grundwerte(jahr), ...vergleich, jahr } : null }
 }
 export function eingaben(plan: JahresendPlan): JahresendEingaben {
-  const { materialAktiv, vergleich: _vergleich, ...werte } = plan
-  return { ...werte, material: materialAktiv === false ? 0 : werte.material }
+  const { materialAktiv, lizenzAktiv, investitionsabzugAktiv, zusatzAbschreibungAktiv, vergleich: _vergleich, revision: _revision, ...werte } = plan
+  return {
+    ...werte,
+    material: materialAktiv === false ? 0 : werte.material,
+    familienLizenz: { ...werte.familienLizenz, betragJahr: lizenzAktiv === false ? 0 : werte.familienLizenz.betragJahr },
+    investitionsabzug: investitionsabzugAktiv === false ? 0 : werte.investitionsabzug,
+    zusatzAbschreibung: zusatzAbschreibungAktiv === false ? 0 : werte.zusatzAbschreibung,
+  }
 }
 export function vergleichText(aktuell: Ergebnis, vergleich: Ergebnis): string {
-  const abstand = aktuell.plan.monat[11].saldo - vergleich.plan.monat[11].saldo
-  return `${euro(Math.abs(abstand))} ${abstand < 0 ? 'weniger' : 'mehr'} als der Vergleich (Ende Folgejahr)`
+  const abstand = aktuell.familie - vergleich.familie
+  return Math.abs(abstand) < 50 ? 'so viel wie der Vergleich'
+    : `${euro(Math.abs(abstand))} ${abstand < 0 ? 'weniger' : 'mehr'} als der Vergleich`
 }
 export function hinweise(r: Ergebnis, s: JahresendEingaben): { kategorie: Kategorie; text: string }[] {
   const texte: { kategorie: Kategorie; text: string }[] = []
@@ -65,26 +73,47 @@ export function hinweise(r: Ergebnis, s: JahresendEingaben): { kategorie: Katego
 }
 
 export interface Linie {
-  id: string; name: string; farbe: string; werte: number[]; strich?: string
+  id: string; name: string; titel: string; farbe: string; dick: number; werte: number[]; strich?: string
   verlauf?: Ergebnis['plan']; marker?: Ergebnis['leer']['plan']
 }
 export function linien(r: Ergebnis, s: JahresendEingaben, vergleich?: Ergebnis): Linie[] {
   const reihe = (v: Ergebnis['plan']) => [r.start, ...v.monat.map(m => m.saldo)]
   return [
-    { id: 'plan', name: 'Plan', farbe: 'var(--color-accent-text)', werte: reihe(r.plan), verlauf: r.plan, marker: r.leer.plan },
-    { id: 'ruhig', name: 'Ohne großen Launch', farbe: kategorieFarbe('familie'), strich: '8 4', werte: reihe(r.ruhig), verlauf: r.ruhig, marker: r.leer.ruhig },
-    { id: 'notfall', name: 'Notfall', farbe: 'var(--color-text-secondary)', strich: '3 4', werte: reihe(r.notfall), verlauf: r.notfall, marker: r.leer.notfall },
-    ...(vergleich ? [{ id: 'vergleich', name: 'Vergleich', farbe: kategorieFarbe('gespart'), strich: '10 3 2 3', werte: [vergleich.start, ...vergleich.plan.monat.map(m => m.saldo)], verlauf: vergleich.plan, marker: vergleich.leer.plan }] : []),
-    { id: 'konto', name: 'Kontostand mit Steuerrücklage', farbe: 'var(--color-text-muted)', strich: '2 2', werte: reihe(r.plan).map(v => v + r.ruecklage) },
-    { id: 'entnahmen', name: 'Summe Entnahmen', farbe: kategorieFarbe('verschoben'), werte: Array.from({ length: 13 }, (_, i) => i * s.entnahmeMonat) },
+    { id: 'plan', name: `Wie geplant: ${euro(s.ueberschussPlanMonat)} Überschuss je Monat`,
+      titel: `Dein eingestellter Überschuss kommt ${s.jahr + 1} jeden Monat rein.`,
+      farbe: 'var(--je-primary-l)', dick: 2.5, werte: reihe(r.plan), verlauf: r.plan, marker: r.leer.plan },
+    { id: 'ruhig', name: `Ohne großen Launch: ${euro(Math.min(s.ueberschussRuhigMonat, s.ueberschussPlanMonat))} je Monat`,
+      titel: 'Der eingestellte Überschuss in Monaten ohne großen Launch, vor Fixkosten und nach Umsatzsteuer.',
+      farbe: kategorieFarbe('familie'), strich: '9 3', dick: 2, werte: reihe(r.ruhig), verlauf: r.ruhig, marker: r.leer.ruhig },
+    { id: 'notfall', name: 'Notfall: ab Januar kommt nichts mehr rein',
+      titel: 'Zeigt, wie lange das Geld reicht, wenn ab Januar keine Einnahmen mehr kommen.',
+      farbe: 'var(--je-muted)', strich: '5 4', dick: 1.5, werte: reihe(r.notfall), verlauf: r.notfall, marker: r.leer.notfall },
+    ...(vergleich ? [{ id: 'vergleich', name: 'Gemerkter Vergleich', titel: 'Der zuvor gemerkte Plan zum Vergleich.',
+      farbe: 'var(--jahresend-est)', strich: '2 3', dick: 1.5, werte: [vergleich.start, ...vergleich.plan.monat.map(m => m.saldo)],
+      verlauf: vergleich.plan, marker: vergleich.leer.plan }] : []),
+    { id: 'konto', name: 'Kontostand mit Steuerrücklage',
+      titel: `Was auf dem Konto liegt, solange die Rücklage für die Steuer ${s.jahr} noch nicht abgebucht ist.`,
+      farbe: 'var(--jahresend-soli)', dick: 1.5, werte: reihe(r.plan).map(v => v + r.ruecklage) },
+    { id: 'entnahmen', name: 'An dich entnommen (Summe)', titel: `Deine Entnahmen ${s.jahr + 1} zusammengezählt: das ist privat bei dir angekommen.`,
+      farbe: kategorieFarbe('verschoben'), dick: 1.5, werte: Array.from({ length: 13 }, (_, i) => i * s.entnahmeMonat) },
   ]
 }
-export function skalierung(reihen: number[][], breite = 980) {
+export const kEur = (wert: number) => Math.abs(wert) < 950 ? '0' : `${wert < 0 ? '−' : ''}${Math.round(Math.abs(wert) / 1000)}k`
+export function skalierung(reihen: number[][]) {
   const werte = reihen.flat()
-  const oben = Math.max(1, ...werte), unten = Math.min(0, ...werte)
-  const abstand = (oben - unten) * 0.15
-  const min = unten - abstand, max = oben + abstand
-  return { x: (monat: number) => 55 + monat * (breite - 145) / 12, y: (wert: number) => 18 + (max - wert) / (max - min) * 180, min, max }
+  let max = Math.max(1000, ...werte), min = Math.min(0, ...werte)
+  const boden = -Math.max(max * 0.6, 10000)
+  const abgeschnitten = min < boden
+  min = Math.max(min, boden)
+  const pad = (max - min) * 0.06
+  max += pad
+  if (min < 0) min -= pad
+  const roh = (max - min) / 4, e = Math.pow(10, Math.floor(Math.log10(roh)))
+  const schritt = e * (roh / e > 5 ? 10 : roh / e > 2 ? 5 : 2)
+  const raster: number[] = []
+  for (let v = Math.ceil(min / schritt) * schritt; v <= max; v += schritt) if (Math.abs(v) > 1) raster.push(v)
+  return { x: (monat: number) => 46 + monat * (720 - 46 - 14) / 12,
+    y: (wert: number) => 30 + (max - wert) * (262 - 30 - 22) / (max - min), min, max, raster, abgeschnitten }
 }
 export function linienpunkte(werte: number[], x: (i: number) => number, y: (v: number) => number) {
   return werte.map((v, i) => `${x(i)},${y(v)}`).join(' ')
@@ -94,26 +123,34 @@ export function linienpunkte(werte: number[], x: (i: number) => number, y: (v: n
 export function autospeicher<T>(speichern: (stand: T) => Promise<unknown>, status: (text: string) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let neu: { stand: T; version: number } | undefined
+  let gesperrt = false
   let version = 0
   let kette = Promise.resolve()
   const flush = () => {
     clearTimeout(timer)
     const auftrag = neu
-    if (!auftrag) return kette
+    if (gesperrt || !auftrag) return kette
     neu = undefined
     kette = kette.then(async () => {
+      if (gesperrt) return
       status('Speichert …')
       try {
         await speichern(auftrag.stand)
         if (auftrag.version === version) status('gespeichert')
-      } catch {
-        if (auftrag.version === version) status('Fehler')
+      } catch (fehler) {
+        if (typeof fehler === 'object' && fehler !== null && 'status' in fehler && fehler.status === 409) {
+          gesperrt = true
+          neu = undefined
+          clearTimeout(timer)
+          status('In einem anderen Tab geändert: bitte neu laden')
+        } else if (auftrag.version === version) status('Fehler')
       }
     })
     return kette
   }
   return {
     ändern(stand: T) {
+      if (gesperrt) return
       neu = { stand, version: ++version }
       status('Ungespeicherte Änderungen')
       clearTimeout(timer)
@@ -121,17 +158,4 @@ export function autospeicher<T>(speichern: (stand: T) => Promise<unknown>, statu
     },
     flush,
   }
-}
-
-
-/** Endwerte bleiben auch bei identischen oder sehr nahen Salden einzeln lesbar. */
-export function endBeschriftungen(reihen: Linie[], y: (wert: number) => number): Record<string, number> {
-  const sortiert = reihen.map(r => ({ id: r.id, y: y(r.werte[12]) })).sort((a, b) => a.y - b.y)
-  let vorher = 0
-  const punkte = sortiert.map(r => {
-    vorher = Math.max(r.y, vorher + 15)
-    return { ...r, y: vorher }
-  })
-  const versatz = Math.max(0, (punkte[punkte.length - 1]?.y ?? 0) - 205)
-  return Object.fromEntries(punkte.map(p => [p.id, p.y - versatz]))
 }

@@ -2,9 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import type { JahresendEingaben } from '@/pages/jahresendrechner/modell'
 
-export type JahresendPlan = JahresendEingaben & {
+export type JahresendSchalter = {
   materialAktiv?: boolean
-  vergleich?: JahresendEingaben | null
+  lizenzAktiv?: boolean
+  investitionsabzugAktiv?: boolean
+  zusatzAbschreibungAktiv?: boolean
+}
+export type JahresendPlan = JahresendEingaben & JahresendSchalter & {
+  revision?: number
+  vergleich?: (JahresendEingaben & JahresendSchalter) | null
 }
 export interface IstWert<T = number> { wert: T | null; quelle: string; stand: string | null }
 export interface JahresendIst {
@@ -42,13 +48,16 @@ export function useSpeichereJahresendPlan(jahr: number) {
       const stand = client.getQueryState(key)
       return {
         version: stand?.dataUpdateCount,
-        passend: stand?.data === undefined || JSON.stringify(stand.data) === JSON.stringify(plan),
+        passend: stand?.data === undefined || ((stand.data as Partial<JahresendPlan> | null)?.revision ?? 0) === (plan.revision ?? 0),
       }
     },
-    onSuccess: (antwort, plan, kontext) => {
+    onSuccess: (antwort, _plan, kontext) => {
       const key = ['jahresendrechner', jahr]
       if (kontext?.passend && client.getQueryState(key)?.dataUpdateCount === kontext.version) {
-        client.setQueryData(key, antwort ?? plan)
+        const aktuell = client.getQueryData<Partial<JahresendPlan> | null>(key)
+        if (antwort.revision != null && antwort.revision > (aktuell?.revision ?? 0)) {
+          client.setQueryData(key, antwort)
+        }
       }
     },
   })

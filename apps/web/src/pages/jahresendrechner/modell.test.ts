@@ -56,8 +56,8 @@ describe('Jahresendentscheidungen', () => {
     expect(r.lager).toBe(2000)
     expect(r.pflichtOffen).toHaveLength(1)
     expect(r.wirkung.positionen[0].steuer).toBe(0)
-    expect(r.plan.monat[0].teile.find(t => t.name === 'Verschobene Zahlungen')?.betrag).toBe(2000)
-    expect(r.plan.monat[1].teile.some(t => t.name === 'Verschobene Zahlungen')).toBe(false)
+    expect(r.plan.monat[0].teile.find(t => t.name === 'Auf 2027 verschobene Zahlungen')?.betrag).toBe(2000)
+    expect(r.plan.monat[1].teile.some(t => t.name === 'Auf 2027 verschobene Zahlungen')).toBe(false)
     expect(rechne({ ...s, positionen: [{ ...s.positionen[0], pflicht: false }] }).offenFolgejahr).toBe(0)
   })
   it('trennt Geldabfluss, Betriebsausgabe, Vorsorge und private Position', () => {
@@ -114,12 +114,12 @@ describe('Folgejahr und Leer-Zeitpunkte', () => {
   it('enthält alle Vorauszahlungen in den richtigen Monaten', () => {
     const r = rechne({ ...basis(), ueberschussPlanMonat: 12000 })
     const monate = (name: string) => r.plan.monat.filter(m => m.teile.some(t => t.name === name)).map(m => m.monat)
-    expect(monate('GewSt-Vorauszahlung')).toEqual([2, 5, 8, 11])
-    expect(monate('ESt-Vorauszahlung')).toEqual([3, 6, 9, 12])
-    expect(monate('USt-Sondervorauszahlung')).toEqual([2])
+    expect(monate('Gewerbesteuer-Vorauszahlung')).toEqual([2, 5, 8, 11])
+    expect(monate('Einkommensteuer-Vorauszahlung')).toEqual([3, 6, 9, 12])
+    expect(monate('Sondervorauszahlung Umsatzsteuer')).toEqual([2])
     expect(r.vzFest).toBe(20000)
     expect(r.vzLuecke).toBe(Math.max(0, r.steuerFolgejahr.summe - 20000))
-    expect(r.plan.monat[0].teile.find(t => t.name === 'Rücklage Folgejahr')?.betrag).toBe(r.vzLuecke / 12)
+    expect(r.plan.monat[0].teile.find(t => t.name === 'Rücklage Steuer 2027')?.betrag).toBe(r.vzLuecke / 12)
   })
   it('rechnet den Notfall ohne Einnahmen und begrenzt den ruhigen Verlauf auf den Plan', () => {
     const r = rechne({ ...ohneSteuer(), ueberschussRuhigMonat: 10000 })
@@ -136,7 +136,7 @@ describe('Folgejahr und Leer-Zeitpunkte', () => {
   })
   it('zieht frühe Zahlungen auf den Monatsanfang vor', () => {
     const v: Verlauf = { reichtBis: 0, monat: [{ name: 'Jan', monat: 1, aus: 2000, rein: 1000,
-      teile: [{ name: 'Verschobene Zahlungen', betrag: 2000, frueh: true }], saldo: -100 }] }
+      teile: [{ name: 'Auf 2027 verschobene Zahlungen', betrag: 2000, frueh: true }], saldo: -100 }] }
     expect(leer(900, v)).toEqual({ x: 0.2, text: 'ca. Anfang Jan', monat: 1, stufe: 'Anfang' })
     expect(leer(-100, v)?.text).toBe('schon Ende Dezember')
     expect(leer(0, { monat: [], reichtBis: null })).toBeNull()

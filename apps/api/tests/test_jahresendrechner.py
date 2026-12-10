@@ -80,20 +80,23 @@ async def test_put_get_rundlauf_ersetzt_nur_das_jahr(client, connection):
     daten = plan()
     response = await client.put('/api/jahresendrechner/2026', json=daten)
     assert response.status_code == 200, response.text
+    daten['revision'] = 1
     assert response.json() == daten
     assert (await client.get('/api/jahresendrechner/2026')).json() == daten
     assert (await client.put('/api/jahresendrechner/2027', json={'jahr': 2027})).status_code == 200
     daten['positionen'][0]['an'] = True
     assert (await client.put('/api/jahresendrechner/2026', json=daten)).status_code == 200
+    daten['revision'] = 2
     assert (await client.get('/api/jahresendrechner/2026')).json() == daten
-    assert (await client.get('/api/jahresendrechner/2027')).json() == {'jahr': 2027}
+    assert (await client.get('/api/jahresendrechner/2027')).json() == {'jahr': 2027, 'revision': 1}
     rows = await (await connection.execute('SELECT aktualisiert_am FROM jahresendrechner_plan')).fetchall()
     assert len(rows) == 2 and all(r[0] for r in rows)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('daten', [
-    [], 'Text', 100, None, {'krankenkasseJahr': -1}, {'kontostand': '100'}, {'kontostand': True},
+    {'revision': -1}, {'revision': True}, {'revision': 1.5}, {'revision': '0'},
+    {'vergleich': {'revision': 0}}, [], 'Text', 100, None, {'krankenkasseJahr': -1}, {'kontostand': '100'}, {'kontostand': True},
     {'jahr': 2027}, {'jahr': True}, {'jahr': 2026.0}, {'abzugsanteilKrankenkasse': 2},
     {'positionen': {}}, {'positionen': [position(id=str(i)) for i in range(201)]},
     {'positionen': [position(), position()]}, {'positionen': [position(betrag=-100)]},
@@ -106,6 +109,26 @@ async def test_validierung_422_ohne_speicherung(client, connection, daten):
     response = await client.put('/api/jahresendrechner/2026', json=daten)
     assert response.status_code == 422, response.text
     assert (await (await connection.execute('SELECT COUNT(*) FROM jahresendrechner_plan')).fetchone())[0] == 0
+
+
+@pytest.mark.asyncio
+async def test_abwahlschalter_in_plan_und_vergleich_sind_optionale_booleans(client):
+    felder = ['materialAktiv', 'lizenzAktiv', 'investitionsabzugAktiv', 'zusatzAbschreibungAktiv']
+    for revision, an in enumerate((False, True)):
+        stand = {**plan(), **dict.fromkeys(felder, an)}
+        daten = {**stand, 'vergleich': stand, 'revision': revision}
+        antwort = await client.put('/api/jahresendrechner/2026', json=daten)
+        assert antwort.status_code == 200, antwort.text
+        daten['revision'] += 1
+        assert (await client.get('/api/jahresendrechner/2026')).json() == daten
+    for feld in felder:
+        for falsch in (1, 'false', None):
+            for patch in ({feld: falsch}, {'vergleich': {feld: falsch}}):
+                antwort = await client.put('/api/jahresendrechner/2026', json={**plan(), **patch})
+                assert antwort.status_code == 422, antwort.text
+                assert (await client.get('/api/jahresendrechner/2026')).json() == daten
+    # Bestandspläne ohne die neuen Felder bleiben gültig.
+    assert (await client.put('/api/jahresendrechner/2026', json={**plan(), 'revision': daten['revision']})).status_code == 200
 
 
 @pytest.mark.asyncio
@@ -414,3 +437,54 @@ async def test_zahlungsmodus_behält_rückfälle_und_ausschlüsse(
     assert gewinn['wert'] == wert
     assert gewinn['belegeMitZahlungsdatum'] == mit_zahlung
     assert gewinn['belegeNachRechnungsdatum'] == ohne_zahlung
+
+
+@pytest.mark.asyncio
+async def test_veraltete_revision_schreibt_nichts(client):
+    erster = await client.put('/api/jahresendrechner/2026', json=plan())
+    assert erster.status_code == 200
+    gespeichert = erster.json()
+    assert gespeichert['revision'] == 1
+    for revision in (None, 0):
+        alt = {**plan(), 'kontostand': 1}
+        if revision is not None:
+            alt['revision'] = revision
+        konflikt = await client.put('/api/jahresendrechner/2026', json=alt)
+        assert konflikt.status_code == 409
+        assert konflikt.json() == {'detail': 'Plan wurde zwischenzeitlich geändert', 'revision': 1}
+        assert (await client.get('/api/jahresendrechner/2026')).json() == gespeichert
+    neu = await client.put('/api/jahresendrechner/2026', json={**gespeichert, 'kontostand': 2})
+    assert neu.status_code == 200
+    assert neu.json() == {**gespeichert, 'kontostand': 2, 'revision': 2}
+
+
+@pytest.mark.asyncio
+async def test_bestandsplan_ohne_revision_beginnt_mit_null(client, connection):
+    import json
+    await connection.execute('INSERT INTO jahresendrechner_plan (jahr, daten) VALUES (?, ?)',
+                             (2026, json.dumps(plan())))
+    await connection.commit()
+    assert (await client.get('/api/jahresendrechner/2026')).json()['revision'] == 0
+    assert (await client.put('/api/jahresendrechner/2026', json=plan())).json()['revision'] == 1
+
+
+@pytest.mark.asyncio
+async def test_gleichzeitige_puts_nur_einer_gewinnt(connection):
+    import asyncio
+    from app.api.routes.jahresendrechner import put_plan
+    from fastapi.responses import JSONResponse
+
+    pfad = (await (await connection.execute('PRAGMA database_list')).fetchone())[2]
+
+    async def speichern(betrag):
+        async with aiosqlite.connect(pfad) as db:
+            antwort = await put_plan(2026, {'kontostand': betrag}, db)
+            await db.commit()
+            return antwort
+
+    antworten = await asyncio.gather(speichern(1), speichern(2))
+    erfolgreich = [a for a in antworten if isinstance(a, dict)]
+    konflikte = [a for a in antworten if isinstance(a, JSONResponse)]
+    assert len(erfolgreich) == len(konflikte) == 1
+    assert erfolgreich[0]['revision'] == 1
+    assert konflikte[0].status_code == 409

@@ -1,82 +1,92 @@
-import { useEffect, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { MONATE } from './modell'
-import { endBeschriftungen, euro, linienpunkte, skalierung, type Linie } from './hilfen'
+import { euro, kEur, linienpunkte, skalierung, type Linie } from './hilfen'
 
-export function Diagramm({ reihen, jahr }: { reihen: Linie[]; jahr: number }) {
-  const container = useRef<HTMLDivElement>(null)
-  const [breite, setBreite] = useState(980)
-  useEffect(() => {
-    if (!container.current) return
-    const observer = new ResizeObserver(([entry]) => setBreite(Math.max(280, entry.contentRect.width)))
-    observer.observe(container.current)
-    return () => observer.disconnect()
-  }, [])
-  const [sichtbar, setSichtbar] = useState(['plan', 'ruhig', 'notfall', 'vergleich'])
+export function Diagramm({ reihen, jahr, ruecklage, offenFolgejahr, vzLueckeRuecklage }: {
+  reihen: Linie[]; jahr: number; ruecklage: number; offenFolgejahr: number; vzLueckeRuecklage: boolean
+}) {
+  const clip = useId()
+  const [sichtbar, setSichtbar] = useState(['plan', 'ruhig', 'notfall'])
   const [monat, setMonat] = useState<number | null>(null)
   const [fest, setFest] = useState(false)
-  const sichtbarReihen = reihen.filter(r => sichtbar.includes(r.id))
-  const { x, y, min, max } = skalierung(sichtbarReihen.map(r => r.werte), breite)
-  const beschriftungen = endBeschriftungen(sichtbarReihen, y)
+  const vis = reihen.filter(r => sichtbar.includes(r.id))
+  const { x, y, raster, abgeschnitten } = skalierung(vis.map(r => r.werte))
+  const plan = reihen.find(r => r.id === 'plan')!
+  const ruhig = reihen.find(r => r.id === 'ruhig')!
   const monatBei = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    return Math.max(0, Math.min(12, Math.round(((event.clientX - rect.left) / rect.width * breite - x(0)) / (x(1) - x(0)))))
+    return Math.max(0, Math.min(12, Math.round(((event.clientX - rect.left) / rect.width * 720 - 46) / 55)))
   }
-  return <section aria-label="Liquidität Folgejahr" className="je-diagramm">
-    <h2>Liquidität Folgejahr {jahr + 1}</h2>
-    <div className="je-chips" aria-label="Sichtbare Linien">
-      {reihen.map(r => <button key={r.id} type="button" aria-pressed={sichtbar.includes(r.id)}
+  const strich = (r: Linie) => <span className="strich" style={{ borderColor: r.farbe, borderTopStyle: r.strich ? 'dashed' : 'solid' }} />
+  const teile = monat !== null && monat > 0 ? plan.verlauf!.monat[monat - 1] : null
+  return <section aria-label="Liquidität Folgejahr" className="flaeche chartfix">
+    <div className="kopfzeile"><span className="label">Freies Geld auf dem Firmenkonto {jahr + 1}
+      <span className="sub">nach Steuerrücklage und deiner Entnahme</span></span></div>
+    <div className="chips" role="group" aria-label="Linien ein- und ausblenden">
+      {reihen.map(r => <button key={r.id} type="button" className="chip" aria-pressed={sichtbar.includes(r.id)} title={r.titel}
         onClick={() => setSichtbar(alt => alt.includes(r.id) ? alt.filter(id => id !== r.id) : [...alt, r.id])}>
-        <span style={{ borderTop: `2px ${r.strich ? 'dashed' : 'solid'} ${r.farbe}`, width: 14 }} />{r.name}
+        {strich(r)}{r.name}
       </button>)}
     </div>
-    <div className="je-chart" ref={container}>
-      <svg viewBox={`0 0 ${breite} 278`} preserveAspectRatio="none" role="img" tabIndex={0} aria-label="Monatlicher Kontoverlauf. Pfeiltasten zeigen Monatsdetails, Escape schließt sie."
+    <div className="cwrap">
+      <svg viewBox="0 0 720 262" width="100%" role="application" tabIndex={0} aria-label={`Kontoverlauf ${jahr + 1}; Pfeiltasten zeigen die Monatswerte`}
         onPointerMove={e => { if (!fest) setMonat(monatBei(e)) }}
         onPointerLeave={() => { if (!fest) setMonat(null) }}
-        onClick={e => { setMonat(monatBei(e)); setFest(!fest || monat !== monatBei(e)) }}
+        onClick={e => { const i = monatBei(e); setFest(!(fest && monat === i)); setMonat(i) }}
         onKeyDown={e => {
+          if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return
+          e.preventDefault()
           if (e.key === 'Escape') { setMonat(null); setFest(false) }
-          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-            e.preventDefault(); setFest(true)
-            setMonat(m => Math.max(0, Math.min(12, (m ?? 0) + (e.key === 'ArrowRight' ? 1 : -1))))
-          }
+          else { setMonat(m => Math.max(0, Math.min(12, (m ?? -1) + (e.key === 'ArrowRight' ? 1 : -1)))); setFest(true) }
         }}>
-        {[min, (min + max) / 2, max].map(v => <g key={v}>
-          <line x1={x(0)} x2={x(12)} y1={y(v)} y2={y(v)} stroke="var(--color-border)" />
-          <text x={x(0) - 7} y={y(v) + 4} textAnchor="end">{new Intl.NumberFormat('de-DE', { notation: 'compact' }).format(v)} €</text>
+        {raster.map(v => <g key={v}>
+          <line x1={46} x2={706} y1={y(v)} y2={y(v)} stroke="var(--je-grid)" />
+          <text x={40} y={y(v) + 3} textAnchor="end">{kEur(v)} €</text>
         </g>)}
-        <line x1={x(0)} x2={x(12)} y1={y(0)} y2={y(0)} stroke="var(--color-text-muted)" />
-        <text x={x(0) - 7} y={y(0) + 4} textAnchor="end">0 €</text>
-        {['Dez', ...MONATE].map((m, i) => breite >= 600 || i % 3 === 0 ? <text key={i} x={x(i)} y={270} textAnchor="middle">{m}</text> : null)}
-        {monat !== null && <line x1={x(monat)} x2={x(monat)} y1={10} y2={228} stroke="var(--color-border-strong)" />}
-        {sichtbarReihen.map((r, i) => <g key={r.id}>
-          <polyline points={linienpunkte(r.werte, x, y)} fill="none" stroke={r.farbe} strokeWidth={r.id === 'plan' ? 3 : 2} strokeDasharray={r.strich} />
-          <line x1={x(12)} y1={y(r.werte[12])} x2={x(12) + 6} y2={beschriftungen[r.id]} stroke={r.farbe} />
-          <text x={x(12) + 8} y={beschriftungen[r.id] + 4} style={{ fill: r.farbe }}>
-            <title>{r.name}: {euro(r.werte[12])}</title>{euro(r.werte[12])}
+        <line x1={46} x2={706} y1={y(0)} y2={y(0)} stroke="var(--je-zero)" strokeWidth={1.5} />
+        <text x={40} y={y(0) + 3} textAnchor="end">0 €</text><text x={50} y={y(0) - 4} className="leer">Konto leer</text>
+        {[`Dez ${jahr % 100}`, ...MONATE].map((m, i) => <text key={i} x={x(i)} y={257} textAnchor="middle">{m}</text>)}
+        {monat !== null && <line x1={x(monat)} x2={x(monat)} y1={24} y2={240} stroke="var(--je-border-strong)" />}
+        <defs><clipPath id={clip}><rect x={42} y={0} width={682} height={242} /></clipPath></defs>
+        <g clipPath={`url(#${clip})`}>
+          {vis.map(r => <g key={r.id}>
+            <polyline points={linienpunkte(r.werte, x, y)} fill="none" stroke={r.farbe} strokeWidth={r.dick} strokeDasharray={r.strich} />
+            {r.id === 'plan' && r.werte.map((v, i) => <g key={i}>
+              <circle cx={x(i)} cy={y(v)} r={3} fill={v < 0 ? 'var(--je-risiko)' : r.farbe} />
+              {i > 0 && i < 12 && <text x={x(i)} y={y(v) - 8} textAnchor="middle" className="wl">{kEur(v)}</text>}
+            </g>)}
+            {r.id === 'notfall' && r.werte.map((v, i) => v < 0 ? <circle key={i} cx={x(i)} cy={y(v)} r={2.5} fill="var(--je-risiko)" /> : null)}
+            {monat !== null && <circle cx={x(monat)} cy={y(r.werte[monat])} r={4.5} fill="var(--je-surface)" stroke={r.farbe} strokeWidth={2} />}
+          </g>)}
+          {vis.filter(r => r.marker).map((r, i) => <g key={r.id}>
+            <circle cx={x(r.marker!.x)} cy={y(0)} r={5} fill="var(--je-risiko)" stroke="var(--je-surface)" strokeWidth={1.5} />
+            <text x={Math.max(76, Math.min(676, x(r.marker!.x)))} y={y(0) + 15 + 13 * i} textAnchor="middle" className="flagge">leer {r.marker!.text}</text>
+          </g>)}
+        </g>
+        {sichtbar.includes('plan') && <>
+          <text x={x(0)} y={y(plan.werte[0]) - 10} className="end">{euro(plan.werte[0])}</text>
+          <text x={x(12)} y={Math.max(14, y(plan.werte[12]) - 12)} textAnchor="end" className="end" style={{ fill: plan.werte[12] < 0 ? 'var(--je-risiko)' : 'var(--je-text)' }}>
+            Ende {jahr + 1}: {euro(plan.werte[12])} {plan.werte[12] < 0 ? 'fehlen' : 'frei'}
           </text>
-          {monat !== null && <circle cx={x(monat)} cy={y(r.werte[monat])} r={4} fill={r.farbe} />}
-          {r.marker && <g>
-            <circle cx={x(r.marker.x)} cy={y(0)} r={5} fill="var(--jahresend-risiko)" />
-            <text x={breite < 600 ? 8 : Math.min(breite - 85, Math.max(140, x(r.marker.x)))} y={224 + i * 10}
-              textAnchor={breite < 600 ? "start" : "middle"} style={{ fontSize: breite < 600 ? 9 : 11, fill: 'var(--jahresend-risiko)' }}>{r.name}: {r.marker.text}</text>
-          </g>}
-        </g>)}
+        </>}
+        {vis.filter(r => r.id !== 'plan' && r.id !== 'notfall').map(r => <text key={r.id} x={x(12) - 4} y={y(r.werte[12]) + 14} textAnchor="end" className="wl" style={{ fill: r.farbe }}>{euro(r.werte[12])}</text>)}
+        <rect className="fang" x={36} y={0} width={684} height={262} fill="transparent" />
       </svg>
-      {monat !== null && <div className="je-tooltip" role="status">
-        <div className="je-kopf"><strong>{monat === 0 ? `Dezember ${jahr}` : `${MONATE[monat - 1]} ${jahr + 1}`}</strong>
-          <button type="button" onClick={() => { setMonat(null); setFest(false) }} aria-label="Monatsdetails schließen">×</button></div>
-        {sichtbarReihen.map(r => <div key={r.id} className="je-tipzeile"><span>{r.name}</span><b>{euro(r.werte[monat])}</b></div>)}
-        {monat > 0 && reihen.filter(r => r.id === 'plan' || (r.id === 'vergleich' && sichtbar.includes(r.id))).map(r => <div key={r.id} className="je-tipzahlungen">
-          <strong>{r.name}: Teilzahlungen</strong>
-          <div className="je-tipzeile"><span>Überschuss</span><span>+{euro(r.verlauf!.monat[monat - 1].rein)}</span></div>
-          {r.verlauf!.monat[monat - 1].teile.map(t => <div key={t.name} className="je-tipzeile">
-            <span>{t.name}{t.frueh ? ' (früh)' : ''}</span><span>−{euro(t.betrag)}</span>
-          </div>)}
-          {!r.verlauf!.monat[monat - 1].teile.length && <span>Keine Auszahlungen</span>}
-        </div>)}
+      {monat !== null && <div className="tip" role="tooltip" style={{ left: `calc(${x(monat) / 720 * 100}% + ${x(monat) > 360 ? -14 : 14}px)`, transform: x(monat) > 360 ? 'translateX(-100%)' : undefined }}>
+        <div className="tk">{monat === 0 ? `Ende Dezember ${jahr}` : `${MONATE[monat - 1]} ${jahr + 1}`}</div>
+        {vis.map(r => <div key={r.id} className="z"><span>{strich(r)} {r.name.split(':')[0]}</span><b style={{ color: r.werte[monat] < 0 ? 'var(--je-risiko)' : undefined }}>{euro(r.werte[monat])}</b></div>)}
+        {monat === 0 ? <div className="tt">Rücklage für die Steuer {jahr} schon abgezogen: {euro(ruecklage)}
+          {offenFolgejahr > 1 && <><br />Im Januar fällig (verschoben): {euro(offenFolgejahr)}</>}
+        </div> : teile && vis.some(r => ['plan', 'ruhig', 'notfall'].includes(r.id)) && <div className="tt">
+          {sichtbar.includes('plan') && <div className="z"><span>rein (wie geplant)</span><span>+{euro(teile.rein)}</span></div>}
+          {sichtbar.includes('ruhig') && <div className="z"><span>rein (ohne Launch)</span><span>+{euro(ruhig.verlauf!.monat[monat - 1].rein)}</span></div>}
+          {teile.teile.map(t => <div key={t.name} className="z"><span>{t.name}</span><span>−{euro(t.betrag)}</span></div>)}
+        </div>}
       </div>}
     </div>
-    <p className="je-klein">Freies Geld nach Rücklage. Monat überfahren, antippen oder mit Pfeiltasten wählen. Rote Punkte: geschätzter Leerstand.</p>
+    <p className="chinweis">Start: Konto Ende Dezember {jahr} nach Steuerrücklage. Über die Linie fahren oder tippen: jeder Monat mit allen Zahlungen. Roter Punkt: Konto leer, geschätzt mit Zahlungen über den Monat verteilt.
+      {abgeschnitten && ' Der Notfall reicht tiefer, als das Bild zeigt.'}
+      {!vzLueckeRuecklage && <span style={{ color: 'var(--je-risiko)' }}> Die höhere Steuer {jahr + 1} ist nicht abgezogen: der Endwert ist zu hoch.</span>}
+    </p>
   </section>
 }

@@ -140,16 +140,16 @@ export function rechne(s: JahresendEingaben) {
     let reichtBis: number | null = null
     const monat = MONATE.map((name, m) => {
       const teile: Teilzahlung[] = [
-        { name: 'Privatentnahme', betrag: s.entnahmeMonat, frueh: false },
+        { name: 'Entnahme für dich', betrag: s.entnahmeMonat, frueh: false },
         { name: 'Krankenkasse', betrag: s.krankenkasseMonat, frueh: false },
         { name: 'Fixkosten', betrag: s.fixkostenMonat, frueh: false },
-        { name: 'Familienlizenz', betrag: s.lizenzMonat, frueh: false },
+        { name: 'Lizenzgebühren Angehörige', betrag: s.lizenzMonat, frueh: false },
         { name: 'Vorsorge und ETF', betrag: s.vorsorgeMonat + s.etfMonat, frueh: false },
-        { name: 'Rücklage Folgejahr', betrag: s.vzLueckeRuecklage ? vzLuecke / 12 : 0, frueh: false },
-        { name: 'Verschobene Zahlungen', betrag: m === 0 ? offenFolgejahr : 0, frueh: true },
-        { name: 'USt-Sondervorauszahlung', betrag: m === 1 ? vz.ustSondervorauszahlung : 0, frueh: true },
-        { name: 'GewSt-Vorauszahlung', betrag: [1, 4, 7, 10].includes(m) ? vz.gewstQuartal : 0, frueh: true },
-        { name: 'ESt-Vorauszahlung', betrag: [2, 5, 8, 11].includes(m) ? vz.estQuartal : 0, frueh: true },
+        { name: `Rücklage Steuer ${s.jahr + 1}`, betrag: s.vzLueckeRuecklage ? vzLuecke / 12 : 0, frueh: false },
+        { name: `Auf ${s.jahr + 1} verschobene Zahlungen`, betrag: m === 0 ? offenFolgejahr : 0, frueh: true },
+        { name: 'Sondervorauszahlung Umsatzsteuer', betrag: m === 1 ? vz.ustSondervorauszahlung : 0, frueh: true },
+        { name: 'Gewerbesteuer-Vorauszahlung', betrag: [1, 4, 7, 10].includes(m) ? vz.gewstQuartal : 0, frueh: true },
+        { name: 'Einkommensteuer-Vorauszahlung', betrag: [2, 5, 8, 11].includes(m) ? vz.estQuartal : 0, frueh: true },
       ].filter(t => t.betrag > 0)
       const aus = teile.reduce((a, t) => a + t.betrag, 0)
       saldo += rein - aus

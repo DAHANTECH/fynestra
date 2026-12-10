@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { autospeicher, endBeschriftungen, eingaben, euro, grundwerte, hinweise, initialisiere, linien, linienpunkte, skalierung, vergleichText } from './hilfen'
+import { autospeicher, kEur, eingaben, euro, grundwerte, hinweise, initialisiere, linien, linienpunkte, skalierung, vergleichText } from './hilfen'
 import { rechne } from './modell'
 import type { JahresendIst } from '@/lib/api/jahresendrechner'
 
@@ -32,11 +32,31 @@ describe('Grundlagen und Hinweise', () => {
   })
   it('schaltet Material ohne Verlust des Betrags aus und hält den Vergleich unverändert', () => {
     const s = { ...grundwerte(2026), material: 2000, materialAktiv: false }
-    const vergleich = structuredClone(eingaben(s))
+    const vergleich = structuredClone(eingaben({ ...s, revision: 3 }))
+    expect(vergleich).not.toHaveProperty('revision')
     s.material = 3000
     expect(eingaben(s).material).toBe(0)
     expect(vergleich.material).toBe(0)
     expect(eingaben({ ...s, materialAktiv: true }).material).toBe(3000)
+  })
+  it('setzt abgewählte Hebel auf null, erhält ihre Werte und aktiviert alte Pläne ohne Schalter', () => {
+    const plan = { ...grundwerte(2026), gewinnOhneEntscheidungen: 80000, hebesatz: 400,
+      familienLizenz: { betragJahr: 6000.25, empfaengerUebrigesZvE: 20000 },
+      investitionsabzug: 2000, zusatzAbschreibung: 1000,
+    }
+    expect(rechne(eingaben(plan)).wirkung.familienLizenz).toBeLessThan(-0.5)
+    const abgewählt = { ...plan, lizenzAktiv: false, investitionsabzugAktiv: false, zusatzAbschreibungAktiv: false }
+    const werte = eingaben(abgewählt), r = rechne(werte)
+    expect(werte.familienLizenz.betragJahr).toBe(0)
+    expect(r.wirkung.familienLizenz).toBe(0)
+    expect(r.wirkung.investitionsabzug).toBe(0)
+    expect(r.wirkung.zusatzAbschreibung).toBe(0)
+    expect(abgewählt.familienLizenz.betragJahr).toBe(6000.25)
+    expect(abgewählt.investitionsabzug).toBe(2000)
+    expect(abgewählt.zusatzAbschreibung).toBe(1000)
+    expect(eingaben({ ...abgewählt, lizenzAktiv: true }).familienLizenz.betragJahr).toBe(6000.25)
+    const mitVergleich = initialisiere(2026, { ...plan, vergleich: abgewählt })
+    expect(rechne(eingaben(mitVergleich.vergleich!)).wirkung.familienLizenz).toBe(0)
   })
   it('kennzeichnet fehlende Liquidität, ungedeckte Steuer und verschobene Pflichtzahlungen', () => {
     const s = { ...grundwerte(2026), gewinnOhneEntscheidungen: 80000, entnahmeMonat: 1000,
@@ -52,6 +72,11 @@ describe('Grundlagen und Hinweise', () => {
   })
 })
 describe('Diagrammdaten und Formatierung', () => {
+  it('formatiert auf null gerundete Beträge ohne Minuszeichen', () => {
+    for (const wert of [-0.5, -0.49, -0.01, -0, 0, 0.49]) expect(euro(wert)).toMatch(/^0\s€$/)
+    expect(euro(-0.51)).toMatch(/^−1\s€$/)
+  })
+
   it('bildet Start, zwölf Monate, Rücklage und kumulierte Entnahmen korrekt ab', () => {
     const s = { ...grundwerte(2026), kontostand: 20000, puffer: 1000, entnahmeMonat: 500 }
     const r = rechne(s), reihen = linien(r, s, r)
@@ -70,16 +95,25 @@ describe('Diagrammdaten und Formatierung', () => {
     }
     expect(linienpunkte([10, 20], i => i * 2, v => v / 2)).toBe('0,5 2,10')
   })
-  it('trennt gleiche Endwerte und bleibt innerhalb des Diagramms', () => {
-    const s = grundwerte(2026), r = rechne(s)
-    const labels = Object.values(endBeschriftungen(linien(r, s, r), () => 190))
-    expect(new Set(labels).size).toBe(6)
-    expect(Math.max(...labels)).toBeLessThanOrEqual(205)
-    expect(Math.min(...labels)).toBeGreaterThan(0)
+  it('begrenzt tiefe Notfallwerte und setzt Raster sowie Monatskoordinaten wie die Vorlage', () => {
+    const sk = skalierung([[20000, -80000]])
+    expect(sk.abgeschnitten).toBe(true)
+    expect(sk.max).toBe(21920)
+    expect(sk.min).toBe(-13920)
+    expect(sk.raster).toEqual([-10000, 10000, 20000])
+    expect(sk.x(0)).toBe(46)
+    expect(sk.x(12)).toBe(706)
+    expect(sk.y(sk.max)).toBe(30)
+    expect(sk.y(sk.min)).toBe(240)
+    expect(kEur(949)).toBe('0')
+    expect(kEur(12000)).toBe('12k')
+    expect(kEur(-12000)).toBe('−12k')
   })
   it('formatiert Euro und beschreibt die Richtung des Vergleichs', () => {
     expect(euro(1234)).toMatch(/1\.234\s€/)
     const s = grundwerte(2026)
+    expect(vergleichText(rechne({ ...s, kontostand: 49 }), rechne(s))).toBe('so viel wie der Vergleich')
+    expect(vergleichText(rechne({ ...s, entnahmeMonat: 500 }), rechne(s))).toBe('so viel wie der Vergleich')
     expect(vergleichText(rechne(s), rechne({ ...s, kontostand: 1000 }))).toContain('weniger')
     expect(vergleichText(rechne({ ...s, kontostand: 1000 }), rechne(s))).toContain('mehr')
   })
@@ -121,4 +155,25 @@ describe('grundwerte', () => {
     expect(s.abzugsanteilKrankenkasse).toBe(0.96)
     expect(s.sonderausgabenPauschale).toBe(36)
   })
+})
+
+it('sperrt nach 409 wartende, vorgemerkte und weitere Speicherungen samt flush', async () => {
+  vi.useFakeTimers()
+  let ablehnen!: (fehler: unknown) => void
+  const put = vi.fn(() => new Promise((_resolve, reject) => { ablehnen = reject }))
+  const status = vi.fn(), speichern = autospeicher(put, status)
+  speichern.ändern(1)
+  const erste = speichern.flush()
+  await Promise.resolve()
+  speichern.ändern(2)
+  const zweite = speichern.flush()
+  speichern.ändern(3)
+  ablehnen({ status: 409 })
+  await erste
+  await zweite
+  speichern.ändern(4)
+  await speichern.flush()
+  await vi.runAllTimersAsync()
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(status).toHaveBeenLastCalledWith('In einem anderen Tab geändert: bitte neu laden')
 })

@@ -11,6 +11,7 @@ from typing import Annotated, Any
 import yaml
 import aiosqlite
 from fastapi import APIRouter, Body, Depends, HTTPException, Path
+from fastapi.responses import JSONResponse
 
 from app.api.routes import fristen_quelle
 from app.core.database import get_v2_db
@@ -31,7 +32,10 @@ _BETRÄGE = {
     'etfMonat', 'ueberschussPlanMonat', 'ueberschussRuhigMonat',
 }
 _NEGATIV_ERLAUBT = {'kontostand', 'gewinnOhneEntscheidungen', 'ueberschussPlanMonat', 'ueberschussRuhigMonat'}
-_SCHALTER = {'gewstRuecklage', 'estRuecklage', 'vzLueckeRuecklage'}
+_SCHALTER = {
+    'gewstRuecklage', 'estRuecklage', 'vzLueckeRuecklage', 'materialAktiv',
+    'lizenzAktiv', 'investitionsabzugAktiv', 'zusatzAbschreibungAktiv',
+}
 _OBJEKTE = {
     'familienLizenz': {'betragJahr', 'empfaengerUebrigesZvE'},
     'vorauszahlungenFolgejahr': {'gewstQuartal', 'estQuartal', 'ustSondervorauszahlung'},
@@ -56,10 +60,10 @@ def _betrag(wert, negativ_erlaubt=False):
 def _validiere(daten: Any, jahr: int, vergleich: bool = False):
     # Teilpläne sind speicherbar, aber vorhandene Felder müssen ihrem Typ entsprechen.
     # Ein Vergleich ist ein gemerkter Eingabestand: alles außer einem weiteren Vergleich.
-    zusatz = {'materialAktiv'} if vergleich else {'vergleich', 'materialAktiv'}
+    zusatz = set() if vergleich else {'vergleich', 'revision'}
     if not isinstance(daten, dict) or set(daten) - (_BETRÄGE | _SCHALTER | set(_OBJEKTE) | {'jahr', 'positionen'} | zusatz):
         _fehler()
-    if 'materialAktiv' in daten and type(daten['materialAktiv']) is not bool:
+    if 'revision' in daten and (type(daten['revision']) is not int or daten['revision'] < 0):
         _fehler()
     if daten.get('vergleich') is not None:
         _validiere(daten['vergleich'], jahr, vergleich=True)
@@ -98,12 +102,21 @@ def _validiere(daten: Any, jahr: int, vergleich: bool = False):
 @router.get('/{jahr}')
 async def get_plan(jahr: Jahr, db: aiosqlite.Connection = Depends(get_v2_db)):
     row = await (await db.execute('SELECT daten FROM jahresendrechner_plan WHERE jahr = ?', (jahr,))).fetchone()
-    return json.loads(row[0]) if row else None
+    return {'revision': 0, **json.loads(row[0])} if row else None
 
 
 @router.put('/{jahr}')
 async def put_plan(jahr: Jahr, daten: Any = Body(...), db: aiosqlite.Connection = Depends(get_v2_db)):
     _validiere(daten, jahr)
+    await db.execute('BEGIN IMMEDIATE')
+    row = await (await db.execute('SELECT daten FROM jahresendrechner_plan WHERE jahr = ?', (jahr,))).fetchone()
+    revision = json.loads(row[0]).get('revision', 0) if row else 0
+    if daten.get('revision', 0) != revision:
+        await db.rollback()
+        return JSONResponse(status_code=409, content={
+            'detail': 'Plan wurde zwischenzeitlich geändert', 'revision': revision,
+        })
+    daten = {**daten, 'revision': revision + 1}
     await db.execute(
         "INSERT INTO jahresendrechner_plan (jahr, daten) VALUES (?, ?) "
         "ON CONFLICT(jahr) DO UPDATE SET daten = excluded.daten, aktualisiert_am = datetime('now')",

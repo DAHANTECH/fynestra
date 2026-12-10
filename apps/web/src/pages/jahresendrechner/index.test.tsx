@@ -1,16 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
-import type { JahresendIst } from '@/lib/api/jahresendrechner'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { JahresendIst, JahresendPlan } from '@/lib/api/jahresendrechner'
 import Jahresendrechner from './index'
+import { eingaben, euro, grundwerte } from './hilfen'
+import { rechne } from './modell'
 
-const daten = vi.hoisted(() => ({ ist: undefined as JahresendIst | undefined }))
+const daten = vi.hoisted(() => ({ ist: undefined as JahresendIst | undefined, plan: null as JahresendPlan | null }))
 vi.mock('@/app/layout/AppShell', () => ({ useSidebarControl: () => ({ setCollapsed: vi.fn() }) }))
 vi.mock('@/app/store/appStore', () => ({ useAppStore: () => 2026 }))
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }))
-vi.mock('./Diagramm', () => ({ Diagramm: () => null }))
 vi.mock('@/lib/api/client', () => ({ isDemo: false }))
 vi.mock('@/lib/api/jahresendrechner', () => ({
-  useJahresendPlan: () => ({ data: null, isPending: false, isError: false }),
+  useJahresendPlan: () => ({ data: daten.plan, isPending: false, isError: false }),
   useJahresendIst: () => ({ data: daten.ist, isPending: false, isError: false }),
   useSpeichereJahresendPlan: () => ({ mutateAsync: vi.fn() }),
 }))
@@ -36,7 +37,7 @@ describe('Vorbelegung aus dem Steuerkalender', () => {
     expect(ruhig).toContain('Testquelle')
     expect(ruhig).toContain('>übernehmen</button>')
     expect(ruhig).not.toContain('min="0"')
-    expect(html).toContain('min="-10000"')
+    expect(html).toContain('min="-20000"')
     const gewst = html.split('<label>GewSt Folgejahr / Quartal')[1].split('</div>')[0]
     const est = html.split('<label>ESt Folgejahr / Quartal')[1].split('</div>')[0]
     const ust = html.split('<label>USt-Sondervorauszahlung Folgejahr')[1].split('</div>')[0]
@@ -54,5 +55,63 @@ describe('Vorbelegung aus dem Steuerkalender', () => {
     expect(html).not.toContain('NaN')
     daten.ist.vorauszahlungenFolgejahr = { wert: null, quelle: 'nicht ermittelbar', stand: null }
     expect(renderToStaticMarkup(<Jahresendrechner />)).toContain('nicht ermittelbar, bitte eintragen')
+  })
+})
+
+afterEach(() => { daten.ist = undefined; daten.plan = null })
+
+describe('Ansicht nach Vorlage', () => {
+  it('beginnt mit Diagramm und Kennzahlen und enthält keinen eigenen Seitentitel', () => {
+    const html = renderToStaticMarkup(<Jahresendrechner />)
+    expect(html).not.toMatch(/<h[12][^>]*>Jahresendrechner/)
+    expect(html).not.toContain('<h2>Liquidität')
+    expect(html).toContain('Vergütung an Angehörige (Lizenzgebühren)')
+    const bereiche = ['class="band"', 'class="regler"', 'class="empf"', 'class="grundlagen"', 'class="fakten"'].map(klasse => html.indexOf(klasse))
+    expect(bereiche.every(i => i >= 0)).toBe(true)
+    expect(bereiche).toEqual([...bereiche].sort((a, b) => a - b))
+    expect(html).toContain('viewBox="0 0 720 262" width="100%"')
+    expect(html).not.toContain('preserveAspectRatio="none"')
+    expect(html).toContain('Firma frei, Puffer, Angehörige netto')
+    expect(html).not.toContain('Als Vergleich merken')
+    expect(html).toContain('role="status"')
+    expect(html).toContain('@container (max-width:960px)')
+    expect(html).not.toMatch(/var\(--(?:bg|surface|text2?|primary|border)\)/)
+    expect(html.match(/class="kpi"/g)).toHaveLength(4)
+  })
+  it('zeigt bei abgewählter Lizenz keine Steuerwirkung und bewahrt den Betrag', () => {
+    daten.plan = { ...grundwerte(2026), gewinnOhneEntscheidungen: 80000, hebesatz: 400,
+      familienLizenz: { betragJahr: 6000.25, empfaengerUebrigesZvE: 20000 },
+    }
+    const aktiv = renderToStaticMarkup(<Jahresendrechner />)
+    expect(aktiv).toContain(`Steuer ${euro(rechne(eingaben(daten.plan)).wirkung.familienLizenz)}`)
+    daten.plan.lizenzAktiv = false
+    const html = renderToStaticMarkup(<Jahresendrechner />)
+    const zeile = html.split('<div class="rz aus">')[1].split('</div>')[0]
+    expect(zeile).toContain('value="6000"')
+    expect(zeile).toContain('<span class="w"></span>')
+    expect(zeile).not.toContain('checked=""')
+    expect(rechne(eingaben(daten.plan)).wirkung.familienLizenz).toBe(0)
+    expect(daten.plan.familienLizenz.betragJahr).toBe(6000.25)
+  })
+  it('startet mit drei Linien und bietet den gemerkten Vergleich ausgeschaltet an', () => {
+    daten.plan = { ...grundwerte(2026), vergleich: grundwerte(2026) }
+    const html = renderToStaticMarkup(<Jahresendrechner />)
+    const chips = html.split('aria-label="Linien ein- und ausblenden"')[1].split('</div>')[0]
+    expect(chips.match(/aria-pressed="true"/g)).toHaveLength(3)
+    expect(chips.match(/aria-pressed="false"/g)).toHaveLength(3)
+    expect(chips).toContain('Gemerkter Vergleich')
+    expect(html).toContain('so viel wie der Vergleich')
+  })
+  it('zeigt Pflichtpositionen mit Januarwirkung und begrenzt neue Positionen auf 200', () => {
+    daten.plan = { ...grundwerte(2026), positionen: Array.from({ length: 200 }, (_, i) => ({
+      id: String(i), name: 'Testposition', betrag: 1000, art: 'ausgabe', pflicht: true, an: false, wann: 'jetzt',
+    })) }
+    const html = renderToStaticMarkup(<Jahresendrechner />)
+    expect(html).toContain('class="rz pz pflicht aus"')
+    expect(html).toContain('Pflicht: Januar')
+    expect(html).toContain('class="link" disabled="">+ Position hinzufügen')
+    expect(html).toContain('Testposition ist eine Pflichtzahlung: sie entfällt nicht')
+    expect(html).toContain('>Dez.</button>')
+    expect(html).toContain('>2027</button>')
   })
 })
