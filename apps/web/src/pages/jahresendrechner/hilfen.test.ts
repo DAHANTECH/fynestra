@@ -177,3 +177,10 @@ it('sperrt nach 409 wartende, vorgemerkte und weitere Speicherungen samt flush',
   expect(put).toHaveBeenCalledTimes(1)
   expect(status).toHaveBeenLastCalledWith('In einem anderen Tab geändert: bitte neu laden')
 })
+
+it('skalierung ohne Kappung zeigt tiefe Werte vollständig', () => {
+  const s = skalierung([[12000], [-11500]], false)
+  expect(s.abgeschnitten).toBe(false)
+  expect(s.min).toBeLessThan(-11500)
+  expect(skalierung([[12000], [-11500]]).abgeschnitten).toBe(true)
+})
