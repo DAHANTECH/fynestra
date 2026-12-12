@@ -17,7 +17,7 @@ export function Diagramm({ reihen, jahr, ruecklage, offenFolgejahr, vzLueckeRuec
   const rein = monate.map(m => m.rein), aus = monate.map(m => m.aus), rest = monate.map(m => m.rein - m.aus)
   const aktiverMonat = monat === null ? null : fluss ? Math.max(1, monat) : monat
   const vis = reihen.filter(r => sichtbar.includes(r.id))
-  const { x, y, raster, abgeschnitten } = skalierung(fluss ? [rein, aus.map(a => -a), rest] : vis.map(r => r.werte))
+  const { x, y, raster, abgeschnitten } = fluss ? skalierung([rein, aus.map(a => -a), rest], false) : skalierung(vis.map(r => r.werte))
   const plan = reihen.find(r => r.id === 'plan')!
   const ruhig = reihen.find(r => r.id === 'ruhig')!
   const monatBei = (event: React.PointerEvent<SVGSVGElement> | React.MouseEvent<SVGSVGElement>) => {
@@ -124,7 +124,7 @@ export function Diagramm({ reihen, jahr, ruecklage, offenFolgejahr, vzLueckeRuec
       <span><span style={{ color: 'var(--je-risiko)' }}>■</span> abgezogen</span>
       <span><span className="strich" style={{ borderColor: 'var(--je-primary)' }} /> übrig</span>
     </div>}
-    {fluss ? <p className="chinweis">Grün: was im Monat reinkommt. Rot: alle Abzüge des Monats (Entnahme, Krankenkasse, Fixkosten, Steuern, Rücklagen). Linie: was übrig bleibt. Über einen Monat fahren oder tippen zeigt jeden Abzug einzeln.{abgeschnitten && ' Ein roter Balken reicht tiefer, als das Bild zeigt.'}</p> : <p className="chinweis">Start: Konto Ende Dezember {jahr} nach Steuerrücklage. Über die Linie fahren oder tippen: jeder Monat mit allen Zahlungen. Roter Punkt: Konto leer, geschätzt mit Zahlungen über den Monat verteilt.
+    {fluss ? <p className="chinweis">Grün: was im Monat reinkommt. Rot: alle Abzüge des Monats (Entnahme, Krankenkasse, Fixkosten, Steuern, Rücklagen). Linie: was übrig bleibt. Über einen Monat fahren oder tippen zeigt jeden Abzug einzeln.</p> : <p className="chinweis">Start: Konto Ende Dezember {jahr} nach Steuerrücklage. Über die Linie fahren oder tippen: jeder Monat mit allen Zahlungen. Roter Punkt: Konto leer, geschätzt mit Zahlungen über den Monat verteilt.
       {abgeschnitten && ' Die Linie ohne Einnahmen reicht tiefer, als das Bild zeigt.'}
       {!vzLueckeRuecklage && <span style={{ color: 'var(--je-risiko)' }}> Die höhere Steuer {jahr + 1} ist nicht abgezogen: der Endwert ist zu hoch.</span>}
     </p>}

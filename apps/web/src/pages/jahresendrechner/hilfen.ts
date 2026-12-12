@@ -99,12 +99,12 @@ export function linien(r: Ergebnis, s: JahresendEingaben, vergleich?: Ergebnis):
   ]
 }
 export const kEur = (wert: number) => Math.abs(wert) < 950 ? '0' : `${wert < 0 ? '−' : ''}${Math.round(Math.abs(wert) / 1000)}k`
-export function skalierung(reihen: number[][]) {
+export function skalierung(reihen: number[][], kappen = true) {
   const werte = reihen.flat()
   let max = Math.max(1000, ...werte), min = Math.min(0, ...werte)
   const boden = -Math.max(max * 0.6, 10000)
-  const abgeschnitten = min < boden
-  min = Math.max(min, boden)
+  const abgeschnitten = kappen && min < boden
+  if (kappen) min = Math.max(min, boden)
   const pad = (max - min) * 0.06
   max += pad
   if (min < 0) min -= pad
