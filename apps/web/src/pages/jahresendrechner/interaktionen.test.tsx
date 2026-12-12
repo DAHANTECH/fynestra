@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import Jahresendrechner from './index'
 import { Diagramm } from './Diagramm'
 import { Regler, Zahl } from './Bedienung'
-import { grundwerte } from './hilfen'
+import { euro, grundwerte } from './hilfen'
 
 const test = vi.hoisted(() => ({
   slots: [] as unknown[], index: 0, demo: false,
@@ -224,4 +224,64 @@ it('zeigt Monatswerte als Tooltip und lässt nur den Speicherstatus als Status s
   expect(teile.filter(e => e.props.role === 'tooltip')).toHaveLength(1)
   expect(teile.filter(e => e.props.role === 'status')).toHaveLength(0)
   expect(elemente(baum).filter(e => e.props.role === 'status')).toHaveLength(1)
+})
+
+it('zeigt im Monatsfluss zwölf Einnahmen und Abzüge sowie übrig im Tooltip, ohne zu speichern', async () => {
+  test.plan = { ...test.plan, ueberschussPlanMonat: 10000, entnahmeMonat: 2000 }
+  const baum = ansicht(), ende = test.index
+  const diagramm = elemente(baum).find(e => e.type === Diagramm)!
+  const zeichnen = () => { test.index = ende; return Diagramm(diagramm.props as Parameters<typeof Diagramm>[0]) }
+  const konto = elemente(zeichnen()).find(e => e.type === 'svg')!
+  elemente(zeichnen()).find(e => e.props.children === 'Monatsfluss')!.props.onClick()
+  let teile = elemente(zeichnen())
+  const svg = teile.find(e => e.props.role === 'application')!
+  expect(svg.props['aria-label']).toBe('Geld je Monat 2027; Pfeiltasten zeigen die Monatswerte')
+  expect(teile.filter(e => e.type === 'rect' && e.props.fill === 'var(--je-gespart)')).toHaveLength(12)
+  expect(teile.filter(e => e.type === 'rect' && e.props.fill === 'var(--je-risiko)')).toHaveLength(12)
+  expect(teile.filter(e => e.props.className === 'chip')).toHaveLength(3)
+  svg.props.onKeyDown({ key: 'ArrowRight', preventDefault: vi.fn() })
+  teile = elemente(zeichnen())
+  const tooltip = teile.find(e => e.props.role === 'tooltip')!
+  expect(elemente(tooltip).some(e => e.type === 'b' && e.props.children === 'übrig')).toBe(true)
+  expect(elemente(tooltip).find(e => e.props.className === 'tk')!.props.children).toEqual(['Jan', ' ', 2027])
+  const plan = (diagramm.props as Parameters<typeof Diagramm>[0]).reihen.find(r => r.id === 'plan')!.verlauf!.monat
+  for (let i = 0; i < 11; i++) svg.props.onKeyDown({ key: 'ArrowRight', preventDefault: vi.fn() })
+  teile = elemente(zeichnen())
+  const dez = elemente(teile.find(e => e.props.role === 'tooltip')!)
+  expect(dez.find(e => e.props.className === 'tk')!.props.children).toEqual(['Dez', ' ', 2027])
+  const b = dez.filter(e => e.type === 'b').map(e => e.props.children)
+  expect(b[1]).toEqual([plan[11].rein - plan[11].aus >= 0 ? '+' : '', euro(plan[11].rein - plan[11].aus)])
+  expect(dez.filter(e => e.props.className === 'z').length).toBe(plan[11].teile.length + 2)
+  const balken = teile.filter(e => e.type === 'rect' && e.props.fill === 'var(--je-risiko)')
+  expect(balken.every(e => e.props.height >= 0)).toBe(true)
+  elemente(zeichnen()).find(e => e.props.children === 'Kontostand')!.props.onClick()
+  expect(elemente(zeichnen()).find(e => e.type === 'svg')!.props['aria-label']).toBe(konto.props['aria-label'])
+  await vi.runAllTimersAsync()
+  expect(test.put).not.toHaveBeenCalled()
+})
+
+it('wählt im Monatsfluss ein Szenario, begrenzt auf Januar und fällt ohne Vergleich auf den Plan zurück', () => {
+  test.plan = { ...test.plan, ueberschussPlanMonat: 10000, entnahmeMonat: 2000, vergleich: grundwerte(2026) }
+  const baum = ansicht(), ende = test.index
+  const diagramm = elemente(baum).find(e => e.type === Diagramm)!
+  let props = diagramm.props as Parameters<typeof Diagramm>[0]
+  const zeichnen = () => { test.index = ende; return Diagramm(props) }
+  elemente(zeichnen()).find(e => e.props.children === 'Monatsfluss')!.props.onClick()
+  elemente(zeichnen()).find(e => e.props.className === 'chip' && e.key === 'notfall')!.props.onClick()
+  let teile = elemente(zeichnen())
+  expect(teile.filter(e => e.props.className === 'chip' && e.props['aria-pressed']).map(e => e.key)).toEqual(['notfall'])
+  teile.find(e => e.type === 'svg')!.props.onKeyDown({ key: 'ArrowLeft', preventDefault: vi.fn() })
+  teile = elemente(zeichnen())
+  const tooltip = teile.find(e => e.props.role === 'tooltip')!
+  expect(elemente(tooltip).find(e => e.props.className === 'tk')!.props.children).toEqual(['Jan', ' ', 2027])
+  expect(elemente(tooltip).find(e => e.props.className === 'z' && e.props.style)?.props.style.color).toBe('var(--je-risiko)')
+  teile.find(e => e.props.className === 'chip' && e.key === 'vergleich')!.props.onClick()
+  props = { ...props, reihen: props.reihen.filter(r => r.id !== 'vergleich') }
+  teile = elemente(zeichnen())
+  expect(teile.filter(e => e.props.className === 'chip' && e.props['aria-pressed']).map(e => e.key)).toEqual(['plan'])
+  const svg = teile.find(e => e.type === 'svg')!
+  svg.props.onKeyDown({ key: 'Escape', preventDefault: vi.fn() })
+  expect(elemente(zeichnen()).some(e => e.props.role === 'tooltip')).toBe(false)
+  elemente(zeichnen()).find(e => e.type === 'svg')!.props.onPointerMove({ clientX: 46, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 720 }) } })
+  expect(elemente(zeichnen()).find(e => e.props.className === 'tk')!.props.children).toEqual(['Jan', ' ', 2027])
 })

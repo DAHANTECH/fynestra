@@ -208,6 +208,9 @@ main:has(> .jahresendrechner){overflow:visible}
 .jahresendrechner .band{position:sticky;top:0;z-index:5;background:var(--je-bg);padding:6px 0 10px;border-bottom:1px solid var(--je-border)}
 .jahresendrechner .bandgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
 .jahresendrechner .flaeche{background:var(--je-surface);border:1px solid var(--je-border);border-radius:8px;padding:10px 12px}
+.jahresendrechner .umschalter{display:inline-flex;border:1px solid var(--je-border-strong);border-radius:6px;overflow:hidden}
+.jahresendrechner .umschalter button{background:transparent;font-size:11px;padding:3px 10px;color:var(--je-text2);border:0;cursor:pointer}
+.jahresendrechner .umschalter button[aria-pressed=true]{background:var(--je-primary);color:var(--je-surface)}
 .jahresendrechner .kopfzeile{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;flex-wrap:wrap}
 .jahresendrechner .label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--je-muted)}
 .jahresendrechner .leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--je-text2)}
@@ -227,6 +230,7 @@ main:has(> .jahresendrechner){overflow:visible}
 .jahresendrechner .tip .z{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
 .jahresendrechner .tip .tt{border-top:1px solid var(--je-border);margin-top:6px;padding-top:4px;color:var(--je-text2);font-size:11px}
 .jahresendrechner .chinweis{font-size:11px;color:var(--je-muted);margin:2px 0 0}
+.jahresendrechner .fluss-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--je-muted);margin:2px 0 0}
 .jahresendrechner .sub{text-transform:none;letter-spacing:0;margin-left:6px}
 .jahresendrechner svg .wl{fill:var(--je-text2);font-size:10px}
 .jahresendrechner svg .end{fill:var(--je-text);font-size:12px;font-weight:600}
