@@ -1,5 +1,5 @@
 import { useUstvaParitaetMutation } from '@/lib/api/ustvaParitaet'
-import { paritaetStatustexte, passendeParitaet } from './paritaet'
+import { kennzahlAnzeige, paritaetStatusfarbe, paritaetStatustexte, passendeParitaet } from './paritaet'
 
 export function ParitaetAbgleich({ monat }: { monat: string }) {
   const abgleich = useUstvaParitaetMutation()
@@ -24,7 +24,7 @@ export function ParitaetAbgleich({ monat }: { monat: string }) {
       )}
       {antwort && !abgleich.isPending && !abgleich.isError && (
         <>
-          <p role="status" className="text-sm font-semibold">Gesamtergebnis: {paritaetStatustexte[antwort.ergebnis]}</p>
+          <p role="status" className="text-sm font-semibold" style={{ color: paritaetStatusfarbe[antwort.ergebnis] }}>Gesamtergebnis: {paritaetStatustexte[antwort.ergebnis]}</p>
           {antwort.paket_gate_rot && (
             <p className="text-sm">Prüf-Gate des Probelaufs rot (Paket nicht versandfertig). Die Kennzahlen sind trotzdem vollständig gerechnet.</p>
           )}
@@ -32,13 +32,17 @@ export function ParitaetAbgleich({ monat }: { monat: string }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr>{['Kennzahl', 'Übermittelt', 'Generator', 'Differenz', 'Status'].map(text => (
-                <th key={text} className="text-left p-2" style={{ borderBottom: '1px solid var(--color-border)' }}>{text}</th>
+                <th key={text} className={`p-2 ${['Übermittelt', 'Generator', 'Differenz'].includes(text) ? 'text-right' : 'text-left'}`} style={{ borderBottom: '1px solid var(--color-border)' }}>{text}</th>
               ))}</tr></thead>
               <tbody>{antwort.kennzahlen.map(zeile => (
                 <tr key={zeile.kz}>
-                  {[zeile.kz, zeile.soll ?? '–', zeile.ist ?? '–', zeile.differenz ?? '–', paritaetStatustexte[zeile.status]].map((text, index) => (
-                    <td key={index} className="p-2" style={{ borderBottom: '1px solid var(--color-border)' }}>{text}</td>
+                  <td className="p-2" style={{ borderBottom: '1px solid var(--color-border)' }}>{zeile.kz}</td>
+                  {[zeile.soll, zeile.ist, zeile.differenz].map((wert, index) => (
+                    <td key={index} className="p-2 text-right tabular-nums" style={{ borderBottom: '1px solid var(--color-border)' }}>{kennzahlAnzeige(wert)}</td>
                   ))}
+                  <td className="p-2 font-semibold" style={{ borderBottom: '1px solid var(--color-border)', color: paritaetStatusfarbe[zeile.status] }}>
+                    {paritaetStatustexte[zeile.status]}
+                  </td>
                 </tr>
               ))}</tbody>
             </table>

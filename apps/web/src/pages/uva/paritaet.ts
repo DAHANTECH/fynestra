@@ -23,3 +23,22 @@ export function istMonatszeitraum(zeitraum: string): boolean {
 export function passendeParitaet(antwort: ParitaetAntwort | undefined, zeitraum: string): ParitaetAntwort | undefined {
   return istMonatszeitraum(zeitraum) && antwort?.monat === zeitraum ? antwort : undefined
 }
+
+/** Betrag deutsch anzeigen, rein über den Text: Tausenderpunkt, Komma, mindestens zwei
+ * Nachkommastellen bei Beträgen mit Nachkommateil. Nie runden oder kürzen (Datenwahrheit). */
+export function kennzahlAnzeige(wert: string | null): string {
+  if (wert === null) return '–'
+  const treffer = /^(-?)(\d+)(?:\.(\d+))?$/.exec(wert)
+  if (!treffer) return wert
+  const [, vorzeichen, ganz, bruch] = treffer
+  const gruppiert = ganz.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return vorzeichen + gruppiert + (bruch === undefined ? '' : ',' + bruch.padEnd(2, '0'))
+}
+
+export const paritaetStatusfarbe: Record<ParitaetStatus, string> = {
+  gleich: 'var(--color-success)',
+  abweichend: 'var(--color-danger)',
+  fehlt_im_generator: 'var(--color-danger)',
+  nicht_geprueft: 'var(--color-text-muted)',
+  kein_soll: 'var(--color-text-muted)',
+}
