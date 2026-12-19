@@ -29,6 +29,7 @@ from app.api.routes.tax_filing import router as tax_filing_router
 from app.api.routes.tax_package import router as tax_package_router
 from app.api.routes.ustva_protokoll import router as ustva_protokoll_router
 from app.api.routes.tax_package_klaerung import router as tax_package_klaerung_router
+from app.api.routes.ustva_paritaet import router as ustva_paritaet_router
 from app.api.routes.steuerpaket import router as steuerpaket_router
 from app.api.routes.budget import router as budget_router
 from app.api.routes.breakeven import router as breakeven_router
@@ -147,6 +148,7 @@ def create_app() -> FastAPI:
     app.include_router(ustva_protokoll_router, prefix='/api')
     app.include_router(tax_package_klaerung_router, prefix='/api')
     app.include_router(steuerpaket_router, prefix='/api')
+    app.include_router(ustva_paritaet_router, prefix='/api')
     app.include_router(budget_router, prefix='/api')
     app.include_router(breakeven_router, prefix='/api')
     app.include_router(invoices_router, prefix='/api')

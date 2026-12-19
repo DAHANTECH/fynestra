@@ -220,3 +220,12 @@ Verhalten unverändert. Dieses Beispiel enthält ausschließlich erfundene Sucht
 - `junk_name_hints` ergänzt `JUNK_NAME_HINTS` bei der Klassifikation. Enthaltene
   Suchtexte werden ohne Beachtung der Großschreibung gesucht; generische
   Junk-Muster bleiben aktiv. Leere Suchtexte werden ignoriert.
+
+## Externer UStVA-Paritätsabgleich
+
+`STEUERPAKET_GENERATOR_DIR` ist optional und bezeichnet den Generatorordner mit
+`venv/bin/python3` und `scripts/steuerpaket_de.py`. Der Abgleich übergibt
+`DATEV_DATA_ROOT` und immer `--paket-ziel` in einem frischen temporären Ordner,
+der danach entfernt wird. Laufzeitgrenze: 900 Sekunden, ein Lauf je API-Prozess.
+Bei eingerichtetem oder ungeklärtem Generatorstatus sperrt die UStVA-Seite
+die Exporte des eigenen Rechners. Der Abgleich startet ausschließlich per Knopf.

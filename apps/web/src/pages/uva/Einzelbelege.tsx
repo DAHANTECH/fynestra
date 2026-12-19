@@ -62,7 +62,7 @@ function MiniTable({
   )
 }
 
-export function Einzelbelege({ selectedPeriod, isFinal }: { selectedPeriod: UvaSelectionId; isFinal: boolean }) {
+export function Einzelbelege({ selectedPeriod, isFinal, gesperrt = false }: { selectedPeriod: UvaSelectionId; isFinal: boolean; gesperrt?: boolean }) {
   const [open, setOpen] = useState(false)
   const params = periodParams(selectedPeriod)
   const income = useBeleglisteQuery(params, open)
@@ -72,9 +72,11 @@ export function Einzelbelege({ selectedPeriod, isFinal }: { selectedPeriod: UvaS
   const vst: VorsteuerBelegItem[] = (vorsteuer.data?.belege ?? []).filter((b) => VORSTEUER_ABZIEHBAR.has(b.status))
   const loading = income.isLoading || vorsteuer.isLoading
   const error = income.isError || vorsteuer.isError
-  const canPrint = open && !loading && !error
+  // Druck aus dem eigenen UStVA-Rechner ist gesperrt, solange der Generator maßgeblich ist.
+  const canPrint = open && !loading && !error && !gesperrt
 
   function handlePrint() {
+    if (gesperrt) return
     const html = buildPrintHtml({
       title: `UStVA Einzelbelege - ${periodLabel(selectedPeriod)}`,
       subtitle: 'Aktueller Belegstand der Periode aus den Live-Beleglisten (kann von der eingereichten Meldung abweichen).',

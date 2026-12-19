@@ -225,3 +225,19 @@ liefern dagegen 200 mit `ok: false` und erlauben keine Vormerkung.
 Der Start prüft den vorgemerkten Stand erneut vor der Datenbankinitialisierung. Alte
 Daten bleiben unter `.vor-wiederherstellung-*` im Datenordner. Einzelheiten und CLI-Modus:
 [Datensicherung](DATENSICHERUNG.md).
+
+## UStVA-Parität
+
+- `GET /api/ustva-paritaet/status`: `generator_eingerichtet` meldet, ob der über
+  `STEUERPAKET_GENERATOR_DIR` konfigurierte Generator vollständig vorhanden ist.
+- `GET /api/ustva-paritaet/{monat}` (`YYYY-MM`): startet den externen Generator
+  und vergleicht ausschließlich `__UVA_GENERATOR__:` mit `übermittelt.kennzahlen`
+  des Monats in `fristen.yaml`. Antwort: `monat`, `ergebnis`, `soll_quelle`
+  (Stand/Ticket oder null), `kennzahlen` mit `kz`, `soll`, `ist`, `differenz`, `status`.
+  `paket_gate_rot` ist true, wenn der Generator mit Exit 2 endet (Prüf-Gate des Pakets rot);
+  die Kennzahlen gelten dann trotzdem als gerechnet, andere Exit-Codes ergeben 502.
+  Beträge sind Strings oder null. Fehlende Soll-Kennzahlen gelten als 0; nicht
+  vom Generator gerechnete Kennzahlen bleiben `nicht_geprueft`. Ohne Sollblock
+  lautet das Ergebnis `kein_soll`. Keine FYNESTRA-Steuerberechnung.
+  Fehler: 422 ungültiger Monat, 503 nicht eingerichtet, 502 Generator-/Quellfehler,
+  504 Zeitgrenze (900 Sekunden). Generatorausgaben erscheinen nie in Fehlerantworten.

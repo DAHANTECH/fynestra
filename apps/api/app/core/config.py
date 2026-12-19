@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     fynestra_data_dir: Path = DEFAULT_DATA_DIR
     datev_data_root: Path = DEFAULT_DATEV_DATA_ROOT
     datev_manifest_pfad: Path = DEFAULT_MANIFEST_PFAD
+    steuerpaket_generator_dir: Path | None = None
     # Ohne expliziten Pfad bleibt die Drive-Ablage deaktiviert.
     steuerpaket_drive_root: Path | None = None
     buchhaltung_drive_root: Path | None = None
@@ -50,7 +51,7 @@ class Settings(BaseSettings):
     def _expand_data_dir(cls, v: str | Path) -> Path:
         return Path(v).expanduser()
 
-    @field_validator('steuerpaket_drive_root', 'buchhaltung_drive_root',
+    @field_validator('steuerpaket_generator_dir', 'steuerpaket_drive_root', 'buchhaltung_drive_root',
                      'fynestra_datev_arbeitsliste_dir', 'fynestra_payout_csv_dir',
                      'datev_authority_file', 'fynestra_rules_file', mode='before')
     @classmethod
