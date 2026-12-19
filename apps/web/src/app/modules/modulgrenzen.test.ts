@@ -69,6 +69,13 @@ const ERLAUBTE_REINE_IMPORTE: {
     datei: 'tax-package/ustvaForm.ts',
     symbole: ['assessEinreichbarkeit'],
   },
+  {
+    quelle: 'steuerpaket',
+    ziel: 'uva',
+    // kennzahlAnzeige formatiert nur einen übergebenen Dezimaltext.
+    datei: 'uva/paritaet.ts',
+    symbole: ['kennzahlAnzeige'],
+  },
 ]
 
 /** Jedes Symbol, das ein Modul aus einem anderen holen darf. */
