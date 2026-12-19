@@ -10,6 +10,7 @@ import re
 import signal
 import tempfile
 from collections import deque
+from datetime import datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 
@@ -20,9 +21,15 @@ from app.core.config import settings
 ZEITGRENZE = 900
 GATE_ROT = 2
 _LAUF_LOCK = asyncio.Lock()
+# uvicorn richtet nur seine eigenen Logger ein. Dieser Logger hat keinen Handler und reicht
+# an den Root-Logger ohne Handler weiter; dort greift logging.lastResort (stderr, erst ab
+# WARNING). INFO erscheint deshalb nie im API-Log, WARNING landet in api.err.log.
 _LOG = logging.getLogger(__name__)
 _PREFIX = '__UVA_GENERATOR__:'
 _STEUERFAELLE_PREFIX = '__STEUERFAELLE__:'
+# Maschinenzeilen (__NAME__:{json}) tragen Beträge und gehören nicht ins Protokoll.
+_MASCHINENZEILE = re.compile(r'__[A-Z0-9_]+__:')
+_FEHLERZEILEN = 40
 
 
 class ParitaetFehler(Exception):
@@ -154,9 +161,11 @@ def _steuerfaelle(zeilen: list[str], monat: str) -> tuple[list[dict] | None, str
 
 async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None], int, list[dict] | None, str | None]:
     ordner = settings.steuerpaket_generator_dir.resolve()
-    ende: deque[str] = deque(maxlen=20)
+    ende: deque[str] = deque(maxlen=_FEHLERZEILEN)
     maschinenzeilen: list[str] = []
     steuerfallzeilen: list[str] = []
+    fehler: ParitaetFehler | None = None
+    start = datetime.now()
     try:
         prozess = await asyncio.create_subprocess_exec(
             str(ordner / 'venv/bin/python3'), 'scripts/steuerpaket_de.py',
@@ -172,7 +181,8 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
     async def lesen() -> None:
         async for roh in prozess.stdout:
             zeile = roh.decode('utf-8', errors='replace').rstrip('\r\n')
-            ende.append(zeile)
+            if not _MASCHINENZEILE.match(zeile):
+                ende.append(zeile[:500])
             if zeile.startswith(_PREFIX):
                 # Zwei Zeilen genügen, um eine mehrdeutige Ausgabe abzuweisen.
                 if len(maschinenzeilen) < 2:
@@ -202,6 +212,9 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
             return _kennzahlen(daten.get('kennzahlen')), prozess.returncode, *_steuerfaelle(steuerfallzeilen, monat)
         except (ValueError, InvalidOperation):
             raise ParitaetFehler(502, 'Generatormaschinenzeile fehlt oder ist ungültig') from None
+    except ParitaetFehler as f:
+        fehler = f
+        raise
     finally:
         # Auch bei Abbruch des Requests darf kein Generator weiterlaufen.
         try:
@@ -212,8 +225,15 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
         # Abgeschirmt: Starlette/anyio stellt einen Abbruch bei jedem weiteren await erneut zu;
         # ohne Schirm bliebe der getötete Generator ungeerntet als Zombie stehen.
         await asyncio.shield(prozess.communicate())
-        if ende:
-            _LOG.info('Generatorausgabe (letzte 20 Zeilen):\n%s', '\n'.join(ende))
+        if fehler is not None:
+            # Nur ins API-Log; die HTTP-Antwort bleibt bei der knappen Meldung.
+            _LOG.warning('Parität %s: %s (Start %s, Dauer %.0f s, Exit-Code %s). '
+                         'Generatorausgabe (letzte %d Zeilen ohne Maschinenzeilen):\n%s',
+                         monat, fehler.detail, start.strftime('%Y-%m-%d %H:%M:%S'),
+                         (datetime.now() - start).total_seconds(), prozess.returncode,
+                         len(ende), '\n'.join(ende))
+        elif ende:
+            _LOG.info('Generatorausgabe (letzte 20 Zeilen):\n%s', '\n'.join(list(ende)[-20:]))
 
 
 def _differenz(ist: Decimal, soll: Decimal) -> str:
