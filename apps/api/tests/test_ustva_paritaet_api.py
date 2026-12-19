@@ -243,8 +243,10 @@ async def test_protokoll_enthält_nur_die_letzten_20_zeilen(umgebung, caplog):
     protokoll = [r.getMessage() for r in caplog.records if r.name == ustva_paritaet.__name__]
     assert len(protokoll) == 1
     assert len(protokoll[0].splitlines()) == 21  # Überschrift und 20 Ausgabezeilen
-    assert NAME + '34' in protokoll[0]
-    assert NAME + '16' not in protokoll[0]
+    # Maschinenzeilen mit Beträgen zählen nicht mit und erscheinen nicht im Protokoll.
+    assert NAME + '34' in protokoll[0] and NAME + '15' in protokoll[0]
+    assert NAME + '14' not in protokoll[0] and '__' not in protokoll[0]
+    assert all(r.levelname == 'INFO' for r in caplog.records if r.name == ustva_paritaet.__name__)
     assert NAME not in antwort.text
 
 
@@ -387,3 +389,61 @@ async def test_steuerfälle_extreme_beträge_nur_hinweis(umgebung, betrag):
     body = antwort.json()
     assert body['steuerfaelle'] is None
     assert body['steuerfaelle_hinweis'] == 'Steuerfälle unlesbar'
+
+
+async def test_exit_code_1_schreibt_ausgabe_als_warnung_ins_protokoll(umgebung, caplog):
+    klient, _, generator = umgebung
+    skript = '\n'.join([
+        'import sys',
+        *[f'print({NAME!r} + "-{i}", flush=True)' for i in range(50)],
+        "print('__UVA_GENERATOR__:{\"monat\": \"2031-04\", \"kennzahlen\": {\"81\": 4711}}', flush=True)",
+        "print('__STEUERFAELLE__:{\"betrag\": 4712}', flush=True)",
+        "print('Traceback (most recent call last):', file=sys.stderr, flush=True)",
+        "print('OSError: Testfehler beim Lesen', file=sys.stderr, flush=True)",
+        'sys.exit(1)',
+    ])
+    (generator / 'scripts/steuerpaket_de.py').write_text(skript, encoding='utf-8')
+    with caplog.at_level('INFO', logger=ustva_paritaet.__name__):
+        antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 502
+    assert antwort.json() == {'detail': 'Generator beendet mit Exit-Code 1'}
+    protokoll = [r for r in caplog.records if r.name == ustva_paritaet.__name__]
+    assert len(protokoll) == 1 and protokoll[0].levelname == 'WARNING'
+    text = protokoll[0].getMessage()
+    zeilen = text.splitlines()
+    assert MONAT in zeilen[0] and 'Exit-Code 1' in zeilen[0]
+    # Die letzten 40 Zeilen aus stdout und stderr, ohne Maschinenzeilen und deren Beträge.
+    assert zeilen[1:] == [f'{NAME}-{i}' for i in range(12, 50)] + [
+        'Traceback (most recent call last):', 'OSError: Testfehler beim Lesen']
+    assert '4711' not in text and '4712' not in text and '__' not in text
+    assert 'Traceback' not in antwort.text and NAME not in antwort.text
+
+
+async def test_zeitgrenze_schreibt_warnung_ins_protokoll(umgebung, monkeypatch, caplog):
+    klient, _, generator = umgebung
+    monkeypatch.setattr(ustva_paritaet, 'ZEITGRENZE', 1.5)
+    fake_schreiben(generator, pause=20)
+    with caplog.at_level('INFO', logger=ustva_paritaet.__name__):
+        antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 504
+    protokoll = [r for r in caplog.records if r.name == ustva_paritaet.__name__]
+    assert [r.levelname for r in protokoll] == ['WARNING']
+    assert 'Zeitgrenze' in protokoll[0].getMessage() and NAME + '34' in protokoll[0].getMessage()
+
+
+def test_unter_uvicorn_erscheint_warnung_aber_nicht_info():
+    # Belegt, warum das Protokoll bisher fehlte: uvicorn richtet nur seine eigenen Logger ein;
+    # für den App-Logger bleibt logging.lastResort (stderr, erst ab WARNING).
+    import subprocess
+    probe = '\n'.join([
+        'import uvicorn',
+        "uvicorn.Config('app.main:app')  # richtet das Logging wie beim Start der API ein",
+        'from app.services import ustva_paritaet',
+        "ustva_paritaet._LOG.info('INFO-PROBE')",
+        "ustva_paritaet._LOG.warning('WARNUNG-PROBE')",
+    ])
+    lauf = subprocess.run([sys.executable, '-c', probe], cwd=Path(__file__).resolve().parents[1],
+                          capture_output=True, text=True, timeout=60)
+    assert lauf.returncode == 0, lauf.stderr
+    assert 'WARNUNG-PROBE' in lauf.stderr
+    assert 'INFO-PROBE' not in lauf.stderr + lauf.stdout
