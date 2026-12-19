@@ -39,6 +39,7 @@ from app.api.routes.finance_cockpit import router as finance_cockpit_router
 from app.api.routes.jahresendrechner import router as jahresendrechner_router
 from app.api.routes.modules import router as modules_router
 from app.api.routes.kundenansicht import router as kundenansicht_router
+from app.api.routes.eigene_rechnungen import router as eigene_rechnungen_router
 from app.core.modules import inaktive_praefixe, melde_stoerung
 
 # Router, die zu EINEM Modul gehören und gekapselt geladen werden (Task #31,
@@ -81,10 +82,23 @@ _LOCAL_ORIGINS = [
 ]
 
 
+async def _eigene_rechnungen_übergeben() -> None:
+    """Übergabedatei der eigenen Rechnungen an den Generator beim Start neu schreiben (holt eine
+    nach einem Fehler ausgefallene Übergabe nach). Nur im Echtbetrieb mit Generator."""
+    from app.services.eigene_rechnung_export import export_aktiv, schreibe_export_sicher
+    if not export_aktiv():
+        return
+    import aiosqlite
+    async with aiosqlite.connect(settings.db_path) as db:
+        db.row_factory = aiosqlite.Row
+        await schreibe_export_sicher(db)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await asyncio.to_thread(vorgemerkte_ausfuehren, settings.data_dir)
     await init_db()
+    await _eigene_rechnungen_übergeben()
     yield
 
 
@@ -159,6 +173,7 @@ def create_app() -> FastAPI:
     app.include_router(jahresendrechner_router, prefix='/api')
     app.include_router(modules_router, prefix='/api')
     app.include_router(kundenansicht_router, prefix='/api')
+    app.include_router(eigene_rechnungen_router, prefix='/api')
 
     # Modul-Router zuletzt und einzeln - auch das Registrieren kann werfen.
     for modul_id, modul_router in _lade_modul_router():

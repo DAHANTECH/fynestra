@@ -1,0 +1,342 @@
+"""Eigene Rechnungen über die echte ASGI-App gegen eine migrierte Temp-DB (synthetische Daten)."""
+import asyncio
+import email
+import json
+import sqlite3
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
+
+import aiosqlite
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.api.routes import eigene_rechnungen as routen
+from app.core.config import settings
+from app.core.database import _apply_pragmas, _run_migrations, get_v2_db
+from app.main import app
+from app.repositories import eigene_rechnung_repo as repo
+from app.repositories.company_profile_repo import update_company_profile
+from app.services import eigene_rechnung_dokument as dokument
+
+PROFIL = {
+    'company_name': 'Muster Handel', 'inhaber': 'Max Muster', 'strasse': 'Teststr. 1', 'plz': '10115',
+    'ort': 'Berlin', 'land': 'DE', 'email': 'rechnung@example.com', 'st_nr_de': '12/345/67890',
+    'ust_idnr': 'DE111222333', 'iban': 'DE89370400440532013000', 'bic': 'BYLADEM1001', 'bank_name': 'Testbank',
+}
+
+
+async def _kunde(db, cid, *, land='DE', ust=None, name=None):
+    await db.execute(
+        'INSERT INTO customer (id, name, email, strasse, plz, ort, land, ust_idnr) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        (cid, name or f'Kunde {cid}', f'{cid}@example.com', 'Musterweg 2', '12345', 'Musterstadt', land, ust))
+
+
+def _pdf_attrappe(_dok) -> bytes:
+    from reportlab.pdfgen import canvas
+    puffer = BytesIO()
+    c = canvas.Canvas(puffer)
+    c.drawString(100, 750, 'Testrechnung')
+    c.save()
+    return puffer.getvalue()
+
+
+@pytest.fixture
+async def umgebung(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, 'fynestra_data_dir', tmp_path / 'daten')
+    monkeypatch.setattr(settings, 'datev_data_root', tmp_path / 'datev')
+    monkeypatch.setattr(settings, 'app_env', 'dev')
+    monkeypatch.setattr(settings, 'steuerpaket_generator_dir', None)
+    monkeypatch.setattr(dokument, '_rendere_pdf', _pdf_attrappe)
+    heute = {'wert': date(2026, 12, 19)}
+    monkeypatch.setattr(routen, '_heute', lambda: heute['wert'])
+    pfad = tmp_path / 'test.db'
+    db = await aiosqlite.connect(str(pfad))
+    db.row_factory = aiosqlite.Row
+    await _apply_pragmas(db)
+    await _run_migrations(db)
+    await update_company_profile(db, PROFIL)
+    await _kunde(db, 'de')
+    await _kunde(db, 'fr', land='FR', ust='FR12345678901')
+    await _kunde(db, 'fr_ohne', land='FR')
+    await _kunde(db, 'ch', land='CH')
+    await db.commit()
+
+    async def override():
+        yield db
+
+    app.dependency_overrides[get_v2_db] = override
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        yield {'db': db, 'client': client, 'heute': heute, 'pfad': pfad, 'tmp': tmp_path}
+    app.dependency_overrides.pop(get_v2_db, None)
+    await db.close()
+
+
+def _entwurf(kunde='de', fall='inland', positionen=None, **extra):
+    return {'customer_id': kunde, 'steuerfall': fall, 'leistungsdatum': '2026-12-18', 'zahlungsziel_tage': 14,
+            'positionen': positionen if positionen is not None else [
+                {'description': 'Gerät', 'quantity': 1, 'unit_price_netto': 100, 'ust_rate': 0.19},
+                {'description': 'Buch', 'quantity': 3, 'unit_price_netto': 3.33, 'ust_rate': 0.07,
+                 'einheit': 'Stk.'}], **extra}
+
+
+async def _finalisiert(client, body=None):
+    r = await client.post('/api/eigene-rechnungen/entwuerfe', json=body or _entwurf())
+    assert r.status_code == 201, r.text
+    f = await client.post(f'/api/eigene-rechnungen/entwuerfe/{r.json()["id"]}/finalisieren')
+    assert f.status_code == 201, f.text
+    return f.json()['rechnung']
+
+
+async def _anzahl(db, sql):
+    return (await (await db.execute(sql)).fetchone())[0]
+
+
+async def test_entwurf_zaehlt_nirgends_und_hat_keine_nummer(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    r = await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf())
+    assert r.status_code == 201
+    e = r.json()
+    assert e['befunde'] == [] and e['netto'] == 109.99 and e['ust'] == 19.7 and e['brutto'] == 129.69
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM belegtransaktion') == 0
+    assert (await c.get('/api/invoices', params={'state': 'all'})).json() == []
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_nummernkreis') == 0
+    geaendert = await c.put(f'/api/eigene-rechnungen/entwuerfe/{e["id"]}', json=_entwurf(titel='Neu'))
+    assert geaendert.json()['titel'] == 'Neu'
+    assert (await c.delete(f'/api/eigene-rechnungen/entwuerfe/{e["id"]}')).status_code == 204
+    assert (await c.get('/api/eigene-rechnungen/entwuerfe')).json() == []
+
+
+async def test_finalisieren_vergibt_nummer_und_rechnet_je_satz(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c)
+    assert rechnung['nummer'] == 'FYR-2026-0001'
+    assert (rechnung['netto'], rechnung['ust'], rechnung['brutto']) == (109.99, 19.7, 129.69)
+    dok = rechnung['dokument']
+    assert dok['gruppen'] == [{'ust_satz': '0.19', 'netto': '100.00', 'ust': '19.00'},
+                              {'ust_satz': '0.07', 'netto': '9.99', 'ust': '0.70'}]
+    assert dok['verkaeufer']['ust_idnr'] == 'DE111222333' and dok['verkaeufer']['st_nr'] == '12/345/67890'
+    assert dok['rechnungsdatum'] == '2026-12-19' and dok['faellig_am'] == '2027-01-02'
+    bt = await (await db.execute('SELECT * FROM belegtransaktion WHERE id = ?', (rechnung['id'],))).fetchone()
+    assert (bt['type'], bt['source'], bt['invoice_number'], bt['payment_status']) == (
+        'income', 'manual', 'FYR-2026-0001', 'open')
+    assert (bt['netto'], bt['ust_amount'], bt['brutto']) == (109.99, 19.7, 129.69)
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_entwurf') == 0
+    liste = (await c.get('/api/invoices')).json()
+    assert [r['invoice_number'] for r in liste] == ['FYR-2026-0001']
+
+
+@pytest.mark.parametrize('kunde,fall,positionen,meldung', [
+    ('fr', 'inland', None, 'Inland nur für Kunden in Deutschland'),
+    ('de', 'inland', [{'description': 'X', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0}], '19 % oder 7 %'),
+    ('fr_ohne', 'igl', [{'description': 'X', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0}], 'USt-IdNr des Kunden'),
+    ('de', 'igl', [{'description': 'X', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0}], 'anderen EU-Staat'),
+    ('fr', 'igl', [{'description': 'X', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0.19}], 'jede Position mit 0 %'),
+    ('fr', 'ausfuhr', [{'description': 'X', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0}], 'außerhalb der EU'),
+    ('ch', 'inland', None, 'Inland nur für Kunden in Deutschland'),
+    ('de', 'inland', [], 'Mindestens eine Position'),
+])
+async def test_steuerfall_wird_vom_formular_erzwungen(umgebung, kunde, fall, positionen, meldung):
+    c, db = umgebung['client'], umgebung['db']
+    e = (await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf(kunde, fall, positionen))).json()
+    assert any(meldung in b for b in e['befunde'])
+    r = await c.post(f'/api/eigene-rechnungen/entwuerfe/{e["id"]}/finalisieren')
+    assert r.status_code == 422 and any(meldung in b for b in r.json()['detail'])
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM eigene_rechnung') == 0
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_nummernkreis') == 0
+
+
+async def test_pflichtangaben_des_profils(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    await db.execute("UPDATE company_profile SET st_nr_de = NULL, ust_idnr = NULL, strasse = ''")
+    await db.commit()
+    e = (await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf())).json()
+    assert 'Unternehmensprofil: Steuernummer oder USt-IdNr fehlt (§ 14 Abs. 4 Nr. 2 UStG).' in e['befunde']
+    assert any('Straße fehlt' in b for b in e['befunde'])
+
+
+async def test_igl_ausfuhr_und_hinweistexte(umgebung):
+    c = umgebung['client']
+    null = [{'description': 'Gerät', 'quantity': 2, 'unit_price_netto': 100.5, 'ust_rate': 0}]
+    igl = await _finalisiert(c, _entwurf('fr', 'igl', null))
+    ausfuhr = await _finalisiert(c, _entwurf('ch', 'ausfuhr', null))
+    assert igl['dokument']['hinweis'].startswith('Steuerfreie innergemeinschaftliche Lieferung')
+    assert ausfuhr['dokument']['hinweis'].startswith('Steuerfreie Ausfuhrlieferung')
+    assert (igl['netto'], igl['ust'], igl['brutto']) == (201.0, 0.0, 201.0)
+    assert [igl['nummer'], ausfuhr['nummer']] == ['FYR-2026-0001', 'FYR-2026-0002']
+
+
+async def test_reverse_charge_im_echtbetrieb_mit_generator_gesperrt(umgebung, monkeypatch, tmp_path):
+    c = umgebung['client']
+    rc = _entwurf('fr', 'reverse_charge', [{'description': 'Beratung', 'quantity': 4, 'unit_price_netto': 90,
+                                             'ust_rate': 0, 'einheit': 'Std.'}])
+    frei = await _finalisiert(c, rc)
+    assert frei['dokument']['hinweis'] == 'Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).'
+    monkeypatch.setattr(settings, 'app_env', 'live')
+    monkeypatch.setattr(settings, 'steuerpaket_generator_dir', tmp_path)
+    faelle = {f['id']: f for f in (await c.get('/api/eigene-rechnungen/steuerfaelle')).json()}
+    assert faelle['reverse_charge']['gesperrt'] is True and faelle['igl']['gesperrt'] is False
+    e = (await c.post('/api/eigene-rechnungen/entwuerfe', json=rc)).json()
+    r = await c.post(f'/api/eigene-rechnungen/entwuerfe/{e["id"]}/finalisieren')
+    assert r.status_code == 422 and any('Kz 21/60' in b for b in r.json()['detail'])
+
+
+async def test_nummernkreis_lueckenlos_ueber_fehler_storno_und_jahreswechsel(umgebung):
+    c, db, heute = umgebung['client'], umgebung['db'], umgebung['heute']
+    erste = await _finalisiert(c)
+    kaputt = (await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf('fr'))).json()
+    assert (await c.post(f'/api/eigene-rechnungen/entwuerfe/{kaputt["id"]}/finalisieren')).status_code == 422
+    zweite = await _finalisiert(c)
+    storno = (await c.post(f'/api/eigene-rechnungen/{erste["id"]}/storno')).json()['rechnung']
+    heute['wert'] = date(2027, 1, 2)
+    neu = await _finalisiert(c)
+    assert [erste['nummer'], zweite['nummer'], storno['nummer'], neu['nummer']] == [
+        'FYR-2026-0001', 'FYR-2026-0002', 'FYR-2026-0003', 'FYR-2027-0001']
+    rows = await (await db.execute('SELECT jahr, laufnummer FROM eigene_rechnung ORDER BY jahr, laufnummer')).fetchall()
+    assert [tuple(r) for r in rows] == [(2026, 1), (2026, 2), (2026, 3), (2027, 1)]
+
+
+async def test_paralleles_finalisieren_vergibt_verschiedene_nummern(umgebung):
+    c, pfad = umgebung['client'], umgebung['pfad']
+    ids = [(await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf())).json()['id'] for _ in range(4)]
+
+    async def eins(entwurf_id):
+        async with aiosqlite.connect(str(pfad)) as db:
+            db.row_factory = aiosqlite.Row
+            await _apply_pragmas(db)
+            return await repo.finalisiere(db, entwurf_id, heute=date(2026, 12, 19), reverse_charge_gesperrt=False)
+
+    await asyncio.gather(*(eins(i) for i in ids))
+    nummern = [r['nummer'] for r in (await c.get('/api/eigene-rechnungen')).json()]
+    assert sorted(nummern) == [f'FYR-2026-000{i}' for i in range(1, 5)]
+
+
+async def test_storno_ist_gegenbeleg_und_original_bleibt(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    original = await _finalisiert(c)
+    vorher = dict(await (await db.execute('SELECT * FROM belegtransaktion WHERE id = ?', (original['id'],))).fetchone())
+    r = await c.post(f'/api/eigene-rechnungen/{original["id"]}/storno')
+    assert r.status_code == 201
+    storno = r.json()['rechnung']
+    assert storno['art'] == 'storno' and storno['storno_zu_nummer'] == 'FYR-2026-0001'
+    assert (storno['netto'], storno['ust'], storno['brutto']) == (-109.99, -19.7, -129.69)
+    assert storno['dokument']['gruppen'] == [{'ust_satz': '0.19', 'netto': '-100.00', 'ust': '-19.00'},
+                                             {'ust_satz': '0.07', 'netto': '-9.99', 'ust': '-0.70'}]
+    nachher = dict(await (await db.execute('SELECT * FROM belegtransaktion WHERE id = ?', (original['id'],))).fetchone())
+    assert nachher == vorher
+    assert (await c.get(f'/api/eigene-rechnungen/{original["id"]}')).json()['storniert_durch'] == storno['nummer']
+    assert (await c.post(f'/api/eigene-rechnungen/{original["id"]}/storno')).status_code == 409
+    assert (await c.post(f'/api/eigene-rechnungen/{storno["id"]}/storno')).status_code == 409
+    summe = await (await db.execute("SELECT ROUND(SUM(brutto), 2) FROM belegtransaktion")).fetchone()
+    assert summe[0] == 0
+
+
+async def test_finalisierte_rechnung_ist_unveraenderlich(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c)
+    rid = rechnung['id']
+    body = {'customer_id': 'de', 'date': '2026-12-19', 'positions': [
+        {'description': 'X', 'quantity': 1, 'unit_price_netto': 1, 'ust_rate': 0.19}]}
+    assert (await c.put(f'/api/invoices/{rid}', json=body)).status_code == 409
+    assert (await c.delete(f'/api/invoices/{rid}')).status_code == 409
+    assert (await c.post(f'/api/invoices/{rid}/cancel', json={})).status_code == 409
+    assert (await c.get(f'/api/invoices/{rid}/pdf')).status_code == 409
+    assert (await c.get(f'/api/invoices/{rid}/zugferd.xml')).status_code == 409
+    fremd = dict(body, invoice_number='FYR-2026-0009')
+    assert (await c.post('/api/invoices', json=fremd)).status_code == 422
+    for sql in ('UPDATE belegtransaktion SET brutto = 1 WHERE id = ?',
+                'DELETE FROM belegtransaktion WHERE id = ?',
+                'UPDATE belegtransaktion_position SET total_netto = 1 WHERE belegtransaktion_id = ?',
+                "UPDATE eigene_rechnung SET steuerfall = 'igl' WHERE belegtransaktion_id = ?"):
+        with pytest.raises(sqlite3.IntegrityError):
+            await db.execute(sql, (rid,))
+    await db.rollback()
+    bezahlt = await c.patch(f'/api/invoices/{rid}/payment-status', json={'status': 'paid', 'paid_on': '2026-12-19'})
+    assert bezahlt.status_code == 200 and bezahlt.json()['bezahlt_am'] == '2026-12-19'
+
+
+async def test_kundenaenderung_aendert_ausgestellte_rechnung_nicht(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c)
+    await db.execute("UPDATE customer SET name = 'Anders', strasse = 'Neu 9' WHERE id = 'de'")
+    await db.commit()
+    dok = (await c.get(f'/api/eigene-rechnungen/{rechnung["id"]}')).json()['dokument']
+    assert dok['kunde']['name'] == 'Kunde de' and dok['kunde']['strasse'] == 'Musterweg 2'
+
+
+async def test_export_fuer_den_generator(umgebung, monkeypatch, tmp_path):
+    c = umgebung['client']
+    monkeypatch.setattr(settings, 'app_env', 'live')
+    monkeypatch.setattr(settings, 'steuerpaket_generator_dir', tmp_path)
+    ziel = settings.datev_data_root / 'fynestra' / 'eigene_rechnungen.json'
+    rechnung = await _finalisiert(c)
+    daten = json.loads(ziel.read_text(encoding='utf-8'))
+    assert daten['format'] == 'fynestra-eigene-rechnungen' and daten['app_env'] == 'live'
+    eintrag = daten['rechnungen'][0]
+    assert eintrag['nummer'] == 'FYR-2026-0001' and eintrag['bezahlt_am'] is None
+    assert eintrag['steuerfall'] == 'inland' and eintrag['land'] == 'DE'
+    assert eintrag['gruppen'][0] == {'ust_satz': '0.19', 'netto': '100.00', 'ust': '19.00'}
+    await c.patch(f'/api/invoices/{rechnung["id"]}/payment-status', json={'status': 'paid', 'paid_on': '2026-12-19'})
+    assert json.loads(ziel.read_text())['rechnungen'][0]['bezahlt_am'] == '2026-12-19'
+    await c.patch(f'/api/invoices/{rechnung["id"]}/payment-status', json={'status': 'open'})
+    assert json.loads(ziel.read_text())['rechnungen'][0]['bezahlt_am'] is None
+    storno = (await c.post(f'/api/eigene-rechnungen/{rechnung["id"]}/storno')).json()['rechnung']
+    zeilen = json.loads(ziel.read_text())['rechnungen']
+    assert [z['nummer'] for z in zeilen] == ['FYR-2026-0001', storno['nummer']]
+    assert zeilen[1]['storno_von'] == 'FYR-2026-0001' and zeilen[1]['brutto'] == '-129.69'
+
+
+async def test_export_nur_im_echtbetrieb(umgebung):
+    await _finalisiert(umgebung['client'])
+    assert not (settings.datev_data_root / 'fynestra' / 'eigene_rechnungen.json').exists()
+
+
+async def test_pdf_archiv_xml_und_versand_entwurf(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c)
+    rid = rechnung['id']
+    erste = await c.get(f'/api/eigene-rechnungen/{rid}/pdf')
+    zweite = await c.get(f'/api/eigene-rechnungen/{rid}/pdf')
+    assert erste.status_code == 200 and erste.content == zweite.content
+    hash_pdf = erste.headers['x-pdf-sha256']
+    assert hash_pdf == dokument.sha256(erste.content)
+    assert b'factur-x.xml' in erste.content
+    xml = await c.get(f'/api/eigene-rechnungen/{rid}/zugferd.xml')
+    assert xml.status_code == 200 and b'<ram:GrandTotalAmount>129.69</ram:GrandTotalAmount>' in xml.content
+    assert b'<ram:TaxTotalAmount currencyID="EUR">19.70</ram:TaxTotalAmount>' in xml.content
+    vorgaben = (await c.get(f'/api/eigene-rechnungen/{rid}/versand-vorgaben')).json()
+    assert vorgaben['an'] == 'de@example.com'
+    eml = await c.post(f'/api/eigene-rechnungen/{rid}/versand-entwurf.eml',
+                       json={'an': vorgaben['an'], 'betreff': vorgaben['betreff'], 'text': vorgaben['text']})
+    assert eml.status_code == 200 and eml.headers['x-pdf-sha256'] == hash_pdf
+    nachricht = email.message_from_bytes(eml.content)
+    assert nachricht['X-Unsent'] == '1'
+    anhang = [t for t in nachricht.walk() if t.get_content_type() == 'application/pdf'][0]
+    assert dokument.sha256(anhang.get_payload(decode=True)) == hash_pdf
+    protokoll = (await c.get(f'/api/eigene-rechnungen/{rid}/versand')).json()
+    assert len(protokoll) == 1 and protokoll[0]['pdf_sha256'] == hash_pdf
+    with pytest.raises(sqlite3.IntegrityError):
+        await db.execute('DELETE FROM eigene_rechnung_versand')
+    await db.rollback()
+    kopfzeile = await c.post(f'/api/eigene-rechnungen/{rid}/versand-entwurf.eml',
+                             json={'an': 'a@example.com\r\nBcc: x@example.com', 'betreff': 'x', 'text': 'y'})
+    assert kopfzeile.status_code == 422
+
+
+async def test_vorlagen_daten_summen_wie_dokument(umgebung):
+    rechnung = await _finalisiert(umgebung['client'])
+    daten = dokument.vorlagen_daten(rechnung['dokument'])
+    assert daten['summen_soll'] == {'netto': '109.99', 'steuer': '19.70', 'brutto': '129.69'}
+    assert daten['absender']['fuss'].endswith('USt-IdNr. DE111222333 · St-Nr. 12/345/67890')
+    assert [p['ust_satz'] for p in daten['positionen']] == [19, 7]
+
+
+def test_berechne_rundet_je_satz_kaufmaennisch():
+    s = repo.berechne([{'quantity': 1, 'unit_price_netto': '0.05', 'ust_rate': '0.19'},
+                       {'quantity': 1, 'unit_price_netto': '0.05', 'ust_rate': '0.19'},
+                       {'quantity': 1, 'unit_price_netto': '0.025', 'ust_rate': '0.07'}])
+    # 0,10 x 19 % = 0,019 -> 0,02; 0,03 (aus 0,025 kaufmännisch) x 7 % = 0,0021 -> 0,00
+    assert s['zeilen'] == [Decimal('0.05'), Decimal('0.05'), Decimal('0.03')]
+    assert [(g['netto'], g['ust']) for g in s['gruppen']] == [(Decimal('0.10'), Decimal('0.02')),
+                                                             (Decimal('0.03'), Decimal('0.00'))]
+    assert s['brutto'] == Decimal('0.15')

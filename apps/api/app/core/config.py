@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     datev_authority_file: Path | None = None
     datev_annual_years: str = ''
     fynestra_rules_file: Path | None = None
+    # Eigene Rechnungen: Skript der PDF-Vorlage (daten.json -> PDF). Ohne Pfad keine Rechnungs-PDF.
+    rechnung_pdf_skript: Path | None = None
     fynestra_inbox_dirs: list[Path] | str = []
     backend_host: str = '127.0.0.1'
     backend_port: int = 8001          # 8001 um Konflikt mit altem System zu vermeiden
@@ -54,7 +56,7 @@ class Settings(BaseSettings):
 
     @field_validator('steuerpaket_generator_dir', 'steuerpaket_drive_root', 'buchhaltung_drive_root',
                      'fynestra_datev_arbeitsliste_dir', 'fynestra_payout_csv_dir',
-                     'datev_authority_file', 'fynestra_rules_file', mode='before')
+                     'datev_authority_file', 'fynestra_rules_file', 'rechnung_pdf_skript', mode='before')
     @classmethod
     def _optional_path(cls, value: str | Path | None) -> Path | None:
         return Path(value).expanduser() if value else None
