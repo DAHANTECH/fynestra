@@ -12,6 +12,7 @@ Betreiberdaten werden lokal konfiguriert und gehören nicht ins Repository. Für
 | `FYNESTRA_DATEV_ARBEITSLISTE_DIR` | Verzeichnis der DATEV-Arbeitsliste |
 | `DATEV_MANIFEST_PFAD` | Belegmanifest; sonst aus dem Arbeitslistenverzeichnis abgeleitet |
 | `BUCHHALTUNG_DRIVE_ROOT` | Lokale Wurzel der synchronisierten Buchhaltungsablage |
+| `STEUERPAKET_ECHTLAUF_ERLAUBT` | Standard `false`: Echtläufe des externen Generators gesperrt. `true` erlaubt sie nur mit exakter Zeitraum-Bestätigung und Git-Hauptcheckout auf Branch `main`. Echtläufe legen in Google Drive ab und aktualisieren das Finanzgedächtnis; kein Mailversand, keine ELSTER-Abgabe. Probeläufe bleiben ohne diese Freigabe möglich. |
 | `STEUERPAKET_DRIVE_ROOT` | Vorrangige Wurzel für Steuerpakete und Übertragungsprotokolle |
 | `FYNESTRA_INBOX_DIRS` | Lokale Inbox-Verzeichnisse als JSON-Liste oder durch Doppelpunkt getrennte Pfade |
 | `FYNESTRA_PAYOUT_CSV_DIR` | Verzeichnis der monatlichen Zahlungskanal-Exporte |

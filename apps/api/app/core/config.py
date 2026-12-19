@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     datev_data_root: Path = DEFAULT_DATEV_DATA_ROOT
     datev_manifest_pfad: Path = DEFAULT_MANIFEST_PFAD
     steuerpaket_generator_dir: Path | None = None
+    steuerpaket_echtlauf_erlaubt: bool = False
     # Ohne expliziten Pfad bleibt die Drive-Ablage deaktiviert.
     steuerpaket_drive_root: Path | None = None
     buchhaltung_drive_root: Path | None = None

@@ -55,6 +55,7 @@ class ModulEintrag:
 #   /bookings              -> bookings, documents, receipts
 #   /receipts              -> documents, receipts
 #   /steuerpaket, /tax-package* -> steuerpaket, uva, tax-package
+#   /steuerpaket-generator -> ausschließlich steuerpaket (DE-Karte)
 #   /tax-filing            -> tax, tax-calendar
 #   /documents             -> documents, finanz-cockpit, steuerpaket
 #
@@ -94,7 +95,7 @@ MODUL_KATALOG: tuple[ModulEintrag, ...] = (
     # Buchungen, es prüft nichts. Der frühere Titel 'Belegprüfung' kollidierte mit
     # dem neuen Modul, das die DATEV-Dublettenprüfung übernimmt.
     ModulEintrag('receipts', 'Belegerfassung'),
-    ModulEintrag('steuerpaket', 'Steuerpaket'),
+    ModulEintrag('steuerpaket', 'Steuerpaket', ('/steuerpaket-generator',)),
     ModulEintrag('bookings', 'Bankbewegungen'),
     ModulEintrag('expenses', 'Ausgaben'),
     ModulEintrag('tax', 'Abgeben und Abschluss'),
