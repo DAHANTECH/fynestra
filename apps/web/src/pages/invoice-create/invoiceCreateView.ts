@@ -32,11 +32,32 @@ export function toPositionInput(pos: DraftPosition, mode: PriceMode): PositionIn
   }
 }
 
+/** Cent kaufmännisch (ROUND_HALF_UP) wie `eigene_rechnung_repo.cent`; toPrecision entfernt Gleitkommarauschen. */
+export function centHalfUp(n: number): number {
+  const scaled = Number((Math.abs(n) * 100).toPrecision(15))
+  return (Math.sign(n) * Math.round(scaled)) / 100 || 0
+}
+
+/** Netto-Einzelpreis mit bis zu vier Nachkommastellen, genau wie er an die API geht. */
+export function entwurfNettoPreis(position: Pick<DraftPosition, 'unit_price' | 'ust_rate'>, mode: PriceMode): number {
+  const netto = mode === 'netto' ? position.unit_price : position.unit_price / (1 + position.ust_rate)
+  return Number((Math.round(Number((netto * 10000).toPrecision(15))) / 10000).toFixed(4))
+}
+
+/** Vorschau mit derselben Rechnung wie der Server (`berechne`): Zeile auf Cent, USt je Satz auf die Gruppensumme. */
 export function summarizeDraft(positions: DraftPosition[], mode: PriceMode): DraftSummary {
-  const inputs = positions.map(p => toPositionInput(p, mode))
-  const netto = round2(inputs.reduce((sum, p) => sum + round2(p.quantity * p.unit_price_netto), 0))
-  const ust = round2(inputs.reduce((sum, p) => sum + round2(round2(p.quantity * p.unit_price_netto) * p.ust_rate), 0))
-  return { netto, ust, brutto: round2(netto + ust) }
+  const gruppen = new Map<number, number>()
+  for (const p of positions) {
+    const zeile = centHalfUp(p.quantity * entwurfNettoPreis(p, mode))
+    gruppen.set(p.ust_rate, centHalfUp((gruppen.get(p.ust_rate) ?? 0) + zeile))
+  }
+  let netto = 0
+  let ust = 0
+  for (const [satz, gruppenNetto] of gruppen) {
+    netto = centHalfUp(netto + gruppenNetto)
+    ust = centHalfUp(ust + centHalfUp(gruppenNetto * satz))
+  }
+  return { netto, ust, brutto: centHalfUp(netto + ust) }
 }
 
 export function buildInvoiceBody(args: {
@@ -100,8 +121,7 @@ export function buildEntwurfBody(args: {
     positionen: args.positions.map(position => {
       // Einzelpreis mit bis zu vier Nachkommastellen (wie die API), damit ein Entwurf beim Speichern
       // seinen Preis nicht verliert; die Zeile rundet erst der Server auf Cent.
-      const netto = args.mode === 'netto' ? position.unit_price : position.unit_price / (1 + position.ust_rate)
-      const input = { ...toPositionInput(position, args.mode), unit_price_netto: Math.round(netto * 10000) / 10000 }
+      const input = { ...toPositionInput(position, args.mode), unit_price_netto: entwurfNettoPreis(position, args.mode) }
       const rate = args.steuerfall === 'inland' ? input.ust_rate : 0
       if (![0, 0.07, 0.19].includes(rate)) throw new Error('Ungültiger Umsatzsteuersatz.')
       return { ...input, einheit: position.einheit?.trim() || 'Stk.', ust_rate: rate as UstSatz }

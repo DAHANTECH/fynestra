@@ -28,8 +28,8 @@ import {
   buildEntwurfBody,
   steuerfallAusVatBasis,
   canCreateInvoice,
-  netPriceFromInput,
   summarizeDraft,
+  entwurfNettoPreis,
   type DraftPosition,
   type PriceMode,
 } from './invoiceCreateView'
@@ -216,7 +216,7 @@ export default function InvoiceCreatePage() {
     if (steuerfall === 'inland') return
     setPositions(prev => prev.map(position => ({
       ...position,
-      unit_price: netPriceFromInput(position.unit_price, position.ust_rate, priceMode),
+      unit_price: entwurfNettoPreis(position, priceMode),
       ust_rate: 0,
     })))
   }, [steuerfall])

@@ -362,6 +362,31 @@ async def test_eingebaute_pdf_ohne_vorlage(umgebung, monkeypatch):
     assert r.status_code == 200 and r.content.startswith(b'%PDF') and b'factur-x.xml' in r.content
 
 
+async def test_eingebaute_pdf_zeigt_alle_positionen_vollstaendig(umgebung, monkeypatch):
+    """50 Positionen mit 500 Zeichen: Seitenumbruch, voller Text, Einzelpreis mit 4 Stellen, Summen sichtbar."""
+    from pypdf import PdfReader
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', None)
+    text = ' '.join(['Leistungsumfang'] * 30) + ' ENDE'
+    positionen = [{'description': f'P{i:02d} {text}'[:500], 'quantity': 100, 'unit_price_netto': 8.395,
+                   'ust_rate': 0.19} for i in range(1, 51)]
+    rechnung = await _finalisiert(umgebung['client'], _entwurf(positionen=positionen, notiz='Hinweis ' * 200))
+    r = await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')
+    assert r.status_code == 200
+    seiten = PdfReader(BytesIO(r.content)).pages
+    assert len(seiten) > 1
+    inhalt = ' '.join(s.extract_text() for s in seiten)
+    flach = ' '.join(inhalt.split())
+    assert flach.count('ENDE') == 50 and 'P50' in flach
+    assert '100 Stk. x 8,395' in flach and '839,50 EUR' in flach
+    assert 'Gesamtbetrag' in flach and '49.950,25 EUR' in flach
+    assert flach.count('Hinweis') == 200
+    for seite in seiten:  # nichts unterhalb der Fußzeile oder ausserhalb der Seite
+        ys = []
+        seite.extract_text(visitor_text=lambda t, cm, tm, *_: ys.append(tm[5]) if t.strip() else None)
+        assert min(ys) >= 14 * 72 / 25.4
+
+
 async def test_liste_zeigt_stornopaar_unter_storniert(umgebung):
     c = umgebung['client']
     original = await _finalisiert(c)

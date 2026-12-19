@@ -18,6 +18,29 @@ describe('invoiceCreateView', () => {
     expect(summarizeDraft(positions, 'netto')).toEqual({ netto: 238, ust: 45.22, brutto: 283.22 })
   })
 
+  it('zeigt vor dem Speichern dieselben Summen, die der Server aus dem Request rechnet', () => {
+    // Server: Preis 9,99/1,19 auf 4 Stellen = 8,3950; Zeile 839,50; USt je Satz 159,51 (Codex Runde 2).
+    const positions = [{ description: 'Artikel', quantity: 100, unit_price: 9.99, ust_rate: 0.19 }]
+    const body = buildEntwurfBody({ customerId: 'c1', steuerfall: 'inland', leistungsdatum: '', title: '', notes: '',
+      zahlungszielTage: 14, positions, mode: 'brutto' })
+    expect(body.positionen[0].unit_price_netto).toBe(8.395)
+    expect(summarizeDraft(positions, 'brutto')).toEqual({ netto: 839.5, ust: 159.51, brutto: 999.01 })
+  })
+
+  it('rechnet Umsatzsteuer je Satz auf die Gruppensumme und rundet kaufmännisch', () => {
+    // Je Position 0,02 * 19 % = 0,0038 -> 0,00; je Satz 0,10 * 19 % = 0,019 -> 0,02 (Server rechnet je Satz).
+    const fuenf = [1, 2, 3, 4, 5].map(() => ({ description: 'x', quantity: 1, unit_price: 0.02, ust_rate: 0.19 }))
+    expect(summarizeDraft(fuenf, 'netto')).toEqual({ netto: 0.1, ust: 0.02, brutto: 0.12 })
+    // 0,125 netto -> Zeile 0,13 (Half-up wie Decimal ROUND_HALF_UP, nicht Banker-Rundung 0,12).
+    expect(summarizeDraft([{ description: 'x', quantity: 1, unit_price: 0.125, ust_rate: 0 }], 'netto'))
+      .toEqual({ netto: 0.13, ust: 0, brutto: 0.13 })
+    const gemischt = [
+      { description: 'a', quantity: 3, unit_price: 0.07, ust_rate: 0.19 },
+      { description: 'b', quantity: 1, unit_price: 10, ust_rate: 0.07 },
+    ]
+    expect(summarizeDraft(gemischt, 'netto')).toEqual({ netto: 10.21, ust: 0.74, brutto: 10.95 })
+  })
+
   it('baut den API-Body ohne leere optionale Felder', () => {
     const body = buildInvoiceBody({
       customerId: 'c1',

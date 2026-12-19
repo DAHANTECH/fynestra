@@ -249,28 +249,66 @@ def _eur(wert) -> str:
     return f'{_d(wert):,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
+def _preis(wert) -> str:
+    """Einzelpreis mit gespeicherter Genauigkeit (mind. 2, bis 4 Nachkommastellen), damit Menge x Preis
+    die gedruckte Zeilensumme nachvollziehbar ergibt; Geldsummen bleiben bei `_eur` auf Cent."""
+    d = _d(wert)
+    stellen = max(2, min(4, -d.normalize().as_tuple().exponent))
+    return f'{d:,.{stellen}f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _zahl_de(wert) -> str:
+    """Menge oder Steuersatz ohne Nullen am Ende: 100.0 -> 100, 1.50 -> 1,5."""
+    d = _d(wert).normalize()
+    return f'{d:f}'.replace('.', ',')
+
+
 def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     """Schlichte Rechnung (reportlab) für Installationen ohne eigene Vorlage. Inhalt wie die Vorlage:
-    Pflichtangaben § 14 Abs. 4 UStG, Positionen, Netto und USt je Satz, Hinweise."""
+    Pflichtangaben § 14 Abs. 4 UStG, Positionen, Netto und USt je Satz, Hinweise. Texte werden
+    vollständig umbrochen, bei Platzmangel folgt eine neue Seite (nie über die Fußzeile hinaus)."""
     from io import BytesIO
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
+    from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas
 
     v, k = dok['verkaeufer'], dok['kunde']
     storno = dok['art'] == 'storno'
+    titel = ('Stornorechnung ' if storno else 'Rechnung ') + dok['nummer']
     puffer = BytesIO()
     c = canvas.Canvas(puffer, pagesize=A4)
     breite, hoehe = A4
+    links, rechts_rand = 20 * mm, breite - 20 * mm
+    unten = 25 * mm  # darunter steht nur die Fußzeile
     y = hoehe - 20 * mm
+    ids = ' · '.join(t for t in (f'USt-IdNr. {v["ust_idnr"]}' if v.get('ust_idnr') else '',
+                                  f'St-Nr. {v["st_nr"]}' if v.get('st_nr') else '') if t)
+    fuss = f'{v["name"]} · {v["strasse"]}, {v["plz"]} {v["ort"]} · {ids}'
 
-    def zeile(text, x=20 * mm, schrift='Helvetica', groesse=9, rechts=False):
+    def zeile(text, x=links, schrift='Helvetica', groesse=9, rechts=False, hoehe_y=None):
         c.setFont(schrift, groesse)
-        (c.drawRightString if rechts else c.drawString)(x, y, str(text))
+        (c.drawRightString if rechts else c.drawString)(x, y if hoehe_y is None else hoehe_y, str(text))
+
+    def umbruch(text, weite, schrift='Helvetica', groesse=9):
+        return simpleSplit(str(text), schrift, groesse, weite) or ['']
+
+    def seite_abschliessen():
+        for i, teil in enumerate(reversed(umbruch(fuss, rechts_rand - links, groesse=7))):
+            zeile(teil, groesse=7, hoehe_y=15 * mm + i * 3.5 * mm)
+        c.showPage()
+
+    def platz(benoetigt):
+        nonlocal y
+        if y - benoetigt >= unten:
+            return
+        seite_abschliessen()
+        y = hoehe - 20 * mm
+        zeile(f'{titel} (Fortsetzung)', schrift='Helvetica-Bold', groesse=10)
+        y -= 10 * mm
 
     zeile(v['name'], schrift='Helvetica-Bold', groesse=12)
-    zeile(('Stornorechnung ' if storno else 'Rechnung ') + dok['nummer'], x=breite - 20 * mm,
-          schrift='Helvetica-Bold', groesse=12, rechts=True)
+    zeile(titel, x=rechts_rand, schrift='Helvetica-Bold', groesse=12, rechts=True)
     for text in (v.get('inhaber'), f'{v["strasse"]}, {v["plz"]} {v["ort"]}', v.get('email')):
         if text:
             y -= 5 * mm
@@ -286,22 +324,28 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     zeile(f'Rechnungsdatum {_datum_de(dok["rechnungsdatum"])} · Leistungsdatum {_datum_de(dok["leistungsdatum"])}'
           + ('' if storno else f' · fällig am {_datum_de(dok["faellig_am"])}'))
     y -= 10 * mm
+    # Spalten: Beschreibung 20-108 mm, Menge x Preis rechtsbündig bis 160 mm, Zeilensumme bis 190 mm.
     for p in dok['positionen']:
-        zeile(f'{p["nr"]}. {p["beschreibung"][:70]}')
-        zeile(f'{p["menge"]} {p["einheit"]} x {_eur(p["einzelpreis_netto"])} · USt {_d(p["ust_satz"]) * 100:g} %',
-              x=135 * mm, rechts=True)
-        zeile(f'{_eur(p["netto"])} EUR', x=breite - 20 * mm, rechts=True)
-        y -= 6 * mm
+        teile = umbruch(f'{p["nr"]}. {p["beschreibung"]}', 88 * mm)
+        platz(len(teile) * 4.5 * mm + 1.5 * mm)
+        zeile(f'{_zahl_de(p["menge"])} {p["einheit"]} x {_preis(p["einzelpreis_netto"])} · USt {_zahl_de(_d(p["ust_satz"]) * 100)} %',
+              x=160 * mm, rechts=True)
+        zeile(f'{_eur(p["netto"])} EUR', x=rechts_rand, rechts=True)
+        for teil in teile:
+            zeile(teil)
+            y -= 4.5 * mm
+        y -= 1.5 * mm
     y -= 4 * mm
-    zeile('Nettobetrag', x=135 * mm)
-    zeile(f'{_eur(dok["summen"]["netto"])} EUR', x=breite - 20 * mm, rechts=True)
+    platz((len(dok['gruppen']) + 3) * 6 * mm)
+    zeile('Nettobetrag', x=115 * mm)
+    zeile(f'{_eur(dok["summen"]["netto"])} EUR', x=rechts_rand, rechts=True)
     for g in dok['gruppen']:
         y -= 5 * mm
-        zeile(f'USt {_d(g["ust_satz"]) * 100:g} % auf {_eur(g["netto"])}', x=135 * mm)
-        zeile(f'{_eur(g["ust"])} EUR', x=breite - 20 * mm, rechts=True)
+        zeile(f'USt {_zahl_de(_d(g["ust_satz"]) * 100)} % auf {_eur(g["netto"])}', x=115 * mm)
+        zeile(f'{_eur(g["ust"])} EUR', x=rechts_rand, rechts=True)
     y -= 6 * mm
-    zeile('Gesamtbetrag', x=135 * mm, schrift='Helvetica-Bold')
-    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=breite - 20 * mm, schrift='Helvetica-Bold', rechts=True)
+    zeile('Gesamtbetrag', x=115 * mm, schrift='Helvetica-Bold')
+    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=rechts_rand, schrift='Helvetica-Bold', rechts=True)
     y -= 12 * mm
     texte = [t for t in (dok.get('hinweis'), dok.get('notiz')) if t]
     if storno:
@@ -310,13 +354,12 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     if v.get('iban') and not storno:
         texte.append(f'Bankverbindung: IBAN {v["iban"]}' + (f' · BIC {v["bic"]}' if v.get('bic') else ''))
     for text in texte:
-        zeile(text[:110])
-        y -= 5 * mm
-    ids = ' · '.join(t for t in (f'USt-IdNr. {v["ust_idnr"]}' if v.get('ust_idnr') else '',
-                                  f'St-Nr. {v["st_nr"]}' if v.get('st_nr') else '') if t)
-    y = 15 * mm
-    zeile(f'{v["name"]} · {v["strasse"]}, {v["plz"]} {v["ort"]} · {ids}', groesse=7)
-    c.showPage()
+        for absatz in str(text).splitlines() or ['']:
+            for teil in umbruch(absatz, rechts_rand - links):
+                platz(5 * mm)
+                zeile(teil)
+                y -= 5 * mm
+    seite_abschliessen()
     c.save()
     return puffer.getvalue()
 
