@@ -16,8 +16,8 @@ from app.services import ustva_paritaet
 
 MONAT = '2031-04'
 NAME = 'Fantasiekunde Wolkenkeks'
-IST = {'81': 123, '66': 18.25, '46': None, '83': -777.123, '43': 0}
-SOLL = {'21': '12', '81': '123.00', '66': '19.25', '83': '-777.123'}
+IST = {'81': 123, '66': 18.25, '46': None, '83': -777.123, '43': 0, '100': 5}
+SOLL = {'21': '12', '81': '123.00', '66': '19.25', '83': '-777.123', '100': '5'}
 
 
 @pytest.fixture
@@ -90,13 +90,13 @@ async def test_nur_generatorwerte_ohne_wirtschaftliche_nachrechnung(umgebung):
     assert body['monat'] == MONAT and body['ergebnis'] == 'abweichend'
     assert body['soll_quelle'] == {'stand': '2031-05-08', 'ticket': 'Testticket'}
     zeilen = body['kennzahlen']
-    assert [z['kz'] for z in zeilen] == ['21', '43', '46', '66', '81', '83']
+    assert [z['kz'] for z in zeilen] == ['21', '43', '46', '66', '81', '83', '100']
     assert {z['kz']: z['ist'] for z in zeilen} == {
-        '21': None, '43': '0', '46': None, '66': '18.25', '81': '123', '83': '-777.123',
+        '21': None, '43': '0', '46': None, '66': '18.25', '81': '123', '83': '-777.123', '100': '5',
     }
     assert {z['kz']: z['status'] for z in zeilen} == {
         '21': 'nicht_geprueft', '43': 'gleich', '46': 'fehlt_im_generator',
-        '66': 'abweichend', '81': 'gleich', '83': 'gleich',
+        '66': 'abweichend', '81': 'gleich', '83': 'gleich', '100': 'gleich',
     }
     assert zeilen[0]['differenz'] is None and zeilen[2]['differenz'] is None
     assert zeilen[1]['soll'] == '0'
@@ -167,7 +167,7 @@ async def test_generatorfehler_502_ohne_ausgabe(umgebung, zeile, exit_code):
 async def test_zeitgrenze_504_beendet_prozess_und_entfernt_paket(umgebung, monkeypatch):
     import os
     klient, _, generator = umgebung
-    monkeypatch.setattr(ustva_paritaet, 'ZEITGRENZE', 0.3)
+    monkeypatch.setattr(ustva_paritaet, 'ZEITGRENZE', 1.5)
     fake_schreiben(generator, pause=20)
     antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
     assert antwort.status_code == 504 and NAME not in antwort.text
@@ -254,3 +254,24 @@ async def test_abbruch_entfernt_paket_und_gibt_lock_frei(umgebung):
     with pytest.raises(ProcessLookupError):
         os.kill(aufruf['pid'], 0)
     assert not ustva_paritaet._LAUF_LOCK.locked()
+
+
+@pytest.mark.parametrize('inhalt', [None, 'fristen: [kaputt', 'fristen:\n  - id: ustva-2031-04\n  - id: " ustva-2031-04 "\n'])
+async def test_fristenquelle_fehlt_unlesbar_oder_doppelt_ergibt_502(umgebung, inhalt):
+    klient, daten, generator = umgebung
+    if inhalt is None:
+        (daten / 'fristen.yaml').unlink()
+    else:
+        (daten / 'fristen.yaml').write_text(inhalt, encoding='utf-8')
+    antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 502
+    assert not (generator / 'aufruf.json').exists()
+
+
+async def test_lange_rauschzeile_verwirft_den_lauf_nicht(umgebung):
+    klient, _, generator = umgebung
+    fake_schreiben(generator)
+    skript = generator / 'scripts/steuerpaket_de.py'
+    skript.write_text("print('x' * 200000, flush=True)\n" + skript.read_text(encoding='utf-8'), encoding='utf-8')
+    antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 200

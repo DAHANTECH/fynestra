@@ -61,7 +61,7 @@ def _soll_lesen(monat: str) -> tuple[dict | None, dict[str, Decimal | None]]:
         if not isinstance(daten, dict) or not isinstance(daten.get('fristen', []), list):
             raise ValueError('Ungültige Fristenquelle')
         einträge = [e for e in daten.get('fristen', [])
-                    if isinstance(e, dict) and e.get('id') == f'ustva-{monat}']
+                    if isinstance(e, dict) and str(e.get('id')).strip() == f'ustva-{monat}']
         if len(einträge) > 1:
             raise ValueError('Doppelter Monat')
         if not einträge or 'übermittelt' not in einträge[0]:
@@ -87,6 +87,7 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
             '--zeitraum', monat, '--paket-ziel', str(ziel), cwd=ordner,
             env={**os.environ, 'DATEV_DATA_ROOT': str(settings.datev_data_root)},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+            limit=4 * 1024 * 1024,  # lange Rauschzeilen dürfen den Lauf nicht verwerfen
             start_new_session=True,
         )
     except OSError:
@@ -144,6 +145,8 @@ def _differenz(ist: Decimal, soll: Decimal) -> str:
 
 
 async def abgleichen(monat: str) -> dict:
+    if not generator_eingerichtet():
+        raise ParitaetFehler(503, 'Steuerpaket-Generator nicht eingerichtet')
     async with _LAUF_LOCK:
         if not generator_eingerichtet():
             raise ParitaetFehler(503, 'Steuerpaket-Generator nicht eingerichtet')

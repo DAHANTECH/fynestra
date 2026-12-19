@@ -334,7 +334,7 @@ export default function UvaPage() {
     const [sperrAntwort, vorschauAntwort, profilAntwort, generatorAntwort] = await Promise.all([
       sperrQuery.refetch(), previewQuery.refetch(), companyQuery.refetch(), generatorStatus.refetch(),
     ])
-    if (!seiteAktiv.current || eigenerRechnerGesperrt(generatorAntwort)) return
+    if (!seiteAktiv.current || !frischeAntwort(generatorAntwort, seit) || eigenerRechnerGesperrt(generatorAntwort)) return
     const sperrDaten = frischeAntwort(sperrAntwort, seit)
     const vorschau = frischeAntwort(vorschauAntwort, seit)
     const profilDaten = frischeAntwort(profilAntwort, seit)
@@ -645,7 +645,7 @@ export default function UvaPage() {
               </div>
 
               <div className="p-5">
-                <Einzelbelege selectedPeriod={selectedPeriod} isFinal={isFinal} />
+                <Einzelbelege selectedPeriod={selectedPeriod} isFinal={isFinal} gesperrt={generatorSperre} />
               </div>
             </section>
           </>
