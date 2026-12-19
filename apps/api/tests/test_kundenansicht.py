@@ -328,6 +328,16 @@ async def test_adressen_mit_formelzeichen_nie_exportiert(umgebung):
     assert 'plus@example.com' not in export.text
 
 
+def test_nachweisdatum_ganzer_wert():
+    from app.repositories.kundenansicht_repo import _datum
+    assert _datum('2026-03-01') == '2026-03-01'
+    assert _datum('2026-03-01T10:15:00Z') == '2026-03-01'
+    assert _datum('2026-03-01 10:15') == '2026-03-01'
+    assert _datum('1.3.2026') == '2026-03-01'
+    for falsch in ('2026-03-019', '2026-03-01x', '2026-02-30', '01.03.26', ''):
+        assert _datum(falsch) is None, falsch
+
+
 async def test_nachweis_import_nur_csv(umgebung):
     res = await umgebung['client'].post(
         '/api/kundenansicht/nachweise/import-csv',

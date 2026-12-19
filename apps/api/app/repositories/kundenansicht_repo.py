@@ -345,7 +345,9 @@ _STATUS_ALIAS = {
 
 def _datum(wert: str) -> Optional[str]:
     text = wert.strip()
-    m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})', text[:10])
+    # Ganzer Wert: Datum, optional mit Uhrzeit (Exporte führen oft einen Zeitstempel).
+    m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})'
+                     r'(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?', text)
     if m:
         j, mo, t = m.groups()
     else:
