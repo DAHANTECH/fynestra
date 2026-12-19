@@ -8,11 +8,12 @@ import io
 from typing import Dict, List, Optional
 
 import aiosqlite
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.api.routes.customers import _parse_customer_csv
+from app.api.routes.datensicherung import _lokale_herkunft
 from app.core.database import get_v2_db
 from app.repositories.kundenansicht_repo import (
     EXPORTBEREIT, RADIUS_MAX_KM, Kundenansicht, importiere_nachweise, lade_kundenansicht)
@@ -181,7 +182,17 @@ async def get_brevo_export(
     )
 
 
-@router.post('/kundenansicht/nachweise/import-csv', response_model=NachweisImportResponse)
+async def _nur_eigene_oberfläche(request: Request) -> None:
+    """Ein Multipart-POST braucht keinen CORS-Vorabruf: ohne diese Prüfung könnte eine fremde
+    Webseite Einwilligungen eintragen oder Widersprüche überschreiben (Codex P1). Gleiche Regel
+    wie die Sicherungs-API; ohne Origin-Kopf (kein Browser) bleibt der Aufruf erlaubt."""
+    origin = request.headers.get('origin')
+    if origin is not None and not _lokale_herkunft(origin, request.app.state.local_origins):
+        raise HTTPException(status_code=403, detail='Diese Herkunft ist nicht erlaubt.')
+
+
+@router.post('/kundenansicht/nachweise/import-csv', response_model=NachweisImportResponse,
+             dependencies=[Depends(_nur_eigene_oberfläche)])
 async def post_nachweise_import(
     file: UploadFile = File(...),
     db: aiosqlite.Connection = Depends(get_v2_db),

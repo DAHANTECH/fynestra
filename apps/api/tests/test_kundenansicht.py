@@ -338,6 +338,31 @@ def test_nachweisdatum_ganzer_wert():
         assert _datum(falsch) is None, falsch
 
 
+@pytest.mark.parametrize('origin, status', [
+    ('http://untrusted.example', 403),
+    ('null', 403),
+    ('http://localhost:5174', 200),
+    ('http://127.0.0.1:5180', 200),
+    (None, 200),
+])
+async def test_nachweis_import_nur_eigene_oberfläche(umgebung, origin, status):
+    headers = {'Origin': origin} if origin else {}
+    res = await umgebung['client'].post(
+        '/api/kundenansicht/nachweise/import-csv', headers=headers,
+        files=_datei('email;status;quelle;datum\nsechs@example.com;einwilligung;Formular;2026-01-01\n'))
+    assert res.status_code == status
+    row = await (await umgebung['db'].execute(
+        "SELECT 1 FROM customer_marketing_consent WHERE email = 'sechs@example.com'")).fetchone()
+    assert (row is not None) == (status == 200)
+
+
+async def test_nachweis_quelle_begrenzt(umgebung):
+    res = await umgebung['client'].post(
+        '/api/kundenansicht/nachweise/import-csv',
+        files=_datei('email;status;quelle;datum\nsechs@example.com;einwilligung;' + 'q' * 301 + ';2026-01-01\n'))
+    assert res.json()['abgelehnt'] == 1
+
+
 async def test_nachweis_import_nur_csv(umgebung):
     res = await umgebung['client'].post(
         '/api/kundenansicht/nachweise/import-csv',

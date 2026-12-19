@@ -397,6 +397,9 @@ async def importiere_nachweise(db: aiosqlite.Connection, zeilen: list[dict[str, 
         if not quelle:
             out.fehler.append(f'Zeile {nr}: Quelle fehlt.')
             continue
+        if len(quelle) > 300:
+            out.fehler.append(f'Zeile {nr}: Quelle ist länger als 300 Zeichen.')
+            continue
         if datum is None:
             out.fehler.append(f'Zeile {nr}: Datum fehlt oder ist ungültig (JJJJ-MM-TT oder TT.MM.JJJJ).')
             continue
