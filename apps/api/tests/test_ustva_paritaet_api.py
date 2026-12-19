@@ -263,8 +263,11 @@ async def test_abbruch_entfernt_paket_und_gibt_lock_frei(umgebung):
             await lauf
     aufruf = json.loads((generator / 'aufruf.json').read_text())
     assert not Path(aufruf['argumente'][3]).parent.exists()
+    # Das Ernten des getöteten Prozesses läuft abgeschirmt weiter; kurz darauf ist er weg.
     with pytest.raises(ProcessLookupError):
-        os.kill(aufruf['pid'], 0)
+        for _ in range(300):
+            os.kill(aufruf['pid'], 0)
+            await asyncio.sleep(0.01)
     assert not ustva_paritaet._LAUF_LOCK.locked()
 
 

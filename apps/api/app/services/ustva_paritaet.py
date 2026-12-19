@@ -209,7 +209,9 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
         except ProcessLookupError:
             pass
         # Die Pipe leeren, damit auch ein voller Ausgabepuffer das Aufräumen nicht blockiert.
-        await prozess.communicate()
+        # Abgeschirmt: Starlette/anyio stellt einen Abbruch bei jedem weiteren await erneut zu;
+        # ohne Schirm bliebe der getötete Generator ungeerntet als Zombie stehen.
+        await asyncio.shield(prozess.communicate())
         if ende:
             _LOG.info('Generatorausgabe (letzte 20 Zeilen):\n%s', '\n'.join(ende))
 
