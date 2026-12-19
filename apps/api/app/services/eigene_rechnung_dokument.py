@@ -263,6 +263,52 @@ def _zahl_de(wert) -> str:
     return f'{d:f}'.replace('.', ',')
 
 
+def _schriften_registrieren() -> None:
+    """Bitstream Vera (mit reportlab ausgeliefert) statt der Standard-14-Schriften: PDF/A-3 verlangt
+    eingebettete Schriften, sonst lehnt eine ZUGFeRD-Prüfung die Datei ab."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    if 'FyVera' not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont('FyVera', 'Vera.ttf'))
+        pdfmetrics.registerFont(TTFont('FyVeraBd', 'VeraBd.ttf'))
+
+
+def _mit_output_intent(pdf: bytes) -> bytes:
+    """sRGB-OutputIntent (PDF/A-3) ergänzen, falls die Quelle keinen hat (eingebaute PDF und Vorlage
+    über Chrome nutzen DeviceRGB/DeviceGray); `attach_xml` übernimmt vorhandene OutputIntents."""
+    from io import BytesIO
+    from PIL import ImageCms
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import (ArrayObject, DictionaryObject, NameObject, NumberObject, StreamObject,
+                               TextStringObject)
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+    if '/OutputIntents' in writer._root_object:
+        return pdf
+    profil = StreamObject()
+    profil.set_data(ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
+    profil[NameObject('/N')] = NumberObject(3)
+    intent = DictionaryObject({
+        NameObject('/Type'): NameObject('/OutputIntent'), NameObject('/S'): NameObject('/GTS_PDFA1'),
+        NameObject('/OutputConditionIdentifier'): TextStringObject('sRGB'),
+        NameObject('/Info'): TextStringObject('sRGB IEC61966-2.1'),
+        NameObject('/DestOutputProfile'): writer._add_object(profil)})
+    writer._root_object[NameObject('/OutputIntents')] = ArrayObject([writer._add_object(intent)])
+    aus = BytesIO()
+    writer.write(aus)
+    return aus.getvalue()
+
+
+def _mit_dokument_id(pdf: bytes) -> bytes:
+    """PDF/A verlangt /ID im Trailer; `attach_xml` (drafthorse mit pypdf) schreibt ihn nicht."""
+    from io import BytesIO
+    from pypdf import PdfReader, PdfWriter
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+    writer.generate_file_identifiers()
+    aus = BytesIO()
+    writer.write(aus)
+    return aus.getvalue()
+
+
 def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     """Schlichte Rechnung (reportlab) für Installationen ohne eigene Vorlage. Inhalt wie die Vorlage:
     Pflichtangaben § 14 Abs. 4 UStG, Positionen, Netto und USt je Satz, Hinweise. Texte werden
@@ -273,11 +319,12 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     from reportlab.lib.utils import simpleSplit
     from reportlab.pdfgen import canvas
 
+    _schriften_registrieren()
     v, k = dok['verkaeufer'], dok['kunde']
     storno = dok['art'] == 'storno'
     titel = ('Stornorechnung ' if storno else 'Rechnung ') + dok['nummer']
     puffer = BytesIO()
-    c = canvas.Canvas(puffer, pagesize=A4)
+    c = canvas.Canvas(puffer, pagesize=A4, initialFontName='FyVera')  # keine ungenutzte Helvetica-Ressource
     breite, hoehe = A4
     links, rechts_rand = 20 * mm, breite - 20 * mm
     unten = 25 * mm  # darunter steht nur die Fußzeile
@@ -286,11 +333,11 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
                                   f'St-Nr. {v["st_nr"]}' if v.get('st_nr') else '') if t)
     fuss = f'{v["name"]} · {v["strasse"]}, {v["plz"]} {v["ort"]} · {ids}'
 
-    def zeile(text, x=links, schrift='Helvetica', groesse=9, rechts=False, hoehe_y=None):
+    def zeile(text, x=links, schrift='FyVera', groesse=9, rechts=False, hoehe_y=None):
         c.setFont(schrift, groesse)
         (c.drawRightString if rechts else c.drawString)(x, y if hoehe_y is None else hoehe_y, str(text))
 
-    def umbruch(text, weite, schrift='Helvetica', groesse=9):
+    def umbruch(text, weite, schrift='FyVera', groesse=9):
         return simpleSplit(str(text), schrift, groesse, weite) or ['']
 
     def seite_abschliessen():
@@ -304,11 +351,11 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
             return
         seite_abschliessen()
         y = hoehe - 20 * mm
-        zeile(f'{titel} (Fortsetzung)', schrift='Helvetica-Bold', groesse=10)
+        zeile(f'{titel} (Fortsetzung)', schrift='FyVeraBd', groesse=10)
         y -= 10 * mm
 
-    zeile(v['name'], schrift='Helvetica-Bold', groesse=12)
-    zeile(titel, x=rechts_rand, schrift='Helvetica-Bold', groesse=12, rechts=True)
+    zeile(v['name'], schrift='FyVeraBd', groesse=12)
+    zeile(titel, x=rechts_rand, schrift='FyVeraBd', groesse=12, rechts=True)
     for text in (v.get('inhaber'), f'{v["strasse"]}, {v["plz"]} {v["ort"]}', v.get('email')):
         if text:
             y -= 5 * mm
@@ -344,8 +391,8 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
         zeile(f'USt {_zahl_de(_d(g["ust_satz"]) * 100)} % auf {_eur(g["netto"])}', x=115 * mm)
         zeile(f'{_eur(g["ust"])} EUR', x=rechts_rand, rechts=True)
     y -= 6 * mm
-    zeile('Gesamtbetrag', x=115 * mm, schrift='Helvetica-Bold')
-    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=rechts_rand, schrift='Helvetica-Bold', rechts=True)
+    zeile('Gesamtbetrag', x=115 * mm, schrift='FyVeraBd')
+    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=rechts_rand, schrift='FyVeraBd', rechts=True)
     y -= 12 * mm
     texte = [t for t in (dok.get('hinweis'), dok.get('notiz')) if t]
     if storno:
@@ -389,10 +436,10 @@ def _rendere_pdf(dok: dict) -> bytes:
 def _factur_x(pdf: bytes, xml: bytes, dok: dict) -> bytes:
     from drafthorse.pdf import attach_xml
     titel = ('Stornorechnung' if dok['art'] == 'storno' else 'Rechnung') + f' {dok["nummer"]}'
-    return attach_xml(pdf, xml, level='EN 16931', lang='de-DE', metadata={
+    return _mit_dokument_id(attach_xml(_mit_output_intent(pdf), xml, level='EN 16931', lang='de-DE', metadata={
         'author': dok['verkaeufer']['name'], 'keywords': 'Factur-X, ZUGFeRD, Rechnung',
         'title': titel, 'subject': f'{titel} vom {_datum_de(dok["rechnungsdatum"])}',
-        'creator': 'FYNESTRA', 'producer': 'FYNESTRA'})
+        'creator': 'FYNESTRA', 'producer': 'FYNESTRA'}))
 
 
 def archiv_ordner() -> Path:
@@ -451,17 +498,40 @@ async def archiv_pdf(db: aiosqlite.Connection, bt_id: str, dok: dict) -> tuple[b
 # Versand-Entwurf (.eml), nie Versand
 # ---------------------------------------------------------------------------
 
-def standard_betreff(dok: dict) -> str:
+def _mail_werte(dok: dict) -> dict:
+    """Platzhalter wie `invoice_delivery.render_mail_template`, damit die Profilvorlagen gleich wirken."""
+    return {'invoice_number': dok['nummer'], 'invoice_date': _datum_de(dok['rechnungsdatum']),
+            'company_name': dok['verkaeufer']['name'], 'amount': f'{_eur(dok["summen"]["brutto"])} EUR'}
+
+
+def _fuelle(vorlage: str, dok: dict) -> str:
+    for schluessel, wert in _mail_werte(dok).items():
+        vorlage = vorlage.replace('{' + schluessel + '}', wert)
+    return vorlage
+
+
+def standard_betreff(dok: dict, profil: dict | None = None) -> str:
+    """Betreff aus `invoice_mail_subject_template` des Profils; die Stornorechnung behält ihren eigenen
+    Betreff, weil die Vorlagen für Rechnungen formuliert sind."""
+    vorlage = (profil or {}).get('invoice_mail_subject_template')
+    if vorlage and dok['art'] != 'storno':
+        return _fuelle(vorlage, dok)
     art = 'Stornorechnung' if dok['art'] == 'storno' else 'Rechnung'
     return f'{art} {dok["nummer"]} von {dok["verkaeufer"]["name"]}'
 
 
-def standard_text(dok: dict) -> str:
+def standard_text(dok: dict, profil: dict | None = None) -> str:
+    """Text aus `invoice_mail_body_template` und Signatur aus `invoice_mail_signature` (wie der bisherige
+    Rechnungsversand); ohne Vorlage der Standardtext mit Hinweis auf die eingebettete E-Rechnung."""
+    profil = profil or {}
+    signatur = profil.get('invoice_mail_signature') or dok['verkaeufer'].get('inhaber') or dok['verkaeufer']['name']
+    vorlage = profil.get('invoice_mail_body_template')
+    if vorlage and dok['art'] != 'storno':
+        return _fuelle(vorlage, dok).rstrip() + '\n\n' + signatur
     art = 'Stornorechnung' if dok['art'] == 'storno' else 'Rechnung'
-    gruss = dok['verkaeufer'].get('inhaber') or dok['verkaeufer']['name']
     return (f'Guten Tag,\n\nim Anhang finden Sie unsere {art} {dok["nummer"]} vom '
             f'{_datum_de(dok["rechnungsdatum"])} als PDF mit eingebetteter E-Rechnung (ZUGFeRD).\n\n'
-            f'Mit freundlichen Grüßen\n{gruss}')
+            f'Mit freundlichen Grüßen\n{signatur}')
 
 
 def dateiname(dok: dict) -> str:

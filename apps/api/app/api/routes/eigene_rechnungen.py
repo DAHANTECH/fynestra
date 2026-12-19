@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.database import get_v2_db
+from app.repositories.company_profile_repo import fetch_company_profile
 from app.repositories import eigene_rechnung_repo as repo
 from app.services import eigene_rechnung_dokument as dokument
 from app.services.eigene_rechnung_export import export_aktiv, schreibe_export_sicher
@@ -247,8 +248,9 @@ async def zugferd(bt_id: str, db: aiosqlite.Connection = Depends(get_v2_db)) -> 
 async def versand_vorgaben(bt_id: str, db: aiosqlite.Connection = Depends(get_v2_db)) -> dict:
     rechnung = await _rechnung(db, bt_id)
     dok = rechnung['dokument']
-    return {'an': dok['kunde'].get('email'), 'betreff': dokument.standard_betreff(dok),
-            'text': dokument.standard_text(dok), 'dateiname': dokument.dateiname(dok)}
+    profil = await fetch_company_profile(db)
+    return {'an': dok['kunde'].get('email'), 'betreff': dokument.standard_betreff(dok, profil),
+            'text': dokument.standard_text(dok, profil), 'dateiname': dokument.dateiname(dok)}
 
 
 @router.get('/eigene-rechnungen/{bt_id}/versand')

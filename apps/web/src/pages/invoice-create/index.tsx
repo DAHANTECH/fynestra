@@ -29,7 +29,10 @@ import {
   steuerfallAusVatBasis,
   canCreateInvoice,
   summarizeDraft,
-  entwurfNettoPreis,
+  aufNullSatz,
+  zurueckZuInland,
+  INLAND_SAETZE,
+  type GemerkterSatz,
   type DraftPosition,
   type PriceMode,
 } from './invoiceCreateView'
@@ -157,6 +160,7 @@ export default function InvoiceCreatePage() {
   const [chosenSteuerfall, setChosenSteuerfall] = useState<Steuerfall | null>(null)
   const [befunde, setBefunde] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const gemerkteSaetze = useRef<GemerkterSatz[] | null>(null)
   const actionLock = useRef(false)
   const [hinweis, setHinweis] = useState<string | null>(null)
   const [pdfSha256, setPdfSha256] = useState<string | null>(null)
@@ -184,7 +188,7 @@ export default function InvoiceCreatePage() {
   const vatDecision = useMemo(() => resolveInvoiceVat(address.land, customerKind), [address.land, customerKind])
   const steuerfall = chosenSteuerfall ?? steuerfallAusVatBasis(vatDecision.basis)
   const steuerfallOption = steuerfaelle.find(option => option.id === steuerfall)
-  const vatOptions = (steuerfall === 'inland' ? [0, 0.07, 0.19] : [0]).map(value => ({ value, label: formatVatRate(value) }))
+  const vatOptions = (steuerfall === 'inland' ? INLAND_SAETZE : [0]).map(value => ({ value, label: formatVatRate(value) }))
   const summary = useMemo(() => summarizeDraft(positions, priceMode), [positions, priceMode])
   const customerReady = customerMode === 'new' ? newCustomer.name.trim() : customerId
   const reverseChargeNeedsVatId = steuerfall === 'igl'
@@ -213,12 +217,17 @@ export default function InvoiceCreatePage() {
   }, [customerMode, selectedCustomer?.id, selectedCustomer?.ust_idnr])
 
   useEffect(() => {
-    if (steuerfall === 'inland') return
-    setPositions(prev => prev.map(position => ({
-      ...position,
-      unit_price: entwurfNettoPreis(position, priceMode),
-      ust_rate: 0,
-    })))
+    if (steuerfall === 'inland') {
+      const gemerkt = gemerkteSaetze.current
+      gemerkteSaetze.current = null
+      setPositions(prev => zurueckZuInland(prev, priceMode, gemerkt))
+      return
+    }
+    setPositions(prev => {
+      const { positions: umgestellt, gemerkt } = aufNullSatz(prev, priceMode)
+      if (gemerkt) gemerkteSaetze.current = gemerkt
+      return umgestellt
+    })
   }, [steuerfall])
 
   function showError(error: unknown) {
@@ -397,7 +406,7 @@ export default function InvoiceCreatePage() {
       </div>
       {befunde.length > 0 && <ul role="alert" style={{ color: 'var(--color-warning)' }}>{befunde.map((text, i) => <li key={i}>{text}</li>)}</ul>}
       {step === 'form' ? (
-        <div style={{ display: 'grid', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
           {entwuerfeError && <p role="alert">Offene Entwürfe konnten nicht geladen werden.</p>}
           {entwuerfe.length > 0 && <section style={fieldsetStyle()}>
             <h2 style={{ fontSize: 16, marginBottom: 8 }}>Offene Entwürfe</h2>
@@ -409,7 +418,7 @@ export default function InvoiceCreatePage() {
               <button type="button" disabled={busy} onClick={() => { void deleteDraft(entwurf.id) }} style={{ border: 'none', background: 'var(--color-surface)', color: 'var(--color-danger)', cursor: 'pointer' }}>Löschen</button>
             </div>)}
           </section>}
-          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 16 }}>
+          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <div style={{ display: 'inline-flex', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
               {(['brutto', 'netto'] as PriceMode[]).map(mode => (
@@ -630,7 +639,7 @@ export default function InvoiceCreatePage() {
               <div style={{ width: 'min(310px, 100%)', background: 'var(--color-surface-raised)', borderRadius: 'var(--radius-card)', padding: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--color-text-muted)' }}><span>Summe (Netto)</span><strong>{fmtEur(summary.netto)}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--color-text-muted)' }}><span>USt.</span><strong>{fmtEur(summary.ust)}</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 24, fontWeight: 900, borderTop: '1px solid var(--color-border)', paddingTop: 8, marginTop: 8 }}><span>Gesamtbetrag</span><span>{fmtEur(summary.brutto)}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 'clamp(15px, 4vw, 24px)', fontWeight: 900, borderTop: '1px solid var(--color-border)', paddingTop: 8, marginTop: 8, whiteSpace: 'nowrap' }}><span>Gesamtbetrag</span><span>{fmtEur(summary.brutto)}</span></div>
               </div>
             </div>
           </section>

@@ -408,3 +408,40 @@ async def test_zahlstatus_meldet_fehlende_uebergabe(umgebung, monkeypatch, tmp_p
     (tmp_path / 'datei_statt_ordner.txt').write_text('x')
     r = await c.patch(f'/api/invoices/{rechnung["id"]}/payment-status', json={'status': 'paid', 'paid_on': '2026-12-19'})
     assert r.status_code == 200 and r.json()['export_hinweis'].startswith('Übergabe an den Steuerpaket-Generator')
+
+
+async def test_versand_vorgaben_nutzen_profilvorlagen(umgebung):
+    """Betreff, Text und Signatur aus dem Unternehmensprofil wie beim bisherigen Rechnungsversand."""
+    c, db = umgebung['client'], umgebung['db']
+    await update_company_profile(db, {
+        'invoice_mail_subject_template': 'Ihre Rechnung {invoice_number} ({amount})',
+        'invoice_mail_body_template': 'Hallo,\n\nRechnung {invoice_number} vom {invoice_date} von {company_name}.',
+        'invoice_mail_signature': 'Team Muster'})
+    await db.commit()
+    rechnung = await _finalisiert(c)
+    v = (await c.get(f'/api/eigene-rechnungen/{rechnung["id"]}/versand-vorgaben')).json()
+    assert v['betreff'] == f'Ihre Rechnung {rechnung["nummer"]} (129,69 EUR)'
+    assert v['text'] == f'Hallo,\n\nRechnung {rechnung["nummer"]} vom 19.12.2026 von Muster Handel.\n\nTeam Muster'
+    storno = (await c.post(f'/api/eigene-rechnungen/{rechnung["id"]}/storno')).json()
+    sid = storno.get('id') or storno['rechnung']['id']
+    s = (await c.get(f'/api/eigene-rechnungen/{sid}/versand-vorgaben')).json()
+    assert s['betreff'].startswith('Stornorechnung ') and s['text'].endswith('Team Muster')
+
+
+async def test_archiv_pdf_erfuellt_pdfa3_grundlagen(umgebung, monkeypatch):
+    """PDF/A-3 (ZUGFeRD): OutputIntent, Dokument-ID im Trailer, alle Schriften eingebettet.
+    Mustang/veraPDF bestätigt das lokal; dieser Test hält die drei Bedingungen ohne Java fest."""
+    from pypdf import PdfReader
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', None)
+    rechnung = await _finalisiert(umgebung['client'])
+    pdf = PdfReader(BytesIO((await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')).content))
+    assert pdf.trailer.get('/ID')
+    intent = pdf.trailer['/Root']['/OutputIntents'][0].get_object()
+    assert intent['/S'] == '/GTS_PDFA1' and intent['/DestOutputProfile'].get_object()['/N'] == 3
+    for seite in pdf.pages:
+        for schrift in (f.get_object() for f in seite['/Resources']['/Font'].values()):
+            beschreibung = (schrift.get('/FontDescriptor')
+                            or schrift['/DescendantFonts'][0].get_object()['/FontDescriptor']).get_object()
+            assert {'/FontFile', '/FontFile2', '/FontFile3'} & set(beschreibung), schrift['/BaseFont']
+    assert 'factur-x.xml' in pdf.attachments

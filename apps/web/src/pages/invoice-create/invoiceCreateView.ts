@@ -40,8 +40,39 @@ export function centHalfUp(n: number): number {
 
 /** Netto-Einzelpreis mit bis zu vier Nachkommastellen, genau wie er an die API geht. */
 export function entwurfNettoPreis(position: Pick<DraftPosition, 'unit_price' | 'ust_rate'>, mode: PriceMode): number {
-  const netto = mode === 'netto' ? position.unit_price : position.unit_price / (1 + position.ust_rate)
-  return Number((Math.round(Number((netto * 10000).toPrecision(15))) / 10000).toFixed(4))
+  return auf4(mode === 'netto' ? position.unit_price : position.unit_price / (1 + position.ust_rate))
+}
+
+/** Sätze, die der Server für Inland annimmt (`INLAND_SAETZE` in `eigene_rechnung_repo`). */
+export const INLAND_SAETZE = [0.07, 0.19]
+
+export interface GemerkterSatz { ust_rate: number; unit_price: number; umgerechnet: number }
+
+function auf4(n: number): number {
+  return Number((Math.round(Number((n * 10000).toPrecision(15))) / 10000).toFixed(4))
+}
+
+/** Wechsel weg von Inland: alle Positionen auf 0 %, Preis netto (bei 0 % ist brutto = netto).
+ *  Liefert die vorherigen Sätze und Preise, damit ein Rückwechsel sie wiederherstellt. */
+export function aufNullSatz(positions: DraftPosition[], mode: PriceMode): { positions: DraftPosition[]; gemerkt: GemerkterSatz[] | null } {
+  const umgestellt = positions.map(p => ({ ...p, unit_price: entwurfNettoPreis(p, mode), ust_rate: 0 }))
+  const gemerkt = positions.some(p => p.ust_rate !== 0)
+    ? positions.map((p, i) => ({ ust_rate: p.ust_rate, unit_price: p.unit_price, umgerechnet: umgestellt[i].unit_price }))
+    : null
+  return { positions: umgestellt, gemerkt }
+}
+
+/** Rückwechsel zu Inland: jede Position ohne gültigen Inlandssatz bekommt ihren gemerkten Satz
+ *  (sonst 19 %); unveränderte Preise kommen exakt zurück, geänderte werden aus netto umgerechnet. */
+export function zurueckZuInland(positions: DraftPosition[], mode: PriceMode, gemerkt: GemerkterSatz[] | null): DraftPosition[] {
+  if (positions.every(p => INLAND_SAETZE.includes(p.ust_rate))) return positions
+  return positions.map((p, i) => {
+    if (INLAND_SAETZE.includes(p.ust_rate)) return p
+    const alt = gemerkt?.[i]
+    const rate = alt && INLAND_SAETZE.includes(alt.ust_rate) ? alt.ust_rate : 0.19
+    if (alt && rate === alt.ust_rate && alt.umgerechnet === p.unit_price) return { ...p, ust_rate: rate, unit_price: alt.unit_price }
+    return { ...p, ust_rate: rate, unit_price: mode === 'brutto' ? auf4(p.unit_price * (1 + rate)) : p.unit_price }
+  })
 }
 
 /** Vorschau mit derselben Rechnung wie der Server (`berechne`): Zeile auf Cent, USt je Satz auf die Gruppensumme. */

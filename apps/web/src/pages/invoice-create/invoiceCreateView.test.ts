@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft } from './invoiceCreateView'
+import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft, aufNullSatz, zurueckZuInland, INLAND_SAETZE } from './invoiceCreateView'
 
 import { apiClient } from '@/lib/api/client'
 import { istEigeneNummer, finalisiereEntwurf, ladeVersandEntwurf, invalidiereEigeneRechnungen, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
@@ -416,5 +416,27 @@ describe('Entwurf: Einzelpreis mit vier Nachkommastellen', () => {
     expect(netto.positionen[0].unit_price_netto).toBe(0.0125)
     const brutto = buildEntwurfBody({ ...basis, mode: 'brutto', positions: [{ description: 'Teil', quantity: 1, unit_price: 10, ust_rate: 0.19 }] })
     expect(brutto.positionen[0].unit_price_netto).toBe(8.4034)
+  })
+})
+
+describe('Steuerfallwechsel', () => {
+  it('stellt beim Rückwechsel zu Inland Sätze und unveränderte Preise exakt wieder her', () => {
+    const start = [
+      { description: 'a', quantity: 1, unit_price: 9.99, ust_rate: 0.19 },
+      { description: 'b', quantity: 2, unit_price: 10.7, ust_rate: 0.07 },
+    ]
+    const { positions: igl, gemerkt } = aufNullSatz(start, 'brutto')
+    expect(igl.map(p => [p.ust_rate, p.unit_price])).toEqual([[0, 8.395], [0, 10]])
+    expect(zurueckZuInland(igl, 'brutto', gemerkt)).toEqual(start)
+  })
+
+  it('rechnet geänderte Preise beim Rückwechsel um und nimmt ohne Gedächtnis 19 %', () => {
+    const igl = [{ description: 'a', quantity: 1, unit_price: 100, ust_rate: 0 }]
+    expect(zurueckZuInland(igl, 'brutto', null)).toEqual([{ ...igl[0], ust_rate: 0.19, unit_price: 119 }])
+    expect(zurueckZuInland(igl, 'netto', [{ ust_rate: 0.07, unit_price: 5, umgerechnet: 5 }]))
+      .toEqual([{ ...igl[0], ust_rate: 0.07, unit_price: 100 }])
+    const inland = [{ description: 'a', quantity: 1, unit_price: 1, ust_rate: 0.07 }]
+    expect(zurueckZuInland(inland, 'brutto', null)).toBe(inland)
+    expect(INLAND_SAETZE).toEqual([0.07, 0.19])
   })
 })
