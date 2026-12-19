@@ -290,3 +290,6 @@ Der echte Lauf hält zusätzlich eine Dateisperre im Instanzordner, die der Gene
 erbt: Auch nach einem Neustart der API startet kein zweiter echter Lauf, solange er läuft.
 Der echte Lauf schreibt seine Ausgabe in `steuerpaket-echtlauf.log` im Instanzordner statt in
 eine Pipe; endet die API, läuft er zu Ende, statt mitten in der Drive-Ablage abzubrechen.
+Solange diese Sperre belegt ist, antworten Probelauf und UStVA-Paritätsabgleich mit 409.
+Bekannte Grenze: Der echte Lauf trägt keinen Drive-Verweis in den Paketverlauf ein; der
+Knopf „Drive“ der Karte bleibt deshalb ohne früheren Verweis inaktiv.

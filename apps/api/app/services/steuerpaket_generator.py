@@ -214,6 +214,7 @@ async def _probelauf(zeitraum: str) -> dict:
     _einrichtung_prüfen()
     async with ustva_paritaet._LAUF_LOCK:
         _einrichtung_prüfen()
+        ustva_paritaet.echtlauf_nicht_aktiv()
         with tempfile.TemporaryDirectory(prefix='steuerpaket-probelauf-') as temp:
             ziel = Path(temp) / zeitraum
             if ziel.resolve().is_relative_to(settings.datev_data_root.resolve()):
@@ -221,24 +222,8 @@ async def _probelauf(zeitraum: str) -> dict:
             return await _generator(zeitraum, ziel)
 
 
-def _sperrdatei() -> Path:
-    return settings.data_dir / settings.app_env / 'steuerpaket-echtlauf.lock'
-
-
-def _sperre_belegt() -> bool:
-    """Prozessübergreifend: hält ein (auch verwaister) Generator die Echtlauf-Sperre?"""
-    pfad = _sperrdatei()
-    if not pfad.exists():
-        return False
-    try:
-        with open(pfad, 'a') as datei:
-            fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(datei, fcntl.LOCK_UN)
-        return False
-    except BlockingIOError:
-        return True
-    except OSError:
-        return True
+_sperrdatei = ustva_paritaet.echtlauf_sperrdatei
+_sperre_belegt = ustva_paritaet.echtlauf_sperre_belegt
 
 
 async def _echtlauf_ausführen(zeitraum: str, bestaetigung: str) -> dict:

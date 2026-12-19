@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import json
 import logging
 import os
@@ -28,6 +29,31 @@ class ParitaetFehler(Exception):
         self.status_code = status_code
         self.detail = detail
         super().__init__(detail)
+
+
+def echtlauf_sperrdatei() -> Path:
+    return settings.data_dir / settings.app_env / 'steuerpaket-echtlauf.lock'
+
+
+def echtlauf_sperre_belegt() -> bool:
+    """Prozessübergreifend: hält ein echter Generatorlauf (auch einer, der einen Neustart
+    der API überlebt hat) die Dateisperre?"""
+    pfad = echtlauf_sperrdatei()
+    if not pfad.exists():
+        return False
+    try:
+        with open(pfad, 'a') as datei:
+            fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(datei, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return True
+
+
+def echtlauf_nicht_aktiv() -> None:
+    # Kein zweiter Generator gegen denselben Datenbestand, solange ein echter Lauf läuft.
+    if echtlauf_sperre_belegt():
+        raise ParitaetFehler(409, 'Ein echter Steuerpaket-Lauf läuft gerade')
 
 
 def generator_eingerichtet() -> bool:
@@ -150,6 +176,7 @@ async def abgleichen(monat: str) -> dict:
     async with _LAUF_LOCK:
         if not generator_eingerichtet():
             raise ParitaetFehler(503, 'Steuerpaket-Generator nicht eingerichtet')
+        echtlauf_nicht_aktiv()
         quelle, sollwerte = _soll_lesen(monat)
         with tempfile.TemporaryDirectory(prefix='ustva-paritaet-') as temp:
             ziel = Path(temp) / monat

@@ -332,3 +332,16 @@ async def test_herunterfahren_lässt_echtlauf_mit_sperre_weiterlaufen(umgebung, 
     assert not steuerpaket_generator._sperre_belegt()
     protokoll = steuerpaket_generator._sperrdatei().with_name('steuerpaket-echtlauf.log')
     assert 'Prüfung abgeschlossen' in protokoll.read_text(encoding='utf-8')
+
+
+async def test_verwaiste_dateisperre_sperrt_probelauf_und_abgleich(umgebung):
+    import fcntl
+    klient, generator = umgebung
+    pfad = steuerpaket_generator._sperrdatei()
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    with open(pfad, 'w') as fremd:
+        fcntl.flock(fremd, fcntl.LOCK_EX)
+        assert (await starten(klient)).status_code == 409
+        assert (await klient.get('/api/ustva-paritaet/2026-07')).status_code == 409
+        assert not (generator / 'aufruf.json').exists()
+    assert (await starten(klient)).status_code == 200
