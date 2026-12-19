@@ -306,3 +306,29 @@ async def test_generator_erbt_dateisperre(umgebung, monkeypatch):
     assert (await lauf).status_code == 200
     assert (await probe).status_code == 200
     assert not steuerpaket_generator._sperre_belegt()
+
+
+async def test_herunterfahren_lässt_echtlauf_mit_sperre_weiterlaufen(umgebung, monkeypatch):
+    # Beendet die API (die Aufgabe selbst wird abgebrochen), läuft der Generator zu Ende und
+    # hält die Sperre; er schreibt in eine Datei, keine geschlossene Pipe bricht ihn ab.
+    klient, generator = umgebung
+    monkeypatch.setattr(settings, 'steuerpaket_echtlauf_erlaubt', True)
+    fake_schreiben(generator, pause=1)
+    anfrage = asyncio.create_task(steuerpaket_generator.echtlauf(ZEITRAUM, ZEITRAUM))
+    for _ in range(100):
+        if (generator / 'aufruf.json').exists():
+            break
+        await asyncio.sleep(0.02)
+    pid = json.loads((generator / 'aufruf.json').read_text())['pid']
+    steuerpaket_generator._ECHTLAUF.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await anfrage
+    os.kill(pid, 0)                      # Generator lebt weiter
+    assert steuerpaket_generator._sperre_belegt()
+    for _ in range(150):
+        if not steuerpaket_generator._sperre_belegt():
+            break
+        await asyncio.sleep(0.02)
+    assert not steuerpaket_generator._sperre_belegt()
+    protokoll = steuerpaket_generator._sperrdatei().with_name('steuerpaket-echtlauf.log')
+    assert 'Prüfung abgeschlossen' in protokoll.read_text(encoding='utf-8')

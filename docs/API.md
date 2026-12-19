@@ -288,3 +288,5 @@ Läufe und UStVA-Paritätsabgleiche teilen eine Sperre. Die Zeitgrenze beträgt
 auch bei Request-Abbruch die Prozessgruppe beendet, der echte Lauf läuft zu Ende.
 Der echte Lauf hält zusätzlich eine Dateisperre im Instanzordner, die der Generator
 erbt: Auch nach einem Neustart der API startet kein zweiter echter Lauf, solange er läuft.
+Der echte Lauf schreibt seine Ausgabe in `steuerpaket-echtlauf.log` im Instanzordner statt in
+eine Pipe; endet die API, läuft er zu Ende, statt mitten in der Drive-Ablage abzubrechen.

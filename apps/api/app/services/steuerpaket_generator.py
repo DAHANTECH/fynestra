@@ -129,12 +129,49 @@ def _kennzahlen(maschinenzeilen: list[str], zeitraum: str) -> dict[str, str | No
         return None
 
 
-async def _generator(zeitraum: str, ziel: Path | None, *, zeitgrenze: float | None = None,
-                     pass_fds: tuple[int, ...] = ()) -> dict:
+def _ergebnis(zeitraum: str, art: str, code: int, maschinenzeilen: list[str],
+              ausgabe: list[str], start: float) -> dict:
+    return {'zeitraum': zeitraum, 'art': art, 'exit_code': code,
+            'ergebnis': 'ok' if code == 0 else
+            'gate_rot' if code == ustva_paritaet.GATE_ROT else 'fehler',
+            'kennzahlen': _kennzahlen(maschinenzeilen, zeitraum),
+            'ausgabe': ausgabe, 'dauer_s': time.monotonic() - start}
+
+
+async def _generator_echt(zeitraum: str, sperre_fd: int, protokoll: Path) -> dict:
+    """Echter Lauf: Ausgabe in eine Datei statt in eine Pipe. Endet die API (Neustart,
+    Herunterfahren, Abbruch), läuft der Generator mit geerbter Sperre zu Ende, statt an
+    einer geschlossenen Pipe oder einem Kill mitten in der Drive-Ablage abzubrechen."""
     ordner = settings.steuerpaket_generator_dir.resolve()
-    argumente = ['--zeitraum', zeitraum]
-    if ziel is not None:
-        argumente += ['--paket-ziel', str(ziel)]
+    start = time.monotonic()
+    try:
+        with open(protokoll, 'wb') as ausgabe:
+            prozess = await asyncio.create_subprocess_exec(
+                str(ordner / 'venv/bin/python3'), 'scripts/steuerpaket_de.py', '--zeitraum', zeitraum,
+                cwd=ordner, env={**os.environ, 'DATEV_DATA_ROOT': str(settings.datev_data_root)},
+                stdout=ausgabe, stderr=asyncio.subprocess.STDOUT, stdin=asyncio.subprocess.DEVNULL,
+                start_new_session=True, pass_fds=(sperre_fd,),
+            )
+    except OSError:
+        raise GeneratorFehler(502, 'Generator konnte nicht gestartet werden') from None
+    try:
+        await asyncio.wait_for(prozess.wait(), timeout=ZEITGRENZE_ECHTLAUF)
+    except asyncio.TimeoutError:
+        try:
+            os.killpg(prozess.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        await prozess.wait()
+        raise GeneratorFehler(504, 'Zeitgrenze des Generators überschritten') from None
+    zeilen = protokoll.read_text(encoding='utf-8', errors='replace').splitlines()
+    maschinenzeilen = [z[len(_PREFIX):] for z in zeilen if z.startswith(_PREFIX)][:2]
+    return _ergebnis(zeitraum, 'echtlauf', prozess.returncode, maschinenzeilen,
+                     [z[:500] for z in zeilen[-60:]], start)
+
+
+async def _generator(zeitraum: str, ziel: Path) -> dict:
+    ordner = settings.steuerpaket_generator_dir.resolve()
+    argumente = ['--zeitraum', zeitraum, '--paket-ziel', str(ziel)]
     ende: deque[str] = deque(maxlen=60)
     maschinenzeilen: list[str] = []
     start = time.monotonic()
@@ -143,7 +180,7 @@ async def _generator(zeitraum: str, ziel: Path | None, *, zeitgrenze: float | No
             str(ordner / 'venv/bin/python3'), 'scripts/steuerpaket_de.py', *argumente,
             cwd=ordner, env={**os.environ, 'DATEV_DATA_ROOT': str(settings.datev_data_root)},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            limit=4 * 1024 * 1024, start_new_session=True, pass_fds=pass_fds,
+            limit=4 * 1024 * 1024, start_new_session=True,
         )
     except OSError:
         raise GeneratorFehler(502, 'Generator konnte nicht gestartet werden') from None
@@ -158,17 +195,12 @@ async def _generator(zeitraum: str, ziel: Path | None, *, zeitgrenze: float | No
 
     try:
         try:
-            await asyncio.wait_for(lesen(), timeout=zeitgrenze or ustva_paritaet.ZEITGRENZE)
+            await asyncio.wait_for(lesen(), timeout=ustva_paritaet.ZEITGRENZE)
         except asyncio.TimeoutError:
             raise GeneratorFehler(504, 'Zeitgrenze des Generators überschritten') from None
         except ValueError:
             raise GeneratorFehler(502, 'Generatorausgabe unlesbar') from None
-        code = prozess.returncode
-        return {'zeitraum': zeitraum, 'art': 'probelauf' if ziel is not None else 'echtlauf',
-                'exit_code': code, 'ergebnis': 'ok' if code == 0 else
-                'gate_rot' if code == ustva_paritaet.GATE_ROT else 'fehler',
-                'kennzahlen': _kennzahlen(maschinenzeilen, zeitraum),
-                'ausgabe': list(ende), 'dauer_s': time.monotonic() - start}
+        return _ergebnis(zeitraum, 'probelauf', prozess.returncode, maschinenzeilen, list(ende), start)
     finally:
         try:
             os.killpg(prozess.pid, signal.SIGKILL)
@@ -222,7 +254,7 @@ async def _echtlauf_ausführen(zeitraum: str, bestaetigung: str) -> dict:
                 raise GeneratorFehler(409, 'Ein echter Steuerpaket-Lauf läuft bereits') from None
             # Der Generator erbt die Sperre: stirbt die API (Neustart, Absturz), hält er sie
             # weiter, und kein zweiter echter Lauf startet parallel.
-            return await _generator(zeitraum, None, zeitgrenze=ZEITGRENZE_ECHTLAUF, pass_fds=(fd,))
+            return await _generator_echt(zeitraum, fd, pfad.with_name('steuerpaket-echtlauf.log'))
         finally:
             os.close(fd)
 
