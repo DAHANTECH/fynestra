@@ -87,5 +87,8 @@ apps/web/public/tools/finanz-cockpit/*.html
 # Synthetische Steuerpaket-Fixtures (erzeugt von erzeuge_fixtures.py)
 !apps/api/tests/steuerpaket/fixtures/*.csv
 
+# Freie PLZ-Schwerpunkte (GeoNames, CC BY 4.0, siehe LIZENZ.md daneben); keine Personendaten
+!apps/api/app/geodaten/plz_schwerpunkte.csv
+
 /data.vor-wiederherstellung-*/
 /.wiederherstellung-*/

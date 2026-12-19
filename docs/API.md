@@ -98,6 +98,20 @@ Muster GmbH;info@example.com;Musterweg 1;10115;Berlin;DE
 `POST /api/customers/import-csv` (Feld `file`, UTF-8). Gleiche E-Mail aktualisiert einen
 vorhandenen Kunden; ohne E-Mail entsteht bei jedem Import ein neuer Eintrag.
 
+### Werbeeinwilligung und Empfängerliste
+
+```csv
+email;status;quelle;datum
+info@example.com;einwilligung;Anmeldeformular mit Bestätigung;2026-03-01
+```
+
+`POST /api/kundenansicht/nachweise/import-csv` (Feld `file`, UTF-8). `status` ist
+`einwilligung` oder `widerspruch`; ohne Quelle und Datum wird eine Zeile abgelehnt. Je Adresse
+gilt der neueste Nachweis, am selben Tag der Widerspruch. FYNESTRA nimmt keine Einwilligung an:
+`GET /api/kundenansicht/brevo-export.csv` enthält nur Adressen mit Einwilligung (die
+Bestandskundenausnahme nach § 7 Abs. 3 UWG ist aus Kundendaten nicht belegbar). Der Export wird
+nur lokal heruntergeladen, nicht zu Brevo hochgeladen.
+
 ## Fixkosten
 
 ```csv
@@ -127,6 +141,7 @@ Erst `.../vorschau` (schreibt nichts), dann derselbe Pfad ohne `/vorschau`. Tank
 | Kennzahlen eines Jahres | `GET /api/finance-cockpit/summary?year=2026` |
 | Rechnungen | `GET /api/invoices?year=2026` |
 | Kunden | `GET /api/customers` |
+| Kundenansicht (Land, B2B, PLZ-Umkreis, Produkt, Empfänger) | `GET /api/kundenansicht?land=DE&produkt=...&zentrum_plz=10115&radius_km=50` |
 
 Eine Schnittstelle für KI-Agenten über MCP gibt es noch nicht; ein Agent kann die REST-API
 direkt nutzen und sich die Endpunkte aus `openapi.json` holen.
