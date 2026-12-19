@@ -72,9 +72,9 @@ const ERLAUBTE_REINE_IMPORTE: {
   {
     quelle: 'steuerpaket',
     ziel: 'uva',
-    // kennzahlAnzeige formatiert nur einen übergebenen Dezimaltext.
+    // Reine Funktionen und Konstanten: Formatierung und Sperrentscheidung auf übergebenen Daten.
     datei: 'uva/paritaet.ts',
-    symbole: ['kennzahlAnzeige'],
+    symbole: ['kennzahlAnzeige', 'eigenerRechnerGesperrt', 'GENERATOR_SPERRE'],
   },
 ]
 

@@ -39,7 +39,8 @@ import {
 } from '@/lib/api/documents'
 import { useSteuerpaketGeneratorStatus, useSteuerpaketGeneratorLauf } from '@/lib/api/steuerpaketGenerator'
 import { generatorZeitraum, bestätigungPasst, generatorErgebnistext, generatorStatusfarbe } from './generatorLauf'
-import { kennzahlAnzeige } from '@/pages/uva/paritaet'
+import { kennzahlAnzeige, eigenerRechnerGesperrt, GENERATOR_SPERRE } from '@/pages/uva/paritaet'
+import { useGeneratorStatusQuery } from '@/lib/api/ustvaParitaet'
 import { ProtokollUpload } from '@/components/tax/ProtokollUpload'
 
 // API-Quellen mit echtem Sync-Endpunkt (POST /documents/sources/{source}/sync).
@@ -1514,6 +1515,8 @@ function UvaPanel({
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [einreichDatum, setEinreichDatum] = useState(today)
+  // Wie auf der UStVA-Seite: Werte des eigenen Rechners nicht weitergeben, sobald der Generator maßgeblich ist.
+  const rechnerGesperrt = eigenerRechnerGesperrt(useGeneratorStatusQuery())
   useEffect(() => { setEinreichDatum(today) }, [selectedZeitraum]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const parsedPeriod = parseZeitraum(selectedZeitraum)
@@ -1782,8 +1785,14 @@ function UvaPanel({
                 </span>
               </Link>
 
+              {rechnerGesperrt && (
+                <p role="note" style={{ margin: 0, fontSize: 12, color: 'var(--color-danger)' }}>
+                  {GENERATOR_SPERRE} Kopieren und Drucken sind gesperrt.
+                </p>
+              )}
+
               {/* Werte kopieren */}
-              {kz81 != null && (
+              {kz81 != null && !rechnerGesperrt && (
                 <button
                   onClick={() => {
                     const text = isFinal
@@ -1810,7 +1819,9 @@ function UvaPanel({
                 {['Vorschau', 'Drucken'].map(label => (
                   <button
                     key={label}
-                    onClick={() => label === 'Drucken' && window.print()}
+                    disabled={rechnerGesperrt}
+                    title={rechnerGesperrt ? GENERATOR_SPERRE : undefined}
+                    onClick={() => !rechnerGesperrt && label === 'Drucken' && window.print()}
                     style={{
                       flex: 1, border: '1px solid var(--color-border)', background: 'var(--color-surface)',
                       padding: '7px 11px', borderRadius: 7, fontSize: 12.5, fontWeight: 550,
@@ -2155,7 +2166,7 @@ function GeneratorAktionen({ periodKind, periodYear, periodIndex }: {
             {generatorErgebnistext(antwort)}
           </span>
           {antwort.kennzahlen && <dl>
-            {Object.entries(antwort.kennzahlen).map(([kz, wert]) => (
+            {Object.entries(antwort.kennzahlen).sort(([a], [b]) => Number(a) - Number(b)).map(([kz, wert]) => (
               <div key={kz} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <dt>Kz {kz}</dt><dd style={{ margin: 0 }}>{wert === null ? 'fehlt' : kennzahlAnzeige(wert)}</dd>
               </div>
@@ -2396,6 +2407,8 @@ function DeCard({
         >
           <FolderOpen size={13} />Drive
         </button>
+        {/* Das DE-Paket baut nur noch der Generator; das ZIP käme aus dem eigenen Rechner. */}
+        {packageType !== 'de_paket' && (
         <button
           disabled={bundleLoading}
           onClick={handleDownload}
@@ -2404,6 +2417,7 @@ function DeCard({
         >
           <Download size={13} />{bundleLoading ? 'ZIP…' : 'ZIP'}
         </button>
+        )}
         {(!run || run.status === 'prepared') && (
           <button
             disabled={upsertLoading}
