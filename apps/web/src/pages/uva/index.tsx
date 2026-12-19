@@ -1,3 +1,6 @@
+import { useGeneratorStatusQuery } from '@/lib/api/ustvaParitaet'
+import { eigenerRechnerGesperrt, GENERATOR_SPERRE, istMonatszeitraum } from './paritaet'
+import { ParitaetAbgleich } from './ParitaetAbgleich'
 import { uvaProfileError } from './uvaExport'
 import { useCompanyProfileQuery } from '@/lib/api/companyProfile'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -80,8 +83,10 @@ function HeaderButton({
 
 function ExportMenu({
   items,
+  title,
   disabled = false,
 }: {
+  title?: string
   items: { label: string; icon: ReactNode; onClick: () => void }[]
   disabled?: boolean
 }) {
@@ -112,13 +117,13 @@ function ExportMenu({
         }}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="UVA-Sicht als PDF, CSV oder Excel exportieren"
+        title={title ?? "UVA-Sicht als PDF, CSV oder Excel exportieren"}
       >
         <Download size={16} />
         Export
         <ChevronDown size={15} />
       </button>
-      {open && (
+      {open && !disabled && (
         <div
           role="menu"
           className="absolute right-0 mt-1 z-30 min-w-[180px] rounded-[var(--radius-sm)] overflow-hidden"
@@ -159,6 +164,10 @@ export default function UvaPage() {
   const [showEmptyLines, setShowEmptyLines] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
 
+  const generatorStatus = useGeneratorStatusQuery()
+  const generatorSperre = eigenerRechnerGesperrt(generatorStatus)
+  const generatorSperreRef = useRef(generatorSperre)
+  generatorSperreRef.current = generatorSperre
   const companyQuery = useCompanyProfileQuery()
   const company = companyQuery.data?.profile
   const profileError = companyQuery.isError
@@ -247,7 +256,7 @@ export default function UvaPage() {
   }
 
   function downloadCsv() {
-    if (!selection || profileError) return
+    if (!selection || profileError || generatorSperreRef.current) return
     const csvField = (value: string | number | null | undefined) => {
       const text = value == null ? '' : String(value)
       return `"${text.replace(/"/g, '""')}"`
@@ -282,13 +291,13 @@ export default function UvaPage() {
   }
 
   function downloadExcel() {
-    if (!selection || profileError) return
+    if (!selection || profileError || generatorSperreRef.current) return
     const xml = buildUvaExcelXml(selection, visibleLines)
     triggerDownload(new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' }), uvaExcelFilename(selection))
   }
 
   function printPdf() {
-    if (!selection || profileError) return
+    if (!selection || profileError || generatorSperreRef.current) return
     const html = buildPrintHtml({
       title: `Umsatzsteuer-Voranmeldung - ${selection.label}`,
       subtitle: selection.truthSourceLabel,
@@ -316,16 +325,16 @@ export default function UvaPage() {
   }
 
   async function downloadElsterXml() {
-    if (!selection || profileError) return
+    if (!selection || profileError || generatorSperreRef.current) return
     // Beim Klick Sperre UND Zahlen frisch vom Server holen und die Datei aus genau diesen Antworten
     // bauen: weder eine gecachte Freigabe noch gecachte Kennzahlen gehen in die Datei. Ein
     // abgebrochener Refetch liefert den alten Cache ohne Fehler zurück - gezählt wird deshalb nur
     // eine Antwort, die nach dem Klick abgeschlossen wurde.
     const seit = Date.now()
-    const [sperrAntwort, vorschauAntwort, profilAntwort] = await Promise.all([
-      sperrQuery.refetch(), previewQuery.refetch(), companyQuery.refetch(),
+    const [sperrAntwort, vorschauAntwort, profilAntwort, generatorAntwort] = await Promise.all([
+      sperrQuery.refetch(), previewQuery.refetch(), companyQuery.refetch(), generatorStatus.refetch(),
     ])
-    if (!seiteAktiv.current) return
+    if (!seiteAktiv.current || eigenerRechnerGesperrt(generatorAntwort)) return
     const sperrDaten = frischeAntwort(sperrAntwort, seit)
     const vorschau = frischeAntwort(vorschauAntwort, seit)
     const profilDaten = frischeAntwort(profilAntwort, seit)
@@ -391,11 +400,12 @@ export default function UvaPage() {
             icon={<FileText size={16} />}
             label="ELSTER XML"
             onClick={downloadElsterXml}
-            title={profileError ?? (elsterXmlPeriod?.ok ? elsterXmlPeriod.note : (elsterXmlPeriod?.reason ?? 'Keine Daten'))}
-            disabled={!selection || !!profileError || !elsterXmlPeriod?.ok}
+            title={generatorSperre ? GENERATOR_SPERRE : profileError ?? (elsterXmlPeriod?.ok ? elsterXmlPeriod.note : (elsterXmlPeriod?.reason ?? 'Keine Daten'))}
+            disabled={generatorSperre || !selection || !!profileError || !elsterXmlPeriod?.ok}
           />
           <ExportMenu
-            disabled={!selection || !!profileError}
+            title={generatorSperre ? GENERATOR_SPERRE : undefined}
+            disabled={generatorSperre || !selection || !!profileError}
             items={[
               { label: 'PDF (drucken)', icon: <Printer size={16} />, onClick: printPdf },
               { label: 'CSV', icon: <Download size={16} />, onClick: downloadCsv },
@@ -406,6 +416,14 @@ export default function UvaPage() {
       }
     >
       <div className="flex flex-col gap-5 pb-24">
+        {generatorSperre && (
+          <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--color-danger)' }}>
+            {GENERATOR_SPERRE} ELSTER-XML, Excel, CSV und Drucken sind gesperrt.
+          </p>
+        )}
+        {generatorStatus.data?.generator_eingerichtet === true && istMonatszeitraum(selectedPeriod) && (
+          <ParitaetAbgleich monat={selectedPeriod} />
+        )}
         {profileError && <p role="status" className="text-sm">{profileError}</p>}
         {years.length > 1 && (
           <div className="flex items-center gap-2">
