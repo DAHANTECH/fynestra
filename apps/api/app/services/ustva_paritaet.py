@@ -22,6 +22,7 @@ GATE_ROT = 2
 _LAUF_LOCK = asyncio.Lock()
 _LOG = logging.getLogger(__name__)
 _PREFIX = '__UVA_GENERATOR__:'
+_STEUERFAELLE_PREFIX = '__STEUERFAELLE__:'
 
 
 class ParitaetFehler(Exception):
@@ -103,10 +104,59 @@ def _soll_lesen(monat: str) -> tuple[dict | None, dict[str, Decimal | None]]:
         raise ParitaetFehler(502, 'Fristenquelle fehlt oder ist unlesbar') from None
 
 
-async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None], int]:
+def _steuerfaelle(zeilen: list[str], monat: str) -> tuple[list[dict] | None, str | None]:
+    if not zeilen:
+        return None, 'Generator liefert keine Steuerfälle'
+    try:
+        if len(zeilen) != 1:
+            raise ValueError('Mehrdeutige Steuerfälle')
+        daten = json.loads(zeilen[0], parse_float=Decimal, parse_int=Decimal)
+        if not isinstance(daten, dict) or set(daten) != {'monat', 'faelle'}:
+            raise ValueError('Ungültiges Objekt')
+        if daten['monat'] != monat or not isinstance(daten['faelle'], list):
+            raise ValueError('Ungültiger Monat oder Fälle')
+        ergebnis = []
+        pflicht = {'bestellung', 'monat', 'kz', 'netto', 'ust', 'brutto', 'land',
+                   'zahltag', 'quelle', 'teilsendung', 'nachweis'}
+        for fall in daten['faelle']:
+            if not isinstance(fall, dict) or not pflicht <= fall.keys() or fall.keys() - pflicht - {'zahltag_korrigiert'}:
+                raise ValueError('Ungültiger Fall')
+            if not isinstance(fall['bestellung'], str) or fall['monat'] != monat:
+                raise ValueError('Ungültige Bestellung oder Monat')
+            if fall['kz'] not in ('81', '86', '41', '43', 'AT', 'OSS', 'unklar', 'ohne_satz', 'unbekannt'):
+                raise ValueError('Ungültige Kennzahl')
+            if fall['quelle'] not in ('automatik', 'pruefstand'):
+                raise ValueError('Ungültige Quelle')
+            for feld in ('land', 'zahltag', 'nachweis'):
+                if fall[feld] is not None and not isinstance(fall[feld], str):
+                    raise ValueError('Ungültiger Text')
+            if not isinstance(fall['teilsendung'], bool):
+                raise ValueError('Ungültige Teilsendung')
+            if 'zahltag_korrigiert' in fall:
+                if not isinstance(fall['zahltag_korrigiert'], bool):
+                    raise ValueError('Ungültige Zahltagkorrektur')
+            elif fall['quelle'] != 'pruefstand':
+                raise ValueError('Fehlende Zahltagkorrektur')
+            ausgabe = dict(fall)
+            for feld in ('netto', 'ust', 'brutto'):
+                wert = fall[feld]
+                if wert is not None:
+                    # Größe begrenzen: ein riesiger Exponent würde beim Formatieren Speicher sprengen.
+                    if (not isinstance(wert, Decimal) or not wert.is_finite()
+                            or wert.adjusted() > 15 or wert.as_tuple().exponent < -10):
+                        raise ValueError('Ungültiger Betrag')
+                    ausgabe[feld] = format(wert, 'f')
+            ergebnis.append(ausgabe)
+        return ergebnis, None
+    except (ValueError, InvalidOperation, RecursionError):
+        return None, 'Steuerfälle unlesbar'
+
+
+async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None], int, list[dict] | None, str | None]:
     ordner = settings.steuerpaket_generator_dir.resolve()
     ende: deque[str] = deque(maxlen=20)
     maschinenzeilen: list[str] = []
+    steuerfallzeilen: list[str] = []
     try:
         prozess = await asyncio.create_subprocess_exec(
             str(ordner / 'venv/bin/python3'), 'scripts/steuerpaket_de.py',
@@ -127,6 +177,8 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
                 # Zwei Zeilen genügen, um eine mehrdeutige Ausgabe abzuweisen.
                 if len(maschinenzeilen) < 2:
                     maschinenzeilen.append(zeile[len(_PREFIX):])
+            if zeile.startswith(_STEUERFAELLE_PREFIX) and len(steuerfallzeilen) < 2:
+                steuerfallzeilen.append(zeile[len(_STEUERFAELLE_PREFIX):])
         await prozess.wait()
 
     try:
@@ -147,7 +199,7 @@ async def _generator(monat: str, ziel: Path) -> tuple[dict[str, Decimal | None],
             daten = json.loads(maschinenzeilen[0], parse_float=Decimal, parse_int=Decimal)
             if not isinstance(daten, dict) or daten.get('monat') != monat:
                 raise ValueError('Falscher Monat')
-            return _kennzahlen(daten.get('kennzahlen')), prozess.returncode
+            return _kennzahlen(daten.get('kennzahlen')), prozess.returncode, *_steuerfaelle(steuerfallzeilen, monat)
         except (ValueError, InvalidOperation):
             raise ParitaetFehler(502, 'Generatormaschinenzeile fehlt oder ist ungültig') from None
     finally:
@@ -182,7 +234,7 @@ async def abgleichen(monat: str) -> dict:
             ziel = Path(temp) / monat
             if ziel.resolve().is_relative_to(settings.datev_data_root.resolve()):
                 raise ParitaetFehler(503, 'Kein unabhängiger temporärer Paketordner verfügbar')
-            istwerte, exit_code = await _generator(monat, ziel)
+            istwerte, exit_code, steuerfaelle, steuerfaelle_hinweis = await _generator(monat, ziel)
         zeilen = []
         for kz in sorted(sollwerte.keys() | istwerte.keys(), key=int):
             soll = sollwerte.get(kz, Decimal(0)) if quelle is not None else None
@@ -204,4 +256,5 @@ async def abgleichen(monat: str) -> dict:
             'abweichend' if any(z['status'] in ('abweichend', 'fehlt_im_generator')
                                for z in zeilen) else 'gleich')
         return {'monat': monat, 'ergebnis': ergebnis, 'soll_quelle': quelle, 'kennzahlen': zeilen,
-                'paket_gate_rot': exit_code == GATE_ROT}
+                'paket_gate_rot': exit_code == GATE_ROT, 'steuerfaelle': steuerfaelle,
+                'steuerfaelle_hinweis': steuerfaelle_hinweis}

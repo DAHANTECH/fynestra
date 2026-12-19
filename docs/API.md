@@ -242,6 +242,20 @@ Daten bleiben unter `.vor-wiederherstellung-*` im Datenordner. Einzelheiten und 
   Fehler: 422 ungültiger Monat, 503 nicht eingerichtet, 502 Generator-/Quellfehler,
   504 Zeitgrenze (900 Sekunden). Generatorausgaben erscheinen nie in Fehlerantworten.
 
+Zusätzlich wird die optionale Generatorzeile `__STEUERFAELLE__:` für denselben Monat
+angezeigt, ohne eigene Steuerberechnung. `steuerfaelle` enthält eine Liste mit
+`bestellung`, `monat`, `kz`, `netto`, `ust`, `brutto`, `land`, `zahltag`,
+`zahltag_korrigiert`, `quelle`, `teilsendung` und `nachweis`. Beträge sind exakte
+Dezimaltexte oder null; `land`, `zahltag` und `nachweis` sind Texte oder null.
+`zahltag_korrigiert` und `teilsendung` sind boolesch; bei `quelle: "pruefstand"`
+darf `zahltag_korrigiert` fehlen. Die andere Quelle ist `"automatik"`.
+Erlaubte Kennzahlarten: `81`, `86`, `41`, `43`, `AT`, `OSS`, `unklar`, `ohne_satz`,
+`unbekannt`. Eine gültige leere Liste bleibt `[]`.
+`steuerfaelle_hinweis` ist bei gültigen Fällen null. Fehlt die Zusatzzeile,
+lautet der Hinweis `Generator liefert keine Steuerfälle`; bei ungültiger oder
+doppelter Zeile `Steuerfälle unlesbar`. In beiden Fällen ist `steuerfaelle` null;
+Ergebnis, Kennzahlen und HTTP-Status des Abgleichs bleiben davon unberührt.
+
 ## Externer Steuerpaket-Generator
 
 Diese Endpunkte gehören ausschließlich zum Modul `steuerpaket`. Bei abgeschaltetem
