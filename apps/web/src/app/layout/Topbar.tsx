@@ -3,7 +3,8 @@ import { AppearancePod } from './AppearancePod'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MODULES } from '@/app/modules/registry'
 import { useCompanyProfileQuery } from '@/lib/api/companyProfile'
-import { ReceiptText, Users } from 'lucide-react'
+import { isDemo } from '@/lib/api/client'
+import { MapPin, ReceiptText, Users } from 'lucide-react'
 
 const YEARS = [2023, 2024, 2025, 2026, 2027]
 
@@ -21,7 +22,9 @@ export function Topbar() {
   const location = useLocation()
   const navigate = useNavigate()
   const params = new URLSearchParams(location.search)
-  const revenueTab = params.get('tab') === 'rechnungen' ? 'rechnungen' : 'kunden'
+  const tabParam = params.get('tab')
+  // Die statische Demo hat keine Aufzeichnung der Kundenansicht: Reiter dort nicht anbieten.
+  const revenueTab = tabParam === 'rechnungen' || (tabParam === 'kundenansicht' && !isDemo) ? tabParam : 'kunden'
   const route = location.pathname.replace(/^\/+/, '') || 'dashboard'
   const currentModule = MODULES.find(module => module.route === route)
   const isRevenue = currentModule?.id === 'revenue'
@@ -29,7 +32,7 @@ export function Topbar() {
   const ownerName = resolveOwnerName(companyProfile.data?.profile)
   const welcomeLabel = ownerName ? `Willkommen, ${ownerName}` : 'Willkommen'
 
-  function setRevenueTab(tab: 'kunden' | 'rechnungen') {
+  function setRevenueTab(tab: 'kunden' | 'rechnungen' | 'kundenansicht') {
     const next = new URLSearchParams(location.search)
     if (tab === 'kunden') next.delete('tab')
     else next.set('tab', tab)
@@ -64,7 +67,8 @@ export function Topbar() {
             {[
               { id: 'kunden' as const, title: 'Kunden', subtitle: 'Kundenstamm', Icon: Users },
               { id: 'rechnungen' as const, title: 'Rechnungen', subtitle: 'Ausgangsrechnungen', Icon: ReceiptText },
-            ].map(item => {
+              { id: 'kundenansicht' as const, title: 'Karte & Empfänger', subtitle: 'Umkreis, Produkt, Brevo', Icon: MapPin },
+            ].filter(item => !(isDemo && item.id === 'kundenansicht')).map(item => {
               const active = revenueTab === item.id
               const Icon = item.Icon
               return (
@@ -89,7 +93,7 @@ export function Topbar() {
                     color: active ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
                     cursor: 'pointer',
                     textAlign: 'left',
-                    minWidth: item.id === 'rechnungen' ? 190 : 142,
+                    minWidth: item.id === 'kunden' ? 142 : 190,
                   }}
                 >
                   <Icon size={16} style={{ color: active ? 'var(--color-cta-fg)' : 'var(--color-text-muted)' }} />

@@ -16,6 +16,8 @@ import {
 import { useDismissableLayer } from '@/lib/useDismissableLayer'
 import { useAppStore } from '@/app/store/appStore'
 import { InvoiceList } from './InvoiceList'
+import Kundenansicht from './Kundenansicht'
+import { isDemo } from '@/lib/api/client'
 import { customerExportRows, downloadCustomersCsv, downloadCustomersExcel, shortProducts, TESTIMONIAL_LABELS } from './customerExport'
 import { customerHasShaPurchase, getCustomerShaState } from './customerSha'
 import {
@@ -64,7 +66,7 @@ import {
   type PurchaseHistoryFilter,
 } from './customerSource'
 
-type MainTab = 'kunden' | 'rechnungen'
+type MainTab = 'kunden' | 'rechnungen' | 'kundenansicht'
 type SortKey = 'name' | 'first_order_date' | 'last_order_date' | 'plz' | 'ort' | 'order_count' | 'revenue_brutto' | 'sha_version' | 'testimonial_status'
 type SortDirection = 'asc' | 'desc'
 type MatchMode = 'all' | 'any'
@@ -3379,7 +3381,8 @@ function KundenstammTab() {
 
 export default function RevenuePage() {
   const [searchParams] = useSearchParams()
-  const tab: MainTab = searchParams.get('tab') === 'rechnungen' ? 'rechnungen' : 'kunden'
+  const tabParam = searchParams.get('tab')
+  const tab: MainTab = tabParam === 'rechnungen' || (tabParam === 'kundenansicht' && !isDemo) ? tabParam : 'kunden'
 
   return (
     <PageContainer title="">
@@ -3388,6 +3391,9 @@ export default function RevenuePage() {
       </div>
       <div role="tabpanel" id="tabpanel-rechnungen" aria-labelledby="tab-rechnungen" hidden={tab !== 'rechnungen'}>
         {tab === 'rechnungen' && <InvoiceList />}
+      </div>
+      <div role="tabpanel" id="tabpanel-kundenansicht" aria-labelledby="tab-kundenansicht" hidden={tab !== 'kundenansicht'}>
+        {tab === 'kundenansicht' && <Kundenansicht />}
       </div>
     </PageContainer>
   )

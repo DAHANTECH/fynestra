@@ -38,6 +38,7 @@ from app.api.routes.invoices import router as invoices_router
 from app.api.routes.finance_cockpit import router as finance_cockpit_router
 from app.api.routes.jahresendrechner import router as jahresendrechner_router
 from app.api.routes.modules import router as modules_router
+from app.api.routes.kundenansicht import router as kundenansicht_router
 from app.core.modules import inaktive_praefixe, melde_stoerung
 
 # Router, die zu EINEM Modul gehören und gekapselt geladen werden (Task #31,
@@ -157,6 +158,7 @@ def create_app() -> FastAPI:
     app.include_router(finance_cockpit_router, prefix='/api')
     app.include_router(jahresendrechner_router, prefix='/api')
     app.include_router(modules_router, prefix='/api')
+    app.include_router(kundenansicht_router, prefix='/api')
 
     # Modul-Router zuletzt und einzeln - auch das Registrieren kann werfen.
     for modul_id, modul_router in _lade_modul_router():
