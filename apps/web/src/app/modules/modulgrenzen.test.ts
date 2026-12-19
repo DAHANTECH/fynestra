@@ -69,6 +69,13 @@ const ERLAUBTE_REINE_IMPORTE: {
     datei: 'tax-package/ustvaForm.ts',
     symbole: ['assessEinreichbarkeit'],
   },
+  {
+    quelle: 'steuerpaket',
+    ziel: 'uva',
+    // Reine Funktionen und Konstanten: Formatierung und Sperrentscheidung auf übergebenen Daten.
+    datei: 'uva/paritaet.ts',
+    symbole: ['kennzahlAnzeige', 'eigenerRechnerGesperrt', 'GENERATOR_SPERRE'],
+  },
 ]
 
 /** Jedes Symbol, das ein Modul aus einem anderen holen darf. */

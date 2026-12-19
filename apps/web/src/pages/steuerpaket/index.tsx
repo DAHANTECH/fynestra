@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, ExternalLink, Package, RefreshCw, Upload, Download, FolderPlus, FolderOpen, Check, X, Search, Pencil } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAppStore } from '@/app/store/appStore'
@@ -37,6 +37,10 @@ import {
   type GmailImportItem,
   type GmailImportResponse,
 } from '@/lib/api/documents'
+import { useSteuerpaketGeneratorStatus, useSteuerpaketGeneratorLauf } from '@/lib/api/steuerpaketGenerator'
+import { generatorZeitraum, bestätigungPasst, generatorErgebnistext, generatorStatusfarbe } from './generatorLauf'
+import { kennzahlAnzeige, eigenerRechnerGesperrt, GENERATOR_SPERRE } from '@/pages/uva/paritaet'
+import { useGeneratorStatusQuery } from '@/lib/api/ustvaParitaet'
 import { ProtokollUpload } from '@/components/tax/ProtokollUpload'
 
 // API-Quellen mit echtem Sync-Endpunkt (POST /documents/sources/{source}/sync).
@@ -1511,6 +1515,8 @@ function UvaPanel({
 }) {
   const today = new Date().toISOString().slice(0, 10)
   const [einreichDatum, setEinreichDatum] = useState(today)
+  // Wie auf der UStVA-Seite: Werte des eigenen Rechners nicht weitergeben, sobald der Generator maßgeblich ist.
+  const rechnerGesperrt = eigenerRechnerGesperrt(useGeneratorStatusQuery())
   useEffect(() => { setEinreichDatum(today) }, [selectedZeitraum]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const parsedPeriod = parseZeitraum(selectedZeitraum)
@@ -1779,8 +1785,14 @@ function UvaPanel({
                 </span>
               </Link>
 
+              {rechnerGesperrt && (
+                <p role="note" style={{ margin: 0, fontSize: 12, color: 'var(--color-danger)' }}>
+                  {GENERATOR_SPERRE} Kopieren und Drucken sind gesperrt.
+                </p>
+              )}
+
               {/* Werte kopieren */}
-              {kz81 != null && (
+              {kz81 != null && !rechnerGesperrt && (
                 <button
                   onClick={() => {
                     const text = isFinal
@@ -1807,7 +1819,9 @@ function UvaPanel({
                 {['Vorschau', 'Drucken'].map(label => (
                   <button
                     key={label}
-                    onClick={() => label === 'Drucken' && window.print()}
+                    disabled={rechnerGesperrt}
+                    title={rechnerGesperrt ? GENERATOR_SPERRE : undefined}
+                    onClick={() => !rechnerGesperrt && label === 'Drucken' && window.print()}
                     style={{
                       flex: 1, border: '1px solid var(--color-border)', background: 'var(--color-surface)',
                       padding: '7px 11px', borderRadius: 7, fontSize: 12.5, fontWeight: 550,
@@ -2083,6 +2097,91 @@ function DePanel({
   )
 }
 
+function GeneratorAktionen({ periodKind, periodYear, periodIndex }: {
+  periodKind: TaxPackagePeriodKind; periodYear: number; periodIndex: number
+}) {
+  const status = useSteuerpaketGeneratorStatus()
+  const lauf = useSteuerpaketGeneratorLauf()
+  const läuft = useIsMutating({ mutationKey: ['steuerpaket-generator-lauf'] }) > 0
+    || Boolean(status.data?.echtlauf_aktiv)
+  const startsperre = useRef(false)
+  const zeitraum = generatorZeitraum(periodKind, periodYear, periodIndex)
+  const [bestätigungszeitraum, setBestätigungszeitraum] = useState<string | null>(null)
+  const [eingabe, setEingabe] = useState('')
+  useEffect(() => { setBestätigungszeitraum(null); setEingabe('') }, [zeitraum])
+  const grund = status.isError ? 'Generatorstatus konnte nicht geladen werden.'
+    : !status.data ? 'Generatorstatus wird geladen…'
+    : !status.data.generator_eingerichtet ? 'Steuerpaket-Generator nicht eingerichtet.'
+    : !zeitraum ? 'Generator unterstützt nur Monate und Quartale.'
+    : status.data.grund
+  const probeGesperrt = läuft || status.isError || !status.data?.generator_eingerichtet || !zeitraum
+  const echtGesperrt = probeGesperrt || !status.data?.echtlauf_moeglich
+  const bestätigt = bestätigungszeitraum === zeitraum && bestätigungPasst(zeitraum, eingabe)
+  const antwort = lauf.data?.zeitraum === zeitraum ? lauf.data : undefined
+  const fehler = lauf.variables?.zeitraum === zeitraum ? lauf.error : null
+
+  function starten(art: 'probelauf' | 'echtlauf') {
+    if (startsperre.current || probeGesperrt || !zeitraum || (art === 'echtlauf' && (echtGesperrt || !bestätigt))) return
+    startsperre.current = true
+    setBestätigungszeitraum(null)
+    lauf.mutate({ zeitraum, art, bestaetigung: eingabe }, {
+      onSettled: () => { startsperre.current = false; void status.refetch() },
+    })
+    setEingabe('')
+  }
+
+  return (
+    <div style={{ flexBasis: '100%', minWidth: 0, fontSize: 12, overflowWrap: 'anywhere' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+        <button disabled={probeGesperrt} onClick={() => starten('probelauf')}
+          style={cardBtnStyle({ disabled: probeGesperrt, busy: läuft })}>Probelauf</button>
+        <button disabled={echtGesperrt} onClick={() => { setBestätigungszeitraum(zeitraum); setEingabe('') }}
+          style={cardBtnStyle({ variant: 'primary', disabled: echtGesperrt, busy: läuft })}>Steuerpaket erstellen</button>
+      </div>
+      {grund && <p style={{ color: 'var(--color-text-muted)' }}>{grund}</p>}
+      {läuft && <p role="status">Generator läuft, dauert einige Minuten.</p>}
+      {bestätigungszeitraum !== null && bestätigungszeitraum === zeitraum && (
+        <div style={{ marginTop: 8 }}>
+          <p>Erstellt das Steuerpaket {zeitraum} mit dem Generator und legt es in Google Drive ab. Kein Versand, keine ELSTER-Abgabe.</p>
+          <label style={{ display: 'block' }}>
+            Zum Bestätigen {zeitraum} eintippen
+            <input value={eingabe} onChange={event => setEingabe(event.target.value)} disabled={läuft}
+              style={{ display: 'block', width: '100%', boxSizing: 'border-box', margin: '6px 0', padding: 6,
+                border: '1px solid var(--color-border)', borderRadius: 6,
+                background: 'var(--color-surface)', color: 'var(--color-text-primary)' }} />
+          </label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+            <button disabled={echtGesperrt || !bestätigt} onClick={() => starten('echtlauf')}
+              style={cardBtnStyle({ variant: 'primary', disabled: echtGesperrt || !bestätigt })}>Jetzt erstellen</button>
+            <button onClick={() => { setBestätigungszeitraum(null); setEingabe('') }}
+              style={cardBtnStyle()}>Abbrechen</button>
+          </div>
+        </div>
+      )}
+      {fehler && <p role="alert" style={{ color: 'var(--color-danger)' }}>{fehler.message}</p>}
+      {antwort && !lauf.isPending && (
+        <div style={{ marginTop: 8 }} aria-live="polite">
+          <span style={{ display: 'inline-block', padding: '2px 6px', borderRadius: 5,
+            border: '1px solid var(--color-border)', color: generatorStatusfarbe[antwort.ergebnis] }}>
+            {generatorErgebnistext(antwort)}
+          </span>
+          {antwort.kennzahlen && <dl>
+            {Object.entries(antwort.kennzahlen).sort(([a], [b]) => Number(a) - Number(b)).map(([kz, wert]) => (
+              <div key={kz} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <dt>Kz {kz}</dt><dd style={{ margin: 0 }}>{wert === null ? 'fehlt' : kennzahlAnzeige(wert)}</dd>
+              </div>
+            ))}
+          </dl>}
+          <details style={{ marginTop: 6 }}>
+            <summary>Ausgabe (Exit {antwort.exit_code})</summary>
+            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 280, overflow: 'auto' }}>{antwort.ausgabe.join('\n')}</pre>
+          </details>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DeCard({
   title,
   subtitle,
@@ -2288,6 +2387,9 @@ function DeCard({
       {/* Karten-Aktionen als echte Buttons. Workflow wie im Monolith: 'Paket erstellen'
           erzeugt den entpackten Ordner im Drive-Sync-Mount, 'Drive oeffnen' oeffnet diesen Ordner. */}
       <div style={{ display: 'flex', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
+        {packageType === 'de_paket' ? (
+          <GeneratorAktionen periodKind={periodKind} periodYear={periodYear} periodIndex={periodIndex} />
+        ) : (
         <button
           disabled={driveLoading}
           onClick={handleDriveUpload}
@@ -2296,6 +2398,7 @@ function DeCard({
         >
           <FolderPlus size={13} />{driveLoading ? 'Erstellt…' : 'Erstellen'}
         </button>
+        )}
         <button
           disabled={!driveFolderUrl}
           onClick={() => driveFolderUrl && window.open(driveFolderUrl, '_blank', 'noopener,noreferrer')}
@@ -2304,6 +2407,8 @@ function DeCard({
         >
           <FolderOpen size={13} />Drive
         </button>
+        {/* Das DE-Paket baut nur noch der Generator; das ZIP käme aus dem eigenen Rechner. */}
+        {packageType !== 'de_paket' && (
         <button
           disabled={bundleLoading}
           onClick={handleDownload}
@@ -2312,6 +2417,7 @@ function DeCard({
         >
           <Download size={13} />{bundleLoading ? 'ZIP…' : 'ZIP'}
         </button>
+        )}
         {(!run || run.status === 'prepared') && (
           <button
             disabled={upsertLoading}

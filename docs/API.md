@@ -241,3 +241,55 @@ Daten bleiben unter `.vor-wiederherstellung-*` im Datenordner. Einzelheiten und 
   lautet das Ergebnis `kein_soll`. Keine FYNESTRA-Steuerberechnung.
   Fehler: 422 ungültiger Monat, 503 nicht eingerichtet, 502 Generator-/Quellfehler,
   504 Zeitgrenze (900 Sekunden). Generatorausgaben erscheinen nie in Fehlerantworten.
+
+## Externer Steuerpaket-Generator
+
+Diese Endpunkte gehören ausschließlich zum Modul `steuerpaket`. Bei abgeschaltetem
+Modul ist auch `/api/steuerpaket-generator` gesperrt.
+
+| Methode und Pfad | Wirkung |
+| --- | --- |
+| `GET /api/steuerpaket-generator/status` | Einrichtung, technische Freigabe und Git-Checkout prüfen |
+| `POST /api/steuerpaket-generator/{zeitraum}/probelauf` | Generator mit `--paket-ziel` in einem temporären Ordner ausführen; keine Drive-Ablage, Ordner danach entfernen |
+| `POST /api/steuerpaket-generator/{zeitraum}/echtlauf` | Generator ohne `--paket-ziel` starten: Drive-Ablage und Aktualisierung des Finanzgedächtnisses; kein Mailversand, keine ELSTER-Abgabe |
+
+`zeitraum` hat das Format `YYYY-MM` oder `YYYY-QN` (Monat 01 bis 12,
+Quartal 1 bis 4). Der Echtlauf verlangt den JSON-Body
+`{"bestaetigung": "<zeitraum>"}` mit exakt demselben Zeitraum sowie
+`STEUERPAKET_ECHTLAUF_ERLAUBT=true`. Der Generator muss im Git-Hauptcheckout auf
+Branch `main` liegen. Verknüpfte Worktrees sind gesperrt. Alle Prüfungen werden
+innerhalb der gemeinsamen Sperre unmittelbar vor dem Start wiederholt.
+
+Der Status enthält `generator_eingerichtet`, `echtlauf_erlaubt`,
+`generator_branch` (Text oder null), `hauptcheckout`, `echtlauf_moeglich`,
+`grund` (Sperrgrund oder null), `lauf_aktiv` (irgendein Generatorlauf hält die
+Sperre) und `echtlauf_aktiv`.
+
+Ein echter Lauf läuft zu Ende, auch wenn die Anfrage abbricht (Seite verlassen);
+sonst bliebe die Drive-Ablage halb geschrieben. Solange er läuft, wird ein
+zweiter echter Lauf mit 409 abgewiesen statt eingereiht.
+
+Läufe liefern `zeitraum`, `art` (`probelauf` oder `echtlauf`), `exit_code`,
+`ergebnis` (`ok`, `gate_rot`, `fehler`), `kennzahlen` (Kennzahl auf Dezimaltext
+oder null), `ausgabe` (letzte 60 Zeilen mit höchstens 500 Zeichen je Zeile) und
+`dauer_s`. Die optionale Maschinenzeile wird ohne Rundung gelesen. Fehlt sie
+oder ist sie ungültig, sind die Kennzahlen null.
+Exit 2 bedeutet `gate_rot`, auch bei frühem Abbruch ohne Maschinenzeile:
+Das Paket ist nicht versandfertig oder der Zeitraum gesperrt.
+Andere Exit-Codes ungleich 0 bedeuten `fehler`. Beide Ergebnisse kommen mit
+HTTP 200 und Ausgabe, damit der Abbruchgrund sichtbar bleibt.
+
+HTTP-Fehler: 503 bei fehlendem Generator oder ungeeignetem temporären Ziel,
+403 bei fehlender technischer Freigabe, 422 bei ungültigem Zeitraum oder falscher
+Bestätigung, 409 bei ungeeignetem oder nicht prüfbarem Git-Checkout,
+502 bei Startfehler oder unlesbarer Ausgabe, 504 bei überschrittener Zeitgrenze.
+Läufe und UStVA-Paritätsabgleiche teilen eine Sperre. Die Zeitgrenze beträgt
+900 Sekunden ab Generatorstart, beim echten Lauf 3600 Sekunden. Beim Probelauf wird
+auch bei Request-Abbruch die Prozessgruppe beendet, der echte Lauf läuft zu Ende.
+Der echte Lauf hält zusätzlich eine Dateisperre im Instanzordner, die der Generator
+erbt: Auch nach einem Neustart der API startet kein zweiter echter Lauf, solange er läuft.
+Der echte Lauf schreibt seine Ausgabe in `steuerpaket-echtlauf.log` im Instanzordner statt in
+eine Pipe; endet die API, läuft er zu Ende, statt mitten in der Drive-Ablage abzubrechen.
+Solange diese Sperre belegt ist, antworten Probelauf und UStVA-Paritätsabgleich mit 409.
+Bekannte Grenze: Der echte Lauf trägt keinen Drive-Verweis in den Paketverlauf ein; der
+Knopf „Drive“ der Karte bleibt deshalb ohne früheren Verweis inaktiv.
