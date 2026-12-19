@@ -2157,7 +2157,7 @@ function GeneratorAktionen({ periodKind, periodYear, periodIndex }: {
           {antwort.kennzahlen && <dl>
             {Object.entries(antwort.kennzahlen).map(([kz, wert]) => (
               <div key={kz} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <dt>Kz {kz}</dt><dd style={{ margin: 0 }}>{kennzahlAnzeige(wert)}</dd>
+                <dt>Kz {kz}</dt><dd style={{ margin: 0 }}>{wert === null ? 'fehlt' : kennzahlAnzeige(wert)}</dd>
               </div>
             ))}
           </dl>}

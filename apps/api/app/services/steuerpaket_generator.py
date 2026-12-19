@@ -103,7 +103,7 @@ async def _echtlauf_prüfen(zeitraum: str, bestaetigung: str) -> None:
         raise GeneratorFehler(409, grund)
 
 
-def _kennzahlen(maschinenzeilen: list[str], zeitraum: str) -> dict[str, str] | None:
+def _kennzahlen(maschinenzeilen: list[str], zeitraum: str) -> dict[str, str | None] | None:
     if len(maschinenzeilen) != 1:
         return None
     try:
@@ -117,6 +117,9 @@ def _kennzahlen(maschinenzeilen: list[str], zeitraum: str) -> dict[str, str] | N
         for kz, wert in werte.items():
             if not re.fullmatch(r'[0-9]+', kz) or isinstance(wert, bool):
                 return None
+            if wert is None:   # Kennzahl ohne Wert gehört zum Generatorvertrag (wie im Abgleich)
+                result[kz] = None
+                continue
             betrag = Decimal(str(wert))
             if not betrag.is_finite():
                 return None

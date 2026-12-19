@@ -32,7 +32,7 @@ Path('aufruf.json').write_text(json.dumps({{'argumente': argumente, 'daten': os.
 if '--paket-ziel' in argumente:
     Path(argumente[argumente.index('--paket-ziel') + 1]).mkdir(parents=True)
 if {maschinenzeile!r}:
-    print('__UVA_GENERATOR__:' + json.dumps({{'monat': zeitraum, 'kennzahlen': {{'81': '12345678901234567890.000001'}}}}), flush=True)
+    print('__UVA_GENERATOR__:' + json.dumps({{'monat': zeitraum, 'kennzahlen': {{'81': '12345678901234567890.000001', '46': None}}}}), flush=True)
 for i in range(75):
     print(str(i) + ':' + 'x' * 600, flush=True)
 print('Prüfung abgeschlossen', flush=True)
@@ -79,7 +79,7 @@ async def test_probelauf_temp_ausgabe_und_kennzahlen(umgebung):
     body = antwort.json()
     assert body['zeitraum'] == ZEITRAUM and body['art'] == 'probelauf'
     assert body['exit_code'] == 0 and body['ergebnis'] == 'ok'
-    assert body['kennzahlen'] == {'81': '12345678901234567890.000001'}
+    assert body['kennzahlen'] == {'81': '12345678901234567890.000001', '46': None}
     assert len(body['ausgabe']) == 60 and max(map(len, body['ausgabe'])) == 500
     assert body['ausgabe'][-1] == 'Prüfung abgeschlossen'
     assert body['dauer_s'] >= 0

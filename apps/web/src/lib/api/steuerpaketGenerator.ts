@@ -17,7 +17,7 @@ export interface GeneratorLaufAntwort {
   art: 'probelauf' | 'echtlauf'
   exit_code: number
   ergebnis: 'ok' | 'gate_rot' | 'fehler'
-  kennzahlen: Record<string, string> | null
+  kennzahlen: Record<string, string | null> | null
   ausgabe: string[]
   dauer_s: number
 }
