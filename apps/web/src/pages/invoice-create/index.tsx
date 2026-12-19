@@ -1,21 +1,19 @@
-import { apiClient, apiUrl } from '@/lib/api/client'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft, CheckCircle2, Copy, Download, ExternalLink, FileCode2, FileText, Mail, Plus, Trash2, X,
+  ArrowLeft, CheckCircle2, Download, FileText, Plus, Trash2,
 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
-import { createCustomer, patchCustomer, useCustomersQuery } from '@/lib/api/customers'
+import { createCustomer, patchCustomer, useCustomerQuery, useCustomersQuery } from '@/lib/api/customers'
 import { invalidiereSteuerSichten } from '@/lib/api/taxReport'
+import { useInvoiceProductsQuery } from '@/lib/api/invoices'
 import {
-  useCreateInvoice,
-  useInvoiceDetailQuery,
-  useInvoiceEmailDraftDefaultsQuery,
-  useInvoicePaymentOptionsQuery,
-  useInvoiceProductsQuery,
-  useNextInvoiceNumber,
-} from '@/lib/api/invoices'
+  useSteuerfaelleQuery, useEntwuerfeQuery, useSpeichereEntwurf, useLoescheEntwurf,
+  useFinalisiereEntwurf, useVersandVorgabenQuery, ladeEntwurf, ladeVersandEntwurf,
+  eigeneRechnungPdfUrl, eigeneRechnungXmlUrl, Rechnungsfehler,
+  type Rechnungsentwurf, type EigeneRechnung, type Steuerfall,
+} from '@/lib/api/eigeneRechnungen'
 import type { InvoiceProductOption } from '@/lib/api/invoices'
 import {
   WORLD_COUNTRIES,
@@ -23,16 +21,13 @@ import {
   invoiceCustomerKindFromVatId,
   normalizeCountryCode,
   resolveInvoiceVat,
-  resolveProductInvoiceVatRate,
-  resolveVatRateForRegimeChange,
-  vatRateOptions,
   type InvoiceCustomerKind,
 } from '@/lib/tax/invoiceVat'
 import { fmtEur } from '@/lib/format'
 import {
-  buildInvoiceBody,
+  buildEntwurfBody,
+  steuerfallAusVatBasis,
   canCreateInvoice,
-  composeInvoiceNotes,
   netPriceFromInput,
   summarizeDraft,
   type DraftPosition,
@@ -59,7 +54,6 @@ function fieldsetStyle(): CSSProperties {
     border: '1px solid var(--color-border)',
     borderRadius: 'var(--radius-card)',
     padding: 18,
-    boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
   }
 }
 
@@ -156,58 +150,48 @@ export default function InvoiceCreatePage() {
   const [buyerVatId, setBuyerVatId] = useState('')
   const [address, setAddress] = useState({ strasse: '', plz: '', ort: '', land: 'DE' })
   const [date, setDate] = useState(todayIso())
-  const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [draft, setDraft] = useState<Rechnungsentwurf | null>(null)
+  const [invoice, setInvoice] = useState<EigeneRechnung | null>(null)
+  const [chosenSteuerfall, setChosenSteuerfall] = useState<Steuerfall | null>(null)
+  const [befunde, setBefunde] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const actionLock = useRef(false)
+  const [hinweis, setHinweis] = useState<string | null>(null)
+  const [pdfSha256, setPdfSha256] = useState<string | null>(null)
   const [title, setTitle] = useState('Rechnung')
-  const [paymentTerm, setPaymentTerm] = useState('Zahlbar sofort, rein netto')
+  const [zahlungszielTage, setZahlungszielTage] = useState(14)
   const [notes, setNotes] = useState('Vielen Dank für die gute Zusammenarbeit.')
   const [positions, setPositions] = useState<DraftPosition[]>([{ ...EMPTY_POS }])
-  const [mailOpen, setMailOpen] = useState(false)
   const [mailTo, setMailTo] = useState('')
   const [mailSubject, setMailSubject] = useState('')
   const [mailBody, setMailBody] = useState('')
   const [mailError, setMailError] = useState<string | null>(null)
-  const [copied, setCopied] = useState<string | null>(null)
 
-  const dateYear = Number(date.slice(0, 4)) || new Date().getFullYear()
   const { data: customers = [] } = useCustomersQuery({ status: 'active', limit: 1000 })
+  const { data: customerDetail } = useCustomerQuery(customerId)
   const { data: productData = [] } = useInvoiceProductsQuery()
-  const { data: nextNr } = useNextInvoiceNumber(dateYear)
-  const createMut = useCreateInvoice()
+  const { data: steuerfaelle = [], isError: steuerfaelleError } = useSteuerfaelleQuery()
+  const { data: entwuerfe = [], isError: entwuerfeError } = useEntwuerfeQuery()
+  const saveMut = useSpeichereEntwurf()
+  const deleteMut = useLoescheEntwurf()
+  const finalMut = useFinalisiereEntwurf()
   const queryClient = useQueryClient()
-  const { data: invoice } = useInvoiceDetailQuery(invoiceId)
-  const { data: paymentOptions } = useInvoicePaymentOptionsQuery(invoiceId)
-  const { data: mailDefaults } = useInvoiceEmailDraftDefaultsQuery(invoiceId)
-
-  const selectedCustomer = customers.find(c => c.id === customerId)
+  const { data: mailDefaults, isError: mailDefaultsError } = useVersandVorgabenQuery(invoiceId)
+  const selectedCustomer = customerDetail ?? customers.find(c => c.id === customerId)
   const productOptions = useMemo(() => productData, [productData])
   const vatDecision = useMemo(() => resolveInvoiceVat(address.land, customerKind), [address.land, customerKind])
-  const vatDecisionKey = `${vatDecision.countryCode}:${vatDecision.customerKind}:${vatDecision.basis}:${vatDecision.rate}`
-  const previousVatDecisionRef = useRef(vatDecision)
-  const vatOptions = useMemo(() => vatRateOptions(vatDecision), [vatDecision])
+  const steuerfall = chosenSteuerfall ?? steuerfallAusVatBasis(vatDecision.basis)
+  const steuerfallOption = steuerfaelle.find(option => option.id === steuerfall)
+  const vatOptions = (steuerfall === 'inland' ? [0, 0.07, 0.19] : [0]).map(value => ({ value, label: formatVatRate(value) }))
   const summary = useMemo(() => summarizeDraft(positions, priceMode), [positions, priceMode])
   const customerReady = customerMode === 'new' ? newCustomer.name.trim() : customerId
-  const reverseChargeNeedsVatId = vatDecision.basis === 'eu-b2b-reverse-charge'
-  const buyerVatIdReady = !reverseChargeNeedsVatId || Boolean(buyerVatId.trim())
-  const canSubmit = canCreateInvoice({ customerId: customerReady, date, positions }) && buyerVatIdReady
-  const recipientName = customerMode === 'new'
-    ? newCustomer.name.trim()
-    : selectedCustomer?.display_name || selectedCustomer?.name || ''
-  const recipientAddress = [
-    recipientName,
-    address.strasse,
-    `${address.plz} ${address.ort}`.trim(),
-    address.land,
-  ].filter(Boolean).join('\n')
-
-  useEffect(() => {
-    if (nextNr?.suggestion && !invoiceNumber) setInvoiceNumber(nextNr.suggestion)
-  }, [nextNr?.suggestion, invoiceNumber])
-
+  const reverseChargeNeedsVatId = steuerfall === 'igl'
+  const canSubmit = canCreateInvoice({ customerId: customerReady, date, positions }) && !!steuerfallOption && !steuerfallOption.gesperrt && Number.isInteger(zahlungszielTage) && zahlungszielTage >= 0 && zahlungszielTage <= 365
   useEffect(() => {
     if (!mailDefaults) return
-    setMailTo(mailDefaults.to_email ?? '')
-    setMailSubject(mailDefaults.subject)
-    setMailBody(mailDefaults.body)
+    setMailTo(mailDefaults.an ?? '')
+    setMailSubject(mailDefaults.betreff)
+    setMailBody(mailDefaults.text)
   }, [mailDefaults])
 
   useEffect(() => {
@@ -215,6 +199,7 @@ export default function InvoiceCreatePage() {
       setBuyerVatId('')
       return
     }
+    if (!selectedCustomer) return
     setAddress({
       strasse: selectedCustomer?.strasse ?? '',
       plz: selectedCustomer?.plz ?? '',
@@ -226,31 +211,50 @@ export default function InvoiceCreatePage() {
   }, [customerMode, selectedCustomer?.id, selectedCustomer?.ust_idnr])
 
   useEffect(() => {
-    const previousDecision = previousVatDecisionRef.current
-    if (previousDecision.basis === vatDecision.basis && previousDecision.rate === vatDecision.rate) {
-      previousVatDecisionRef.current = vatDecision
-      return
-    }
-    setPositions(prev => prev.map(position => {
-      const matchingProduct = productOptions.find(product => product.name === position.description)
-      const nextRate = resolveVatRateForRegimeChange(
-        position.ust_rate,
-        previousDecision,
-        vatDecision,
-        matchingProduct?.ust_rate,
-      )
-      if (nextRate === null) return position
-      const netPrice = priceMode === 'brutto'
-        ? netPriceFromInput(position.unit_price, position.ust_rate, 'brutto')
-        : position.unit_price
-      return {
-        ...position,
-        unit_price: priceMode === 'brutto' ? Math.round(netPrice * (1 + nextRate) * 100) / 100 : position.unit_price,
-        ust_rate: nextRate,
-      }
-    }))
-    previousVatDecisionRef.current = vatDecision
-  }, [productOptions, vatDecisionKey, vatDecision.rate])
+    if (steuerfall === 'inland') return
+    setPositions(prev => prev.map(position => ({
+      ...position,
+      unit_price: netPriceFromInput(position.unit_price, position.ust_rate, priceMode),
+      ust_rate: 0,
+    })))
+  }, [steuerfall])
+
+  function showError(error: unknown) {
+    setBefunde(error instanceof Rechnungsfehler ? error.befunde : [error instanceof Error ? error.message : 'Speichern fehlgeschlagen.'])
+  }
+
+  async function openDraft(id: string) {
+    if (actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
+    setBefunde([])
+    try {
+      const saved = await ladeEntwurf(id)
+      setDraft(saved)
+      setCustomerMode('existing')
+      setCustomerId(saved.customer_id)
+      setChosenSteuerfall(saved.steuerfall)
+      setDate(saved.leistungsdatum ?? '')
+      setTitle(saved.titel ?? '')
+      setNotes(saved.notiz ?? '')
+      setZahlungszielTage(saved.zahlungsziel_tage)
+      setPriceMode('netto')
+      setPositions(saved.positionen.map(p => ({ ...p, unit_price: p.unit_price_netto })))
+    } catch (error) { showError(error) }
+    finally { setBusy(false); actionLock.current = false }
+  }
+
+  async function deleteDraft(id: string) {
+    if (actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
+    setBefunde([])
+    try {
+      await deleteMut.mutateAsync(id)
+      if (draft?.id === id) setDraft(null)
+    } catch (error) { showError(error) }
+    finally { setBusy(false); actionLock.current = false }
+  }
 
   function updatePos(i: number, patch: Partial<DraftPosition>) {
     setPositions(prev => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)))
@@ -267,104 +271,111 @@ export default function InvoiceCreatePage() {
     }
     const product = productOptions.find(item => item.id === productId)
     if (!product) return
-    const rate = resolveProductInvoiceVatRate(product.ust_rate, vatDecision)
+    const rate = steuerfall === 'inland' ? product.ust_rate : 0
     const unitPrice = priceMode === 'brutto'
       ? Math.round(product.default_price_netto * (1 + rate) * 100) / 100
       : product.default_price_netto
     updatePos(i, {
       description: product.name,
+      einheit: product.unit,
       unit_price: unitPrice,
       ust_rate: rate,
     })
   }
 
-  function openDraftPreview() {
-    if (!canSubmit) return
-    setStep('draft')
-  }
-
-  async function createFinalInvoice() {
-    if (!canSubmit) return
-    let invoiceCustomerId = customerId
-    if (customerMode === 'new') {
-      const createdCustomer = await createCustomer({
-        name: newCustomer.name.trim(),
-        display_name: newCustomer.name.trim(),
-        email: newCustomer.email.trim() || undefined,
-        phone: newCustomer.phone.trim() || undefined,
-        contact_person: newCustomer.contact_person.trim() || undefined,
-        ust_idnr: buyerVatId.trim() || undefined,
-        strasse: address.strasse.trim() || undefined,
-        plz: address.plz.trim() || undefined,
-        ort: address.ort.trim() || undefined,
-        land: normalizeCountryCode(address.land),
-        status: 'active',
-        testimonial_status: 'unknown',
+  async function saveDraft() {
+    if (!canSubmit || actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
+    setBefunde([])
+    try {
+      let invoiceCustomerId = customerId
+      if (customerMode === 'new') {
+        const createdCustomer = await createCustomer({
+          name: newCustomer.name.trim(),
+          display_name: newCustomer.name.trim(),
+          email: newCustomer.email.trim() || undefined,
+          phone: newCustomer.phone.trim() || undefined,
+          contact_person: newCustomer.contact_person.trim() || undefined,
+          ust_idnr: buyerVatId.trim() || undefined,
+          strasse: address.strasse.trim() || undefined,
+          plz: address.plz.trim() || undefined,
+          ort: address.ort.trim() || undefined,
+          land: normalizeCountryCode(address.land),
+          status: 'active',
+          testimonial_status: 'unknown',
+        })
+        invoiceCustomerId = createdCustomer.id
+        queryClient.setQueryData(['customers', createdCustomer.id, undefined], createdCustomer)
+        setCustomerId(createdCustomer.id)
+        setCustomerMode('existing')
+      } else if (selectedCustomer) {
+        const nextAddress = {
+          strasse: address.strasse.trim() || undefined,
+          plz: address.plz.trim() || undefined,
+          ort: address.ort.trim() || undefined,
+          land: normalizeCountryCode(address.land),
+          ust_idnr: buyerVatId.trim() || null,
+        }
+        const addressChanged = nextAddress.strasse !== (selectedCustomer.strasse || undefined)
+          || nextAddress.plz !== (selectedCustomer.plz || undefined)
+          || nextAddress.ort !== (selectedCustomer.ort || undefined)
+          || nextAddress.land !== normalizeCountryCode(selectedCustomer.land)
+          || nextAddress.ust_idnr !== (selectedCustomer.ust_idnr || undefined)
+        if (addressChanged) {
+          await patchCustomer(selectedCustomer.id, nextAddress)
+          // Land und USt-IdNr bestimmen Einnahmen-Klärung und Sperre der Belege dieses Kunden.
+          invalidiereSteuerSichten(queryClient)
+        }
+      }
+      void queryClient.invalidateQueries({ queryKey: ['customers'] })
+      const body = buildEntwurfBody({
+        customerId: invoiceCustomerId, steuerfall, leistungsdatum: date,
+        title, notes, zahlungszielTage, positions, mode: priceMode,
       })
-      invoiceCustomerId = createdCustomer.id
-      setCustomerId(createdCustomer.id)
-    } else if (selectedCustomer) {
-      const nextAddress = {
-        strasse: address.strasse.trim() || undefined,
-        plz: address.plz.trim() || undefined,
-        ort: address.ort.trim() || undefined,
-        land: normalizeCountryCode(address.land),
-        ust_idnr: buyerVatId.trim() || null,
-      }
-      const addressChanged = nextAddress.strasse !== (selectedCustomer.strasse || undefined)
-        || nextAddress.plz !== (selectedCustomer.plz || undefined)
-        || nextAddress.ort !== (selectedCustomer.ort || undefined)
-        || nextAddress.land !== normalizeCountryCode(selectedCustomer.land)
-        || nextAddress.ust_idnr !== (selectedCustomer.ust_idnr || undefined)
-      if (addressChanged) {
-        await patchCustomer(selectedCustomer.id, nextAddress)
-        // Land und USt-IdNr bestimmen Einnahmen-Klärung und Sperre der Belege dieses Kunden.
-        invalidiereSteuerSichten(queryClient)
-      }
-    }
-    const body = buildInvoiceBody({
-      customerId: invoiceCustomerId,
-      date,
-      invoiceNumber,
-      title,
-      notes: composeInvoiceNotes(paymentTerm, notes, vatDecision.invoiceNote),
-      positions,
-      mode: priceMode,
-    })
-    const created = await createMut.mutateAsync(body)
-    setInvoiceId(created.id)
-    setStep('delivery')
+      const saved = await saveMut.mutateAsync({ id: draft?.id, body })
+      setDraft(saved)
+      setStep('draft')
+    } catch (error) { showError(error) }
+    finally { setBusy(false); actionLock.current = false }
   }
 
-  async function copyText(id: string, value: string) {
-    await navigator.clipboard.writeText(value)
-    setCopied(id)
-    window.setTimeout(() => setCopied(current => (current === id ? null : current)), 1600)
+  async function finalizeDraft() {
+    if (!draft || draft.befunde.length || actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
+    setBefunde([])
+    try {
+      const result = await finalMut.mutateAsync(draft.id)
+      setInvoice(result.rechnung)
+      setInvoiceId(result.rechnung.id)
+      setHinweis(result.hinweis)
+      setStep('delivery')
+    } catch (error) { showError(error) }
+    finally { setBusy(false); actionLock.current = false }
   }
 
   async function downloadEmailDraft() {
-    if (!invoiceId) return
+    if (!invoiceId || actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
     setMailError(null)
+    setPdfSha256(null)
     try {
-      const response = await apiClient.response(`/invoices/${invoiceId}/email-draft.eml`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to_email: mailTo, subject: mailSubject, body: mailBody }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const blob = await response.blob()
-      downloadBlob(blob, `Rechnung_${invoice?.invoice_number ?? invoiceId}.eml`)
-    } catch {
-      setMailError('E-Mail-Entwurf konnte nicht erstellt werden.')
-    }
+      const result = await ladeVersandEntwurf(invoiceId, { an: mailTo, betreff: mailSubject, text: mailBody })
+      downloadBlob(result.blob, `${invoice?.nummer ?? invoiceId}.eml`)
+      setPdfSha256(result.pdfSha256)
+    } catch (error) {
+      setMailError(error instanceof Error ? error.message : 'E-Mail-Entwurf konnte nicht erstellt werden.')
+    } finally { setBusy(false); actionLock.current = false }
   }
 
   function backToInvoiceList() {
     navigate('/revenue?tab=rechnungen')
   }
 
-  const pdfUrl = invoiceId ? apiUrl(`/invoices/${invoiceId}/pdf`) : ''
-  const eInvoiceUrl = invoiceId ? apiUrl(`/invoices/${invoiceId}/zugferd.xml`) : ''
+  const pdfUrl = invoiceId ? eigeneRechnungPdfUrl(invoiceId) : ''
+  const eInvoiceUrl = invoiceId ? eigeneRechnungXmlUrl(invoiceId) : ''
   const stepLabel = step === 'form'
     ? 'Neue Rechnung erfassen'
     : step === 'draft'
@@ -382,8 +393,21 @@ export default function InvoiceCreatePage() {
           <span>{stepLabel}</span>
         </div>
       </div>
+      {befunde.length > 0 && <ul role="alert" style={{ color: 'var(--color-warning)' }}>{befunde.map((text, i) => <li key={i}>{text}</li>)}</ul>}
       {step === 'form' ? (
         <div style={{ display: 'grid', gap: 16 }}>
+          {entwuerfeError && <p role="alert">Offene Entwürfe konnten nicht geladen werden.</p>}
+          {entwuerfe.length > 0 && <section style={fieldsetStyle()}>
+            <h2 style={{ fontSize: 16, marginBottom: 8 }}>Offene Entwürfe</h2>
+            {entwuerfe.map(entwurf => <div key={entwurf.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, padding: '6px 0' }}>
+              <span style={{ flex: 1 }}>{entwurf.customer_name}</span>
+              <strong>{fmtEur(entwurf.brutto)}</strong>
+              <span style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>Geändert: {entwurf.updated_at}</span>
+              <IconButton disabled={busy} onClick={() => { void openDraft(entwurf.id) }}>Öffnen</IconButton>
+              <button type="button" disabled={busy} onClick={() => { void deleteDraft(entwurf.id) }} style={{ border: 'none', background: 'var(--color-surface)', color: 'var(--color-danger)', cursor: 'pointer' }}>Löschen</button>
+            </div>)}
+          </section>}
+          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <div style={{ display: 'inline-flex', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
               {(['brutto', 'netto'] as PriceMode[]).map(mode => (
@@ -409,7 +433,7 @@ export default function InvoiceCreatePage() {
           </div>
 
           <section style={fieldsetStyle()}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 18 }}>
               <div style={{ display: 'grid', gap: 12 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
@@ -428,8 +452,8 @@ export default function InvoiceCreatePage() {
                             padding: '0 10px',
                             border: 'none',
                             borderRadius: 'var(--radius-sm)',
-                            background: customerMode === mode ? 'var(--color-primary-600)' : 'transparent',
-                            color: customerMode === mode ? 'var(--color-cta-fg)' : 'var(--color-text-secondary)',
+                            background: customerMode === mode ? 'var(--color-surface-raised)' : 'var(--color-surface)',
+                            color: 'var(--color-text-secondary)',
                             fontFamily: 'inherit',
                             fontSize: 12,
                             fontWeight: 800,
@@ -444,6 +468,7 @@ export default function InvoiceCreatePage() {
                   {customerMode === 'existing' ? (
                     <select value={customerId} onChange={e => setCustomerId(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
                       <option value="">Bitte wählen...</option>
+                      {selectedCustomer && !customers.some(c => c.id === selectedCustomer.id) && <option value={selectedCustomer.id}>{selectedCustomer.display_name || selectedCustomer.name}</option>}
                       {customers.map(c => <option key={c.id} value={c.id}>{c.display_name || c.name}</option>)}
                     </select>
                   ) : (
@@ -471,16 +496,8 @@ export default function InvoiceCreatePage() {
               </div>
               <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
                 <div>
-                  <label style={labelStyle}>Rechnungsnummer</label>
-                  <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder={nextNr?.suggestion ?? 'Wird automatisch vergeben'} style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Datum</label>
-                  <input type="date" value={date} onChange={e => { setDate(e.target.value); setInvoiceNumber('') }} style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Lieferung oder Leistung</label>
-                  <input value="Kein Lieferdatum" readOnly style={{ ...inputStyle, color: 'var(--color-text-muted)' }} />
+                  <label htmlFor="leistungsdatum" style={labelStyle}>Leistungsdatum</label>
+                  <input id="leistungsdatum" type="date" required value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
                 </div>
               </div>
             </div>
@@ -500,7 +517,7 @@ export default function InvoiceCreatePage() {
           </section>
 
           <section style={fieldsetStyle()}>
-            <div style={{ display: 'grid', gridTemplateColumns: '0.85fr 1.1fr 1.1fr 1.4fr', gap: 12, alignItems: 'end' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12, alignItems: 'end' }}>
               <div>
                 <label style={labelStyle}>Kundentyp</label>
                 <div style={{ display: 'inline-flex', gap: 2, padding: 2, borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
@@ -518,8 +535,8 @@ export default function InvoiceCreatePage() {
                         padding: '0 10px',
                         border: 'none',
                         borderRadius: 'var(--radius-sm)',
-                        background: customerKind === value ? 'var(--color-primary-600)' : 'transparent',
-                        color: customerKind === value ? 'var(--color-cta-fg)' : 'var(--color-text-secondary)',
+                        background: customerKind === value ? 'var(--color-surface-raised)' : 'var(--color-surface)',
+                        color: 'var(--color-text-secondary)',
                         fontFamily: 'inherit',
                         fontSize: 13,
                         fontWeight: 850,
@@ -551,33 +568,32 @@ export default function InvoiceCreatePage() {
                   placeholder={customerKind === 'b2b' ? 'z.B. ATU...' : 'Optional'}
                   style={{
                     ...inputStyle,
-                    borderColor: reverseChargeNeedsVatId && !buyerVatId.trim() ? 'var(--color-danger, #dc2626)' : 'var(--color-border)',
+                    borderColor: reverseChargeNeedsVatId && !buyerVatId.trim() ? 'var(--color-danger)' : 'var(--color-border)',
                   }}
                 />
               </div>
-              <div style={{ display: 'grid', gap: 4, padding: '9px 11px', borderRadius: 'var(--radius-md)', background: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' }}>
-                <strong style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{vatDecision.label}</strong>
-                <span style={{ fontSize: 12, color: 'var(--color-text-muted)', lineHeight: 1.35 }}>{vatDecision.hint}</span>
-                {reverseChargeNeedsVatId && !buyerVatId.trim() && (
-                  <span style={{ fontSize: 12, color: 'var(--color-danger, #dc2626)', fontWeight: 800 }}>
-                    Für EU-B2B Reverse Charge ist die Käufer-USt-IdNr. erforderlich.
-                  </span>
-                )}
+              <div>
+                <label htmlFor="steuerfall" style={labelStyle}>Steuerfall</label>
+                <select id="steuerfall" value={steuerfall} onChange={e => setChosenSteuerfall(e.target.value as Steuerfall)} style={inputStyle}>
+                  {steuerfaelle.map(option => <option key={option.id} value={option.id} disabled={option.gesperrt} title={option.gesperrt ? option.hinweis ?? 'Steuerfall gesperrt' : undefined}>{option.label}</option>)}
+                </select>
+                {steuerfallOption?.hinweis && <div style={{ fontSize: 12, marginTop: 5, color: 'var(--color-text-muted)' }}>{steuerfallOption.hinweis}</div>}
+                {steuerfaelleError && <div role="alert">Steuerfälle konnten nicht geladen werden.</div>}
               </div>
             </div>
           </section>
 
           <section style={fieldsetStyle()}>
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'grid', gap: 8, overflowX: 'auto' }}>
               {positions.map((pos, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '34px minmax(260px, 1fr) 90px 120px 96px 96px 34px', gap: 8, alignItems: 'center' }}>
+                <div key={i} style={{ minWidth: 850, display: 'grid', gridTemplateColumns: '34px minmax(260px, 1fr) 90px 120px 96px 96px 34px', gap: 8, alignItems: 'center' }}>
                   <div style={{ width: 28, height: 28, borderRadius: 999, background: 'var(--color-text-primary)', color: 'var(--color-surface)', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800 }}>{i + 1}</div>
                   <div style={{ display: 'grid', gap: 6 }}>
                     <select
                       value={productSelectValue(pos.description, productOptions)}
                       onChange={e => selectProduct(i, e.target.value)}
                       style={{ ...inputStyle, cursor: 'pointer' }}
-                      aria-label={`Produkt fuer Position ${i + 1}`}
+                      aria-label={`Produkt für Position ${i + 1}`}
                     >
                       {productOptions.map(product => (
                         <option key={product.id} value={product.id}>{product.name}</option>
@@ -586,9 +602,9 @@ export default function InvoiceCreatePage() {
                     </select>
                     <input value={pos.description} onChange={e => updatePos(i, { description: e.target.value })} placeholder="Bezeichnung auf der Rechnung" style={inputStyle} />
                   </div>
-                  <input type="number" min={0.001} step={0.001} value={pos.quantity} onChange={e => updatePos(i, { quantity: Number(e.target.value) || 1 })} style={{ ...inputStyle, textAlign: 'right' }} />
-                  <input type="number" min={0} step={0.01} value={pos.unit_price} onChange={e => updatePos(i, { unit_price: Number(e.target.value) || 0 })} style={{ ...inputStyle, textAlign: 'right' }} />
-                  <select value={pos.ust_rate} onChange={e => updatePos(i, { ust_rate: Number(e.target.value) })} style={{ ...inputStyle, cursor: 'pointer' }}>
+                  <input aria-label={`Menge für Position ${i + 1}`} type="number" min={0.001} step={0.001} value={pos.quantity} onChange={e => updatePos(i, { quantity: Number(e.target.value) || 1 })} style={{ ...inputStyle, textAlign: 'right' }} />
+                  <input aria-label={`Einzelpreis für Position ${i + 1}`} type="number" min={0} step={0.01} value={pos.unit_price} onChange={e => updatePos(i, { unit_price: Number(e.target.value) || 0 })} style={{ ...inputStyle, textAlign: 'right' }} />
+                  <select aria-label={`Umsatzsteuer für Position ${i + 1}`} value={pos.ust_rate} onChange={e => updatePos(i, { ust_rate: Number(e.target.value) })} style={{ ...inputStyle, cursor: 'pointer' }}>
                     {vatOptions.map(option => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
@@ -601,15 +617,15 @@ export default function InvoiceCreatePage() {
               ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 16 }}>
-              <IconButton variant="primary" onClick={() => setPositions(prev => [...prev, { ...EMPTY_POS, ust_rate: vatDecision.rate }])}>
+              <IconButton variant="primary" onClick={() => setPositions(prev => [...prev, { ...EMPTY_POS, ust_rate: steuerfall === 'inland' ? 0.19 : 0 }])}>
                 <Plus size={16} /> Artikel
               </IconButton>
-              <IconButton onClick={() => setPositions(prev => [...prev, { ...EMPTY_POS, description: 'Freitext', ust_rate: vatDecision.rate }])}>
+              <IconButton onClick={() => setPositions(prev => [...prev, { ...EMPTY_POS, description: 'Freitext', ust_rate: steuerfall === 'inland' ? 0.19 : 0 }])}>
                 <FileText size={16} /> Freitext
               </IconButton>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
-              <div style={{ minWidth: 310, background: 'var(--color-surface-raised)', borderRadius: 'var(--radius-card)', padding: 16 }}>
+              <div style={{ width: 'min(310px, 100%)', background: 'var(--color-surface-raised)', borderRadius: 'var(--radius-card)', padding: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--color-text-muted)' }}><span>Summe (Netto)</span><strong>{fmtEur(summary.netto)}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--color-text-muted)' }}><span>USt.</span><strong>{fmtEur(summary.ust)}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 24, fontWeight: 900, borderTop: '1px solid var(--color-border)', paddingTop: 8, marginTop: 8 }}><span>Gesamtbetrag</span><span>{fmtEur(summary.brutto)}</span></div>
@@ -620,36 +636,22 @@ export default function InvoiceCreatePage() {
           <section style={fieldsetStyle()}>
             <div style={{ display: 'grid', gap: 12 }}>
               <div>
-                <label style={labelStyle}>Zahlungsbedingung</label>
-                <input value={paymentTerm} onChange={e => setPaymentTerm(e.target.value)} style={inputStyle} />
+                <label style={labelStyle} htmlFor="zahlungsziel">Zahlungsziel (Tage)</label>
+                <input id="zahlungsziel" type="number" min={0} max={365} step={1} required value={Number.isNaN(zahlungszielTage) ? '' : zahlungszielTage} onChange={e => setZahlungszielTage(e.target.value === '' ? NaN : Number(e.target.value))} style={inputStyle} />
               </div>
               <div>
                 <label style={labelStyle}>Nachbemerkung</label>
                 <input value={notes} onChange={e => setNotes(e.target.value)} style={inputStyle} />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
-                {[
-                  ['PayPal.Me', 'QR-Code falls PayPal.Me im Firmenprofil hinterlegt ist'],
-                  ['Überweisung', 'EPC-QR-Code aus IBAN/BIC im Firmenprofil'],
-                  ['Beleg übersetzen', 'Noch nicht aktiv'],
-                ].map(([h, t], idx) => (
-                  <div key={h} style={{ background: 'var(--color-surface-raised)', borderRadius: 'var(--radius-card)', padding: 16, border: '1px solid var(--color-border)' }}>
-                    <div style={{ fontWeight: 800, marginBottom: 4 }}>{h}</div>
-                    <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>{t}</div>
-                    <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-                      <span style={{ width: 38, height: 20, borderRadius: 999, background: idx < 2 ? 'var(--color-primary-600)' : 'var(--color-border)', display: 'inline-block' }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+
             </div>
           </section>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
             <button
               type="button"
-              onClick={openDraftPreview}
-              disabled={!canSubmit}
+              onClick={() => { void saveDraft() }}
+              disabled={!canSubmit || busy}
               style={{
                 border: 'none',
                 borderRadius: 'var(--radius-md)',
@@ -660,191 +662,57 @@ export default function InvoiceCreatePage() {
                 cursor: canSubmit ? 'pointer' : 'default',
               }}
             >
-              Vorschau prüfen
+              {busy ? 'Speichert...' : 'Entwurf speichern'}
             </button>
           </div>
+        </fieldset>
         </div>
-      ) : step === 'draft' ? (
-        <div style={{ display: 'grid', gap: 16 }}>
-          <section style={{ ...fieldsetStyle(), borderColor: 'var(--color-primary-600)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 18, marginBottom: 18 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--color-primary-600)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Entwurf</div>
-                <h2 style={{ margin: '4px 0 4px', fontSize: 24, fontWeight: 900 }}>Noch nicht gespeichert</h2>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>Prüfe Kundendaten, Positionen und Summe. Erst der Button "Rechnung final erstellen" legt die Rechnung an.</div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <IconButton onClick={() => setStep('form')}>
-                  <ArrowLeft size={16} /> Bearbeiten
-                </IconButton>
-                <IconButton onClick={backToInvoiceList} title="Entwurf verwerfen und zurück zur Rechnungsliste">
-                  <X size={16} /> Verwerfen
-                </IconButton>
-                <IconButton variant="primary" disabled={createMut.isPending} onClick={() => { void createFinalInvoice() }}>
-                  <CheckCircle2 size={16} /> {createMut.isPending ? 'Erstellt...' : 'Rechnung final erstellen'}
-                </IconButton>
-              </div>
-            </div>
-            {createMut.isError && <div style={{ color: 'var(--color-danger)', fontSize: 13, marginBottom: 12 }}>Rechnung konnte nicht gespeichert werden.</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(280px, 0.65fr)', gap: 18 }}>
-              <div style={{ display: 'grid', gap: 14 }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Empfänger:in</div>
-                  <div style={{ whiteSpace: 'pre-line', lineHeight: 1.55, marginTop: 5 }}>
-                    {recipientAddress || 'Noch keine Empfaengeradresse erfasst'}
-                  </div>
-                </div>
-                <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-card)', overflow: 'hidden' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 110px 90px 110px', gap: 8, background: 'var(--color-surface-raised)', padding: '8px 12px', fontSize: 11, color: 'var(--color-text-muted)', fontWeight: 800, textTransform: 'uppercase' }}>
-                    <span>Position</span><span style={{ textAlign: 'right' }}>Menge</span><span style={{ textAlign: 'right' }}>Einzel</span><span style={{ textAlign: 'right' }}>USt</span><span style={{ textAlign: 'right' }}>Brutto</span>
-                  </div>
-                  {positions.map((pos, i) => (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 80px 110px 90px 110px', gap: 8, padding: '10px 12px', borderTop: '1px solid var(--color-border)', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 700 }}>{pos.description}</span>
-                      <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pos.quantity}</span>
-                      <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmtEur(pos.unit_price)}</span>
-                      <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatVatRate(pos.ust_rate)}</span>
-                      <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 800 }}>{fmtEur(summarizeDraft([pos], priceMode).brutto)}</span>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 13, lineHeight: 1.5 }}>
-                  <strong style={{ color: 'var(--color-text-primary)' }}>{paymentTerm}</strong>
-                  {notes.trim() && <><br />{notes.trim()}</>}
-                </div>
-              </div>
-              <aside style={{ background: 'var(--color-surface-raised)', borderRadius: 'var(--radius-card)', padding: 16, alignSelf: 'start', display: 'grid', gap: 12 }}>
-                <div>
-                  <div style={labelStyle}>Rechnungsnummer</div>
-                  <div style={{ fontWeight: 900 }}>{invoiceNumber || nextNr?.suggestion || 'Wird beim Speichern vergeben'}</div>
-                </div>
-                <div>
-                  <div style={labelStyle}>Datum</div>
-                  <div style={{ fontWeight: 800 }}>{date}</div>
-                </div>
-                <div style={{ display: 'grid', gap: 7, borderTop: '1px solid var(--color-border)', paddingTop: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-muted)' }}><span>Netto</span><strong>{fmtEur(summary.netto)}</strong></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--color-text-muted)' }}><span>USt.</span><strong>{fmtEur(summary.ust)}</strong></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, fontWeight: 900, borderTop: '1px solid var(--color-border)', paddingTop: 9 }}><span>Brutto</span><span>{fmtEur(summary.brutto)}</span></div>
-                </div>
-                <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--color-text-muted)' }}>
-                  {vatDecision.invoiceNote}
-                </div>
-              </aside>
-            </div>
-          </section>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: mailOpen ? '1fr minmax(360px, 460px)' : '1fr', gap: 18 }}>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <a href={pdfUrl} download style={{ textDecoration: 'none' }}>
-                  <IconButton variant="primary"><Download size={16} /> PDF</IconButton>
-                </a>
-                <a href={eInvoiceUrl} download style={{ textDecoration: 'none' }}>
-                  <IconButton variant="primary" title="E-Rechnung als ZUGFeRD/Factur-X XML herunterladen">
-                    <FileCode2 size={16} /> E-Rechnung
-                  </IconButton>
-                </a>
-                <IconButton variant="primary" onClick={() => setMailOpen(true)}>
-                  <Mail size={16} /> E-Mail-Entwurf
-                </IconButton>
-              </div>
-            </div>
-            <div style={{ ...fieldsetStyle(), minHeight: 720, padding: 0, overflow: 'hidden' }}>
-              {pdfUrl ? (
-                <iframe title="Rechnung PDF Vorschau" src={pdfUrl} style={{ width: '100%', height: 760, border: 'none', background: 'var(--color-surface)' }} />
-              ) : null}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-              {paymentOptions?.options.map(option => (
-                <div key={option.kind} style={{ ...fieldsetStyle(), background: option.enabled ? 'var(--color-surface)' : 'var(--color-surface-raised)' }}>
-                  <div style={{ fontWeight: 900 }}>{option.label}</div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 13, marginTop: 4 }}>{option.enabled ? option.subtitle : option.warning}</div>
-                  {option.url && <div style={{ color: 'var(--color-primary-600)', fontSize: 12, marginTop: 10, overflow: 'hidden', textOverflow: 'ellipsis' }}>{option.url}</div>}
-                  {option.enabled && (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                      {option.payload && (
-                        <IconButton title="Zahlungsdaten kopieren" onClick={() => { void copyText(`${option.kind}-payload`, option.payload ?? '') }}>
-                          <Copy size={15} /> {copied === `${option.kind}-payload` ? 'Kopiert' : 'Daten'}
-                        </IconButton>
-                      )}
-                      {option.url && (
-                        <>
-                          <IconButton title="Link kopieren" onClick={() => { void copyText(`${option.kind}-url`, option.url ?? '') }}>
-                            <Copy size={15} /> {copied === `${option.kind}-url` ? 'Kopiert' : 'Link'}
-                          </IconButton>
-                          <a href={option.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
-                            <IconButton title="Link öffnen"><ExternalLink size={15} /> Öffnen</IconButton>
-                          </a>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+      ) : step === 'draft' && draft ? (
+        <section style={fieldsetStyle()}>
+          <h2 style={{ fontSize: 24, margin: '0 0 12px' }}>{draft.titel || 'Entwurf'}</h2>
+          <p>{draft.customer_name} · Leistungsdatum: {draft.leistungsdatum}</p>
+          <div style={{ overflowX: 'auto', margin: '16px 0' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead><tr><th>Position</th><th>Menge</th><th>Einheit</th><th>Einzelpreis netto</th><th>USt.</th></tr></thead>
+              <tbody>{draft.positionen.map((pos, i) => <tr key={i} style={{ borderTop: '1px solid var(--color-border)' }}>
+                <td style={{ padding: '10px 0' }}>{pos.description}</td><td>{pos.quantity}</td><td>{pos.einheit}</td><td>{fmtEur(pos.unit_price_netto)}</td><td>{formatVatRate(pos.ust_rate)}</td>
+              </tr>)}</tbody>
+            </table>
           </div>
-
-          {mailOpen && (
-            <aside style={{ ...fieldsetStyle(), alignSelf: 'start', position: 'sticky', top: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-                <h2 style={{ fontSize: 22, fontWeight: 900 }}>E-Mail Versand</h2>
-                <IconButton title="Schließen" onClick={() => setMailOpen(false)}><X size={16} /></IconButton>
-              </div>
-              <div style={{ display: 'grid', gap: 14 }}>
-                <div>
-                  <label style={labelStyle}>Empfänger:in</label>
-                  <input type="email" value={mailTo} onChange={e => setMailTo(e.target.value)} placeholder="E-Mail-Adresse" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Vorlage</label>
-                  <select style={{ ...inputStyle, cursor: 'pointer' }} defaultValue="standard">
-                    <option value="standard">Standard-Vorlage</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={labelStyle}>Betreff</label>
-                  <input value={mailSubject} onChange={e => setMailSubject(e.target.value)} style={inputStyle} />
-                </div>
-                <textarea value={mailBody} onChange={e => setMailBody(e.target.value)} style={{ ...inputStyle, minHeight: 260, resize: 'vertical', lineHeight: 1.55 }} />
-                <div>
-                  <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 8 }}>Anhang</div>
-                  <div style={{ display: 'grid', gap: 7, color: 'var(--color-text-muted)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <FileText size={18} /> {mailDefaults?.filename ?? `Rechnung_${invoice?.invoice_number ?? invoiceId}.pdf`}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <FileCode2 size={18} /> {mailDefaults?.e_invoice_filename ?? `E-Rechnung_${invoice?.invoice_number ?? invoiceId}.xml`}
-                    </div>
-                  </div>
-                </div>
-                {mailError && <div style={{ color: 'var(--color-danger)', fontSize: 13 }}>{mailError}</div>}
-                <button
-                  type="button"
-                  onClick={downloadEmailDraft}
-                  disabled={!mailTo || !mailSubject || !mailBody}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    border: 'none',
-                    borderRadius: 'var(--radius-md)',
-                    background: mailTo && mailSubject && mailBody ? 'var(--color-primary-600)' : 'var(--color-border)',
-                    color: 'var(--color-surface)',
-                    padding: '11px 16px',
-                    fontWeight: 900,
-                    cursor: mailTo && mailSubject && mailBody ? 'pointer' : 'default',
-                  }}
-                >
-                  <Download size={17} /> E-Mail-Entwurf herunterladen
-                </button>
-              </div>
-            </aside>
-          )}
-        </div>
+          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 16 }}>
+            <span>Netto: <strong>{fmtEur(draft.netto)}</strong></span><span>USt.: <strong>{fmtEur(draft.ust)}</strong></span><span>Brutto: <strong>{fmtEur(draft.brutto)}</strong></span>
+          </div>
+          <p>Zahlungsziel: {draft.zahlungsziel_tage} Tage</p>
+          {draft.notiz && <p style={{ whiteSpace: 'pre-wrap' }}>{draft.notiz}</p>}
+          {draft.befunde.length > 0 && <ul style={{ color: 'var(--color-warning)' }}>{draft.befunde.map((text, i) => <li key={i}>{text}</li>)}</ul>}
+          <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+            <IconButton disabled={busy} onClick={() => { setBefunde([]); setStep('form') }}><ArrowLeft size={16} /> Bearbeiten</IconButton>
+            <button type="button" disabled={busy || draft.befunde.length > 0} title={draft.befunde.join('; ') || undefined} onClick={() => { void finalizeDraft() }} style={{ ...inputStyle, width: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center', background: busy || draft.befunde.length ? 'var(--color-border)' : 'var(--color-primary-600)', color: 'var(--color-cta-fg)', fontWeight: 800 }}>
+              <CheckCircle2 size={16} /> {busy ? 'Finalisiert...' : 'Finalisieren'}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section style={{ ...fieldsetStyle(), display: 'grid', gap: 16 }}>
+          <h2 style={{ fontSize: 32, margin: 0 }}>{invoice?.nummer}</h2>
+          {hinweis && <p style={{ margin: 0, color: 'var(--color-warning)' }}>{hinweis}</p>}
+          <div style={{ display: 'flex', gap: 16 }}>
+            <a href={pdfUrl} download style={{ color: 'var(--color-primary-600)' }}>PDF</a>
+            <a href={eInvoiceUrl} download style={{ color: 'var(--color-primary-600)' }}>E-Rechnung XML</a>
+          </div>
+          <form onSubmit={e => { e.preventDefault(); void downloadEmailDraft() }} style={{ display: 'grid', gap: 12 }}>
+            <h3 style={{ margin: 0 }}>Versand-Entwurf</h3>
+            {mailDefaultsError && <p role="alert">Versand-Vorgaben konnten nicht geladen werden.</p>}
+            <label style={labelStyle}>An<input type="email" required value={mailTo} onChange={e => setMailTo(e.target.value)} style={inputStyle} /></label>
+            <label style={labelStyle}>Betreff<input required value={mailSubject} onChange={e => setMailSubject(e.target.value)} style={inputStyle} /></label>
+            <label style={labelStyle}>Text<textarea required value={mailBody} onChange={e => setMailBody(e.target.value)} style={{ ...inputStyle, minHeight: 200, resize: 'vertical' }} /></label>
+            {mailError && <p role="alert" style={{ color: 'var(--color-danger)' }}>{mailError}</p>}
+            <button type="submit" disabled={busy || !mailTo.trim() || !mailSubject.trim() || !mailBody.trim()} style={{ ...inputStyle, width: 'fit-content', background: 'var(--color-primary-600)', color: 'var(--color-cta-fg)', fontWeight: 800 }}>
+              <Download size={16} style={{ verticalAlign: 'middle' }} /> E-Mail-Entwurf (.eml) herunterladen
+            </button>
+          </form>
+          {pdfSha256 && <div style={{ fontSize: 12, overflowWrap: 'anywhere' }}>PDF SHA-256: {pdfSha256}</div>}
+        </section>
       )}
     </PageContainer>
   )

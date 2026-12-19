@@ -106,7 +106,9 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS eigene_rechnung_beleg_unveraenderlich
-BEFORE UPDATE OF type, source, customer_id, date, month, year, invoice_number, brutto, netto,
+-- customer_id bleibt änderbar: die Dublettenzusammenführung hängt Belege um; Empfänger der
+-- ausgestellten Rechnung bleibt der im dokument_json festgehaltene Kunde.
+BEFORE UPDATE OF type, source, date, month, year, invoice_number, brutto, netto,
                  ust_amount, ust_rate, currency, is_cancelled, description
 ON belegtransaktion
 WHEN EXISTS (SELECT 1 FROM eigene_rechnung WHERE belegtransaktion_id = OLD.id)

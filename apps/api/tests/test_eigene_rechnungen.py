@@ -340,3 +340,13 @@ def test_berechne_rundet_je_satz_kaufmaennisch():
     assert [(g['netto'], g['ust']) for g in s['gruppen']] == [(Decimal('0.10'), Decimal('0.02')),
                                                              (Decimal('0.03'), Decimal('0.00'))]
     assert s['brutto'] == Decimal('0.15')
+
+
+async def test_dublettenzusammenfuehrung_haengt_rechnung_um_inhalt_bleibt(umgebung):
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c)
+    await _kunde(db, 'ziel')
+    await db.execute("UPDATE belegtransaktion SET customer_id = 'ziel' WHERE customer_id = 'de'")
+    await db.commit()
+    neu = (await c.get(f'/api/eigene-rechnungen/{rechnung["id"]}')).json()
+    assert neu['customer_id'] == 'ziel' and neu['dokument']['kunde']['name'] == 'Kunde de'

@@ -1,10 +1,12 @@
 import type { InvoiceCreateBody, PositionInput } from '@/lib/api/invoices'
+import type { EntwurfBody, Steuerfall, UstSatz } from '@/lib/api/eigeneRechnungen'
 import { round2 } from '@/lib/format'
 
 export type PriceMode = 'netto' | 'brutto'
 
 export interface DraftPosition {
   description: string
+  einheit?: string
   quantity: number
   unit_price: number
   ust_rate: number
@@ -68,4 +70,38 @@ export function canCreateInvoice(args: {
   return Boolean(args.customerId && args.date)
     && args.positions.length > 0
     && args.positions.every(p => p.description.trim() && p.quantity > 0 && p.unit_price >= 0)
+}
+
+export function steuerfallAusVatBasis(basis: string): Steuerfall {
+  switch (basis) {
+    case 'eu-b2b-reverse-charge': return 'igl'
+    case 'third-country-export': return 'ausfuhr'
+    default: return 'inland'
+  }
+}
+
+export function buildEntwurfBody(args: {
+  customerId: string
+  steuerfall: Steuerfall
+  leistungsdatum: string
+  title: string
+  notes: string
+  zahlungszielTage: number
+  positions: DraftPosition[]
+  mode: PriceMode
+}): EntwurfBody {
+  return {
+    customer_id: args.customerId,
+    steuerfall: args.steuerfall,
+    leistungsdatum: args.leistungsdatum || null,
+    titel: args.title.trim() || null,
+    notiz: args.notes.trim() || null,
+    zahlungsziel_tage: args.zahlungszielTage,
+    positionen: args.positions.map(position => {
+      const input = toPositionInput(position, args.mode)
+      const rate = args.steuerfall === 'inland' ? input.ust_rate : 0
+      if (![0, 0.07, 0.19].includes(rate)) throw new Error('Ungültiger Umsatzsteuersatz.')
+      return { ...input, einheit: position.einheit?.trim() || 'Stk.', ust_rate: rate as UstSatz }
+    }),
+  }
 }
