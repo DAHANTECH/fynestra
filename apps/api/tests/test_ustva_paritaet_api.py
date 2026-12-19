@@ -363,10 +363,24 @@ async def test_steuerfallfehler_lässt_abgleich_gleich(umgebung, fehler):
 async def test_steuerfälle_dezimalpräzision_und_leere_liste(umgebung):
     klient, _, generator = umgebung
     zeile = '__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': [FAELLE[0]]})
-    zeile = zeile.replace('0.1', '123456789012345678901234567890.000000000003')
+    zeile = zeile.replace('0.1', '123456789012345.0000000003')
     fake_schreiben(generator, steuerfallzeile=zeile)
     body = (await klient.get(f'/api/ustva-paritaet/{MONAT}')).json()
-    assert body['steuerfaelle'][0]['netto'] == '123456789012345678901234567890.000000000003'
+    assert body['steuerfaelle'][0]['netto'] == '123456789012345.0000000003'
     fake_schreiben(generator, steuerfallzeile='__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': []}))
     body = (await klient.get(f'/api/ustva-paritaet/{MONAT}')).json()
     assert body['steuerfaelle'] == [] and body['steuerfaelle_hinweis'] is None
+
+
+
+@pytest.mark.parametrize('betrag', ['1e99999999', '1e-99999999', '1234567890123456789.5', '0.00000000001'])
+async def test_steuerfälle_extreme_beträge_nur_hinweis(umgebung, betrag):
+    klient, _, generator = umgebung
+    zeile = '__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': [FAELLE[0]]})
+    zeile = zeile.replace('0.1', betrag)
+    fake_schreiben(generator, steuerfallzeile=zeile)
+    antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 200
+    body = antwort.json()
+    assert body['steuerfaelle'] is None
+    assert body['steuerfaelle_hinweis'] == 'Steuerfälle unlesbar'

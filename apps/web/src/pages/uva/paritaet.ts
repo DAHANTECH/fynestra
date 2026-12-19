@@ -88,6 +88,8 @@ export function steuerfallPasstZurKennzahl(
   if (!treffer) return false
   const [, vorzeichen, ganz, bruch = '', exponent = '0'] = treffer
   const stellen = BigInt(bruch.length) - BigInt(exponent)
+  // Absurde Exponenten nicht ausrechnen (BigInt-Grenze, Rechenzeit im Render).
+  if (stellen > 1000n || stellen < -1000n) return false
   const wert = BigInt(vorzeichen + ganz + bruch)
   const abgeschnitten = BigInt(summe.split('.')[0])
   return stellen >= 0n

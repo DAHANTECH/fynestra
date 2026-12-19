@@ -141,7 +141,9 @@ def _steuerfaelle(zeilen: list[str], monat: str) -> tuple[list[dict] | None, str
             for feld in ('netto', 'ust', 'brutto'):
                 wert = fall[feld]
                 if wert is not None:
-                    if not isinstance(wert, Decimal) or not wert.is_finite():
+                    # Größe begrenzen: ein riesiger Exponent würde beim Formatieren Speicher sprengen.
+                    if (not isinstance(wert, Decimal) or not wert.is_finite()
+                            or wert.adjusted() > 15 or wert.as_tuple().exponent < -10):
                         raise ValueError('Ungültiger Betrag')
                     ausgabe[feld] = format(wert, 'f')
             ergebnis.append(ausgabe)
