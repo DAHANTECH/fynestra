@@ -92,7 +92,7 @@ export default function Kundenansicht() {
     try {
       const r: NachweisImport = await importiereNachweise(datei)
       setMeldung(`Nachweise: ${r.neu} neu, ${r.aktualisiert} aktualisiert, ${r.gleich_geblieben} unverändert`
-        + (r.fehler.length ? `, ${r.fehler.length} Zeilen abgelehnt (${r.fehler.slice(0, 3).join(' ')})` : '') + '.')
+        + (r.abgelehnt ? `, ${r.abgelehnt} Zeilen abgelehnt (${r.fehler.slice(0, 3).join(' ')}${r.abgelehnt > 3 ? ' …' : ''})` : '') + '.')
       await queryClient.invalidateQueries({ queryKey: ['kundenansicht'] })
     } catch (fehler) {
       setMeldung(fehler instanceof Error ? fehler.message : 'Import fehlgeschlagen.')

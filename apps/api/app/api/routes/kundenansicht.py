@@ -76,6 +76,8 @@ class NachweisImportResponse(BaseModel):
     neu: int
     aktualisiert: int
     gleich_geblieben: int
+    abgelehnt: int = 0
+    # Höchstens 50 Meldungen; `abgelehnt` zählt alle abgelehnten Zeilen.
     fehler: List[str] = []
 
 
@@ -196,4 +198,5 @@ async def post_nachweise_import(
     ergebnis = await importiere_nachweise(db, zeilen, name[:200])
     return NachweisImportResponse(
         neu=ergebnis.neu, aktualisiert=ergebnis.aktualisiert,
-        gleich_geblieben=ergebnis.gleich_geblieben, fehler=ergebnis.fehler[:50])
+        gleich_geblieben=ergebnis.gleich_geblieben, abgelehnt=len(ergebnis.fehler),
+        fehler=ergebnis.fehler[:50])

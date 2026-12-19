@@ -105,6 +105,7 @@ export interface NachweisImport {
   neu: number
   aktualisiert: number
   gleich_geblieben: number
+  abgelehnt: number
   fehler: string[]
 }
 

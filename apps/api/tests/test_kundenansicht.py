@@ -238,7 +238,7 @@ async def test_nachweis_import_regeln(umgebung):
     assert ergebnis['neu'] == 1          # vier@
     assert ergebnis['aktualisiert'] == 1  # eins@: Widerspruch am selben Tag gewinnt
     assert ergebnis['gleich_geblieben'] == 1  # zwei@: Einwilligung älter als der Widerspruch
-    assert len(ergebnis['fehler']) == 4
+    assert len(ergebnis['fehler']) == 4 and ergebnis['abgelehnt'] == 4
     daten = (await client.get('/api/kundenansicht')).json()
     nach_id = {k['id']: k for k in daten['kunden']}
     assert nach_id['k4']['grundlage'] == 'einwilligung'
@@ -252,7 +252,7 @@ async def test_nachweis_import_regeln(umgebung):
     # derselbe Import ein zweites Mal ändert nichts
     res = await client.post('/api/kundenansicht/nachweise/import-csv',
                             files=_datei('email;status;quelle;datum\nzwei@example.com;einwilligung;Formular C;2026-04-01\n'))
-    assert res.json() == {'neu': 0, 'aktualisiert': 0, 'gleich_geblieben': 1, 'fehler': []}
+    assert res.json() == {'neu': 0, 'aktualisiert': 0, 'gleich_geblieben': 1, 'abgelehnt': 0, 'fehler': []}
     row = await (await db.execute(
         "SELECT status, quelle FROM customer_marketing_consent WHERE email = 'zwei@example.com'")).fetchone()
     assert (row['status'], row['quelle']) == ('einwilligung', 'Formular C')
@@ -297,6 +297,21 @@ async def test_karten_plz_normalisiert(umgebung):
     nach_id = {k['id']: k for k in daten['kunden']}
     assert nach_id['k11']['karten_plz'] == nach_id['k1']['karten_plz'] == '10115'
     assert nach_id['k5']['karten_plz'] is None
+
+
+async def test_nachweis_import_zaehlt_alle_ablehnungen(umgebung):
+    text = 'email;status;quelle;datum\n' + ''.join(f'x{i}@example.com;einwilligung;;2026-01-01\n' for i in range(60))
+    res = await umgebung['client'].post('/api/kundenansicht/nachweise/import-csv', files=_datei(text))
+    daten = res.json()
+    assert daten['abgelehnt'] == 60 and len(daten['fehler']) == 50
+
+
+async def test_viele_kunden_in_bloecken(umgebung, monkeypatch):
+    import app.repositories.customer_repo as repo
+    monkeypatch.setattr(repo, '_BLOCK', 2)
+    daten = (await umgebung['client'].get('/api/kundenansicht', params={'produkt': 'Produkt Alpha'})).json()
+    assert {k['id'] for k in daten['kunden']} == {'k1', 'k2'}
+    assert daten['produkte'] == ['Produkt Alpha', 'Zubehör Beta']
 
 
 async def test_nachweis_import_nur_csv(umgebung):

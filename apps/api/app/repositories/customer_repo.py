@@ -279,21 +279,33 @@ def _parse_testimonial_answers(raw: Optional[str]) -> list[CustomerTestimonialAn
     return out
 
 
+_BLOCK = 500
+
+
+async def _zeilen_je_block(db: aiosqlite.Connection, sql: str, ids: list[str]) -> list:
+    """IN-Abfrage in Blöcken: SQLite begrenzt die Zahl der Parameter je Anweisung. Alle Zeilen
+    eines Kunden liegen im selben Block, die Sortierung je Kunde bleibt erhalten."""
+    rows: list = []
+    for start in range(0, len(ids), _BLOCK):
+        block = ids[start:start + _BLOCK]
+        async with db.execute(sql.format(platzhalter=','.join('?' for _ in block)), block) as cur:
+            rows.extend(await cur.fetchall())
+    return rows
+
+
 async def _attach_order_history(db: aiosqlite.Connection, customers: list[CustomerResult]) -> None:
     if not customers:
         return
     ids = [c.id for c in customers]
-    placeholders = ','.join('?' for _ in ids)
-    sql = f"""
+    sql = """
         SELECT id, customer_id, external_order_id, order_number, date, status, paid,
                products_json, total_brutto, currency
           FROM customer_order_snapshot
-         WHERE customer_id IN ({placeholders})
+         WHERE customer_id IN ({platzhalter})
          ORDER BY date DESC, external_order_id DESC
     """
     by_customer: dict[str, list[CustomerOrderResult]] = {c.id: [] for c in customers}
-    async with db.execute(sql, ids) as cur:
-        rows = await cur.fetchall()
+    rows = await _zeilen_je_block(db, sql, ids)
     for r in rows:
         by_customer.setdefault(str(r['customer_id']), []).append(CustomerOrderResult(
             id=str(r['id']),
@@ -334,17 +346,15 @@ async def _attach_testimonials(db: aiosqlite.Connection, customers: list[Custome
     if not customers:
         return
     ids = [c.id for c in customers]
-    placeholders = ','.join('?' for _ in ids)
-    sql = f"""
+    sql = """
         SELECT id, customer_id, source, external_response_id, form_id, form_title,
                submitted_at, respondent_name, rating, summary_text, answers_json
           FROM customer_testimonial_snapshot
-         WHERE customer_id IN ({placeholders})
+         WHERE customer_id IN ({platzhalter})
          ORDER BY submitted_at DESC, external_response_id DESC
     """
     by_customer: dict[str, list[CustomerTestimonialResult]] = {c.id: [] for c in customers}
-    async with db.execute(sql, ids) as cur:
-        rows = await cur.fetchall()
+    rows = await _zeilen_je_block(db, sql, ids)
     for r in rows:
         by_customer.setdefault(str(r['customer_id']), []).append(CustomerTestimonialResult(
             id=str(r['id']),
