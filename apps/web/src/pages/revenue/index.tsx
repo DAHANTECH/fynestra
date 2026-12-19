@@ -17,6 +17,7 @@ import { useDismissableLayer } from '@/lib/useDismissableLayer'
 import { useAppStore } from '@/app/store/appStore'
 import { InvoiceList } from './InvoiceList'
 import Kundenansicht from './Kundenansicht'
+import { isDemo } from '@/lib/api/client'
 import { customerExportRows, downloadCustomersCsv, downloadCustomersExcel, shortProducts, TESTIMONIAL_LABELS } from './customerExport'
 import { customerHasShaPurchase, getCustomerShaState } from './customerSha'
 import {
@@ -3381,7 +3382,7 @@ function KundenstammTab() {
 export default function RevenuePage() {
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const tab: MainTab = tabParam === 'rechnungen' || tabParam === 'kundenansicht' ? tabParam : 'kunden'
+  const tab: MainTab = tabParam === 'rechnungen' || (tabParam === 'kundenansicht' && !isDemo) ? tabParam : 'kunden'
 
   return (
     <PageContainer title="">

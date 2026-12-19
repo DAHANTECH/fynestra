@@ -6,7 +6,7 @@ import { kartenPunkte, pixelJeKm, projiziere, prüfeUmkreis } from './kundenansi
 function kunde(id: string, teil: Partial<KundenansichtKunde>): KundenansichtKunde {
   return {
     id, name: `Kunde ${id}`, email: null, plz: null, ort: null, land: null, ust_idnr: null, b2b: false,
-    produkte: [], lat: null, lon: null, entfernung_km: null, grundlage: 'grundlage_fehlt',
+    produkte: [], lat: null, lon: null, karten_plz: null, entfernung_km: null, grundlage: 'grundlage_fehlt',
     grundlage_text: '', nachweis_quelle: null, nachweis_datum: null, uwg_7_3: {}, ...teil,
   }
 }
@@ -26,9 +26,9 @@ describe('kundenansichtQuery', () => {
 describe('kartenPunkte', () => {
   it('fasst je Land und PLZ zusammen und lässt Kunden ohne Koordinate weg', () => {
     const punkte = kartenPunkte([
-      kunde('1', { land: 'DE', plz: '10115', lat: 52.5, lon: 13.4 }),
-      kunde('2', { land: 'DE', plz: '10115', lat: 52.5, lon: 13.4 }),
-      kunde('3', { land: 'AT', plz: '1010', lat: 48.2, lon: 16.4 }),
+      kunde('1', { land: 'DE', plz: '10115', karten_plz: '10115', lat: 52.5, lon: 13.4 }),
+      kunde('2', { land: 'DE', plz: 'D-10115', karten_plz: '10115', lat: 52.5, lon: 13.4 }),
+      kunde('3', { land: 'AT', plz: '1010', karten_plz: '1010', lat: 48.2, lon: 16.4 }),
       kunde('4', { land: 'DE', plz: '99999' }),
     ])
     expect(punkte.map(p => [p.schlüssel, p.anzahl])).toEqual([['AT-1010', 1], ['DE-10115', 2]])

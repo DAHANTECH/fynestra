@@ -35,7 +35,16 @@ from app.repositories.customer_repo import fetch_customers
 _GEODATEI = Path(__file__).resolve().parent.parent / 'geodaten' / 'plz_schwerpunkte.csv'
 _PLZ_FORMAT = {'DE': re.compile(r'^\d{5}$'), 'AT': re.compile(r'^\d{4}$'), 'CH': re.compile(r'^\d{4}$')}
 _PLZ_PRAEFIX = re.compile(r'^(?:D|DE|A|AT|CH)\s*-\s*', re.I)
-_UST_IDNR = re.compile(r'^[A-Z]{2}[0-9A-Z+*]{2,12}$')
+# Formale Struktur je Land (EU-Mitgliedstaaten, Nordirland XI, Schweiz CHE). Keine Online-Prüfung:
+# es geht um den Aufbau, nicht um die Existenz der Nummer.
+_UST_IDNR = re.compile(r'^(?:' + '|'.join((
+    r'ATU\d{8}', r'BE[01]\d{9}', r'BG\d{9,10}', r'CY\d{8}[A-Z]', r'CZ\d{8,10}', r'DE\d{9}',
+    r'DK\d{8}', r'EE\d{9}', r'EL\d{9}', r'ES[A-Z0-9]\d{7}[A-Z0-9]', r'FI\d{8}',
+    r'FR[A-HJ-NP-Z0-9]{2}\d{9}', r'HR\d{11}', r'HU\d{8}', r'IE\d{7}[A-W][A-I]?',
+    r'IE\d[A-Z+*]\d{5}[A-W]', r'IT\d{11}', r'LT(?:\d{9}|\d{12})', r'LU\d{8}', r'LV\d{11}',
+    r'MT\d{8}', r'NL\d{9}B\d{2}', r'PL\d{10}', r'PT\d{9}', r'RO\d{2,10}', r'SE\d{12}',
+    r'SI\d{8}', r'SK\d{10}', r'XI(?:\d{9}|\d{12}|GD\d{3}|HA\d{3})', r'CHE\d{9}(?:MWST|TVA|IVA)?',
+)) + r')$')
 _EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 GRUNDLAGEN = ('einwilligung', 'bestandskunde_7_3', 'widerspruch', 'grundlage_fehlt', 'ohne_email')
@@ -64,7 +73,7 @@ def normalisiere_ustidnr(wert: Optional[str]) -> Optional[str]:
 
 
 def ist_b2b(ust_idnr: Optional[str]) -> bool:
-    """B2B heißt hier: eine formal plausible USt-IdNr liegt vor. Keine Annahme aus dem Namen."""
+    """B2B heißt hier: eine USt-IdNr im Format ihres Landes liegt vor. Keine Annahme aus dem Namen."""
     text = normalisiere_ustidnr(ust_idnr)
     return bool(text and _UST_IDNR.match(text))
 
@@ -135,6 +144,7 @@ class KundenansichtKunde:
     produkte: list[str]
     lat: Optional[float]
     lon: Optional[float]
+    karten_plz: Optional[str]
     entfernung_km: Optional[float]
     grundlage: str
     grundlage_text: str
@@ -281,6 +291,7 @@ async def lade_kundenansicht(
             produkte=list(k.products),
             lat=koord[0] if koord else None,
             lon=koord[1] if koord else None,
+            karten_plz=normalisiere_plz(land_n, k.plz) if koord else None,
             entfernung_km=round(abstand, 1) if abstand is not None else None,
             grundlage=grundlage,
             grundlage_text=text,
@@ -385,26 +396,32 @@ async def importiere_nachweise(db: aiosqlite.Connection, zeilen: list[dict[str, 
         if datum is None:
             out.fehler.append(f'Zeile {nr}: Datum fehlt oder ist ungültig (JJJJ-MM-TT oder TT.MM.JJJJ).')
             continue
+        if datum > date.today().isoformat():
+            out.fehler.append(f'Zeile {nr}: Datum liegt in der Zukunft.')
+            continue
         bisher = gültige_zeilen.get(email)
         if bisher is None or _gewinnt((status, datum), (bisher[0], bisher[2])):
             gültige_zeilen[email] = (status, quelle, datum)
 
-    bestand = await lade_nachweise(db)
+    # Jede Entscheidung fällt in EINER Anweisung in der Datenbank: zwei überlappende Importe
+    # können so keinen neueren Nachweis mit einem älteren überschreiben (Codex P1).
     for email, (status, quelle, datum) in gültige_zeilen.items():
-        alt = bestand.get(email)
-        if alt is None:
-            await db.execute(
-                'INSERT INTO customer_marketing_consent (email, status, quelle, nachweis_datum, import_datei)'
-                ' VALUES (?, ?, ?, ?, ?)',
-                (email, status, quelle, datum, datei),
-            )
+        cur = await db.execute(
+            'INSERT INTO customer_marketing_consent (email, status, quelle, nachweis_datum, import_datei)'
+            ' VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING',
+            (email, status, quelle, datum, datei),
+        )
+        if cur.rowcount == 1:
             out.neu += 1
-        elif _gewinnt((status, datum), (str(alt['status']), str(alt['nachweis_datum']))):
-            await db.execute(
-                "UPDATE customer_marketing_consent SET status = ?, quelle = ?, nachweis_datum = ?,"
-                " import_datei = ?, importiert_am = datetime('now') WHERE email = ?",
-                (status, quelle, datum, datei, email),
-            )
+            continue
+        cur = await db.execute(
+            "UPDATE customer_marketing_consent SET status = ?, quelle = ?, nachweis_datum = ?,"
+            " import_datei = ?, importiert_am = datetime('now')"
+            " WHERE email = ? AND (nachweis_datum < ?"
+            "   OR (nachweis_datum = ? AND ? = 'widerspruch' AND status != 'widerspruch'))",
+            (status, quelle, datum, datei, email, datum, datum, status),
+        )
+        if cur.rowcount == 1:
             out.aktualisiert += 1
         else:
             out.gleich_geblieben += 1

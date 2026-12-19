@@ -6,7 +6,7 @@ import {
   type KundenansichtFilter, type NachweisImport,
 } from '@/lib/api/kundenansicht'
 import {
-  GRUNDLAGE_LABEL, GRUNDLAGE_REIHENFOLGE, kartenPunkte, pixelJeKm, projiziere, prüfeUmkreis, punktRadius,
+  GRUNDLAGE_LABEL, GRUNDLAGE_REIHENFOLGE, STÄDTE, kartenPunkte, pixelJeKm, projiziere, prüfeUmkreis, punktRadius,
 } from './kundenansichtLogik'
 
 const KARTEN_BREITE = 420
@@ -168,11 +168,20 @@ export default function Kundenansicht() {
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: `minmax(0, ${KARTEN_BREITE}px) minmax(0, 1fr)`, gap: 12, alignItems: 'start' }}>
-            <div style={{ ...karte, padding: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
+            <div style={{ ...karte, padding: 8, flex: '1 1 300px', maxWidth: KARTEN_BREITE }}>
               <svg viewBox={`0 0 ${KARTEN_BREITE} ${höhe}`} width="100%" role="img"
                 aria-label={`Karte: ${daten.mit_koordinate} Kunden an ${punkte.length} Postleitzahlen`}>
                 <rect x={0} y={0} width={KARTEN_BREITE} height={höhe} fill="var(--color-surface-muted, var(--color-surface))" />
+                {STÄDTE.map(stadt => {
+                  const { x, y } = projiziere(stadt.lat, stadt.lon, KARTEN_BREITE)
+                  return (
+                    <g key={stadt.name} aria-hidden>
+                      <rect x={x - 1.5} y={y - 1.5} width={3} height={3} fill="var(--color-text-muted)" />
+                      <text x={x + 4} y={y + 3} fontSize={9} fill="var(--color-text-muted)">{stadt.name}</text>
+                    </g>
+                  )
+                })}
                 {filter.radiusKm && zentrumPunkt && (
                   <circle cx={zentrumPunkt.x} cy={zentrumPunkt.y} r={filter.radiusKm * pixelJeKm(KARTEN_BREITE)}
                     fill="none" stroke="var(--color-primary-600)" strokeDasharray="4 3" />
@@ -193,7 +202,7 @@ export default function Kundenansicht() {
               </div>
             </div>
 
-            <div style={{ ...karte, overflow: 'auto', maxHeight: 520 }}>
+            <div style={{ ...karte, overflow: 'auto', maxHeight: 520, flex: '999 1 420px', minWidth: 0 }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead style={{ position: 'sticky', top: 0, background: 'var(--color-surface)' }}>
                   <tr style={{ textAlign: 'left', color: 'var(--color-text-muted)' }}>

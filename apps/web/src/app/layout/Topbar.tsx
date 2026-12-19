@@ -3,6 +3,7 @@ import { AppearancePod } from './AppearancePod'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MODULES } from '@/app/modules/registry'
 import { useCompanyProfileQuery } from '@/lib/api/companyProfile'
+import { isDemo } from '@/lib/api/client'
 import { MapPin, ReceiptText, Users } from 'lucide-react'
 
 const YEARS = [2023, 2024, 2025, 2026, 2027]
@@ -22,7 +23,8 @@ export function Topbar() {
   const navigate = useNavigate()
   const params = new URLSearchParams(location.search)
   const tabParam = params.get('tab')
-  const revenueTab = tabParam === 'rechnungen' || tabParam === 'kundenansicht' ? tabParam : 'kunden'
+  // Die statische Demo hat keine Aufzeichnung der Kundenansicht: Reiter dort nicht anbieten.
+  const revenueTab = tabParam === 'rechnungen' || (tabParam === 'kundenansicht' && !isDemo) ? tabParam : 'kunden'
   const route = location.pathname.replace(/^\/+/, '') || 'dashboard'
   const currentModule = MODULES.find(module => module.route === route)
   const isRevenue = currentModule?.id === 'revenue'
@@ -66,7 +68,7 @@ export function Topbar() {
               { id: 'kunden' as const, title: 'Kunden', subtitle: 'Kundenstamm', Icon: Users },
               { id: 'rechnungen' as const, title: 'Rechnungen', subtitle: 'Ausgangsrechnungen', Icon: ReceiptText },
               { id: 'kundenansicht' as const, title: 'Karte & Empfänger', subtitle: 'Umkreis, Produkt, Brevo', Icon: MapPin },
-            ].map(item => {
+            ].filter(item => !(isDemo && item.id === 'kundenansicht')).map(item => {
               const active = revenueTab === item.id
               const Icon = item.Icon
               return (

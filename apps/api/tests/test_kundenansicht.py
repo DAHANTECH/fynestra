@@ -258,6 +258,47 @@ async def test_nachweis_import_regeln(umgebung):
     assert (row['status'], row['quelle']) == ('einwilligung', 'Formular C')
 
 
+async def test_nachweis_zukunft_abgelehnt(umgebung):
+    res = await umgebung['client'].post(
+        '/api/kundenansicht/nachweise/import-csv',
+        files=_datei('email;status;quelle;datum\nzwei@example.com;einwilligung;Formular;2099-01-01\n'))
+    assert res.json()['fehler'] == ['Zeile 2: Datum liegt in der Zukunft.']
+    daten = (await umgebung['client'].get('/api/kundenansicht')).json()
+    assert next(k for k in daten['kunden'] if k['id'] == 'k2')['grundlage'] == 'widerspruch'
+
+
+async def test_nachweis_import_vergleicht_in_der_datenbank(umgebung, tmp_path):
+    """Zweite Verbindung schreibt den neueren Widerspruch; der ältere Import danach lässt ihn stehen,
+    weil der Datumsvergleich in der UPDATE-Bedingung steckt, nicht in einem vorher gelesenen Stand."""
+    from app.repositories.kundenansicht_repo import importiere_nachweise
+    db = umgebung['db']
+    zweite = await aiosqlite.connect(str(tmp_path / 'test.db'))
+    zweite.row_factory = aiosqlite.Row
+    try:
+        a = await importiere_nachweise(zweite, [{'email': 'vier@example.com', 'status': 'widerspruch',
+                                                 'quelle': 'Abmeldung', 'datum': '2026-03-01'}], 'a.csv')
+        await zweite.commit()
+        b = await importiere_nachweise(db, [{'email': 'vier@example.com', 'status': 'einwilligung',
+                                             'quelle': 'Formular', 'datum': '2026-02-01'}], 'b.csv')
+        await db.commit()
+    finally:
+        await zweite.close()
+    assert (a.neu, b.gleich_geblieben) == (1, 1)
+    row = await (await db.execute(
+        "SELECT status FROM customer_marketing_consent WHERE email = 'vier@example.com'")).fetchone()
+    assert row['status'] == 'widerspruch'
+
+
+async def test_karten_plz_normalisiert(umgebung):
+    db = umgebung['db']
+    await _kunde(db, 'k11', email='elf@example.com', plz='D-10115')
+    await db.commit()
+    daten = (await umgebung['client'].get('/api/kundenansicht')).json()
+    nach_id = {k['id']: k for k in daten['kunden']}
+    assert nach_id['k11']['karten_plz'] == nach_id['k1']['karten_plz'] == '10115'
+    assert nach_id['k5']['karten_plz'] is None
+
+
 async def test_nachweis_import_nur_csv(umgebung):
     res = await umgebung['client'].post(
         '/api/kundenansicht/nachweise/import-csv',
@@ -277,6 +318,18 @@ async def test_tabelle_erzwingt_normalisierte_nachweise(umgebung):
                 ' VALUES (?, ?, ?, ?)', werte)
 
 
+async def test_produkte_als_objekte(umgebung):
+    db = umgebung['db']
+    await db.execute(
+        "INSERT INTO customer_order_snapshot (id, customer_id, source, external_order_id, paid, products_json)"
+        " VALUES ('wc_order_5', 'k6', 'woocommerce', '5', 1, ?)",
+        (json.dumps([{'name': 'Produkt Gamma', 'quantity': 2}, {'quantity': 1}]),))
+    await db.commit()
+    daten = (await umgebung['client'].get('/api/kundenansicht', params={'produkt': 'Produkt Gamma'})).json()
+    assert [k['id'] for k in daten['kunden']] == ['k6']
+    assert 'Produkt Gamma' in daten['produkte']
+
+
 def test_geodaten_und_normalisierung():
     daten = plz_schwerpunkte()
     assert len(daten) > 16000
@@ -288,4 +341,6 @@ def test_geodaten_und_normalisierung():
     berlin, potsdam = koordinate('DE', '10115'), koordinate('de', '14467')
     assert 20 < entfernung_km(berlin, potsdam) < 35
     assert ist_b2b('DE 123456789') and ist_b2b('de 123.456.789')
-    assert not ist_b2b('') and not ist_b2b(None) and not ist_b2b('123')
+    assert ist_b2b('NL000000000B00') and ist_b2b('CHE-000.000.000 MWST') and ist_b2b('FRXX000000000')
+    for falsch in ('', None, '123', 'TEST', 'DE12', 'AT123', 'ATU1234567', 'DE1234567890', 'XX123456789'):
+        assert not ist_b2b(falsch), falsch

@@ -37,6 +37,7 @@ class KundenansichtKundeRow(BaseModel):
     produkte: List[str] = []
     lat: Optional[float] = None
     lon: Optional[float] = None
+    karten_plz: Optional[str] = None
     entfernung_km: Optional[float] = None
     grundlage: str
     grundlage_text: str
@@ -95,7 +96,7 @@ def _antwort(ansicht: Kundenansicht) -> KundenansichtResponse:
         kunden=[
             KundenansichtKundeRow(
                 id=k.id, name=k.name, email=k.email, plz=k.plz, ort=k.ort, land=k.land,
-                ust_idnr=k.ust_idnr, b2b=k.b2b, produkte=k.produkte, lat=k.lat, lon=k.lon,
+                ust_idnr=k.ust_idnr, b2b=k.b2b, produkte=k.produkte, lat=k.lat, lon=k.lon, karten_plz=k.karten_plz,
                 entfernung_km=k.entfernung_km, grundlage=k.grundlage,
                 grundlage_text=k.grundlage_text, nachweis_quelle=k.nachweis_quelle,
                 nachweis_datum=k.nachweis_datum,

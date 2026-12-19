@@ -249,7 +249,9 @@ def _parse_products(raw: Optional[str]) -> list[str]:
         return []
     if not isinstance(data, list):
         return []
-    return [str(x).strip() for x in data if str(x).strip()]
+    # Der Shop-Sync schreibt Namen; der Demo-Bestand führt Objekte mit "name".
+    namen = [x.get('name') if isinstance(x, dict) else x for x in data]
+    return [str(x).strip() for x in namen if x is not None and str(x).strip()]
 
 
 def _parse_testimonial_answers(raw: Optional[str]) -> list[CustomerTestimonialAnswerResult]:

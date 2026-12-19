@@ -28,6 +28,18 @@ export function projiziere(lat: number, lon: number, breite: number) {
   }
 }
 
+/** Orientierungspunkte ohne Kartenkacheln (öffentlich bekannte Stadtkoordinaten). */
+export const STÄDTE: { name: string; lat: number; lon: number }[] = [
+  { name: 'Hamburg', lat: 53.55, lon: 9.99 },
+  { name: 'Berlin', lat: 52.52, lon: 13.40 },
+  { name: 'Köln', lat: 50.94, lon: 6.96 },
+  { name: 'Frankfurt', lat: 50.11, lon: 8.68 },
+  { name: 'Leipzig', lat: 51.34, lon: 12.37 },
+  { name: 'München', lat: 48.14, lon: 11.58 },
+  { name: 'Wien', lat: 48.21, lon: 16.37 },
+  { name: 'Zürich', lat: 47.38, lon: 8.54 },
+]
+
 /** Pixel je Kilometer in derselben Projektion (für den Umkreis). */
 export function pixelJeKm(breite: number) {
   const mitte = ((KARTE.latMin + KARTE.latMax) / 2) * Math.PI / 180
@@ -48,11 +60,12 @@ export interface KartenPunkt {
 export function kartenPunkte(kunden: KundenansichtKunde[]): KartenPunkt[] {
   const punkte = new Map<string, KartenPunkt>()
   for (const k of kunden) {
-    if (k.lat == null || k.lon == null || !k.land || !k.plz) continue
-    const schlüssel = `${k.land}-${k.plz.trim()}`
+    // Schlüssel ist die PLZ, mit der das Backend die Koordinate gefunden hat ("D-10115" = "10115").
+    if (k.lat == null || k.lon == null || !k.land || !k.karten_plz) continue
+    const schlüssel = `${k.land}-${k.karten_plz}`
     const vorhanden = punkte.get(schlüssel)
     if (vorhanden) vorhanden.anzahl += 1
-    else punkte.set(schlüssel, { schlüssel, land: k.land, plz: k.plz.trim(), lat: k.lat, lon: k.lon, anzahl: 1 })
+    else punkte.set(schlüssel, { schlüssel, land: k.land, plz: k.karten_plz, lat: k.lat, lon: k.lon, anzahl: 1 })
   }
   return [...punkte.values()].sort((a, b) => a.anzahl - b.anzahl)
 }

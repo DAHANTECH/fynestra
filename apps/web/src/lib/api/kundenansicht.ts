@@ -20,6 +20,7 @@ export interface KundenansichtKunde {
   produkte: string[]
   lat: number | null
   lon: number | null
+  karten_plz: string | null
   entfernung_km: number | null
   grundlage: Grundlage
   grundlage_text: string
