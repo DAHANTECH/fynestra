@@ -28,7 +28,7 @@ export function useSteuerpaketGeneratorStatus() {
     queryFn: ({ signal }) => apiClient.get<SteuerpaketGeneratorStatus>('/steuerpaket-generator/status', signal),
     retry: false,
     // Läuft ein Generator (auch aus einem anderen Fenster), Status nachziehen, bis er fertig ist.
-    refetchInterval: (query) => (query.state.data?.lauf_aktiv ? 10_000 : false),
+    refetchInterval: (query) => (query.state.data?.lauf_aktiv || query.state.data?.echtlauf_aktiv ? 10_000 : false),
   })
 }
 

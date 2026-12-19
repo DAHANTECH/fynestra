@@ -284,4 +284,7 @@ HTTP-Fehler: 503 bei fehlendem Generator oder ungeeignetem temporären Ziel,
 Bestätigung, 409 bei ungeeignetem oder nicht prüfbarem Git-Checkout,
 502 bei Startfehler oder unlesbarer Ausgabe, 504 bei überschrittener Zeitgrenze.
 Läufe und UStVA-Paritätsabgleiche teilen eine Sperre. Die Zeitgrenze beträgt
-900 Sekunden ab Generatorstart; auch bei Request-Abbruch wird die Prozessgruppe beendet.
+900 Sekunden ab Generatorstart, beim echten Lauf 3600 Sekunden. Beim Probelauf wird
+auch bei Request-Abbruch die Prozessgruppe beendet, der echte Lauf läuft zu Ende.
+Der echte Lauf hält zusätzlich eine Dateisperre im Instanzordner, die der Generator
+erbt: Auch nach einem Neustart der API startet kein zweiter echter Lauf, solange er läuft.

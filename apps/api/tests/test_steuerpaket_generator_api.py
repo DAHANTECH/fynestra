@@ -272,3 +272,37 @@ async def test_abgebrochene_anfrage_beendet_echtlauf_nicht(umgebung, monkeypatch
     ergebnis = await steuerpaket_generator._ECHTLAUF
     assert ergebnis['ergebnis'] == 'ok' and ergebnis['art'] == 'echtlauf'
     assert not steuerpaket_generator.echtlauf_aktiv()
+
+
+async def test_verwaiste_dateisperre_sperrt_echtlauf(umgebung, monkeypatch):
+    # Simuliert einen Generator, der eine abgestürzte API überlebt hat und die Sperre hält.
+    import fcntl
+    klient, generator = umgebung
+    monkeypatch.setattr(settings, 'steuerpaket_echtlauf_erlaubt', True)
+    pfad = steuerpaket_generator._sperrdatei()
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    with open(pfad, 'w') as fremd:
+        fcntl.flock(fremd, fcntl.LOCK_EX)
+        assert (await klient.get(f'{BASIS}/status')).json()['echtlauf_aktiv']
+        assert (await starten(klient, 'echtlauf')).status_code == 409
+        assert not (generator / 'aufruf.json').exists()
+    assert not (await klient.get(f'{BASIS}/status')).json()['echtlauf_aktiv']
+    assert (await starten(klient, 'echtlauf')).status_code == 200
+
+
+async def test_generator_erbt_dateisperre(umgebung, monkeypatch):
+    klient, generator = umgebung
+    monkeypatch.setattr(settings, 'steuerpaket_echtlauf_erlaubt', True)
+    fake_schreiben(generator, pause=0.5)
+    lauf = asyncio.create_task(starten(klient, 'echtlauf'))
+    for _ in range(100):
+        if (generator / 'aufruf.json').exists():
+            break
+        await asyncio.sleep(0.02)
+    assert steuerpaket_generator._sperre_belegt()
+    probe = asyncio.create_task(starten(klient))
+    await asyncio.sleep(0.1)
+    assert not probe.done()   # Probelauf wartet, bis der echte Lauf die Sperre freigibt
+    assert (await lauf).status_code == 200
+    assert (await probe).status_code == 200
+    assert not steuerpaket_generator._sperre_belegt()

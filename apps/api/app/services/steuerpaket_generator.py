@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import json
 import os
 import re
@@ -17,6 +18,8 @@ from app.services import ustva_paritaet
 
 ZEITRAUM_MUSTER = r'^\d{4}-(0[1-9]|1[0-2]|Q[1-4])$'
 GIT_ZEITGRENZE = 5
+# Ein echter Lauf legt in Drive ab; ihn nach 15 Minuten abzuschießen hinterließe ein halbes Paket.
+ZEITGRENZE_ECHTLAUF = 3600
 _PREFIX = '__UVA_GENERATOR__:'
 GeneratorFehler = ustva_paritaet.ParitaetFehler
 _ECHTLAUF: asyncio.Future | None = None
@@ -123,7 +126,8 @@ def _kennzahlen(maschinenzeilen: list[str], zeitraum: str) -> dict[str, str] | N
         return None
 
 
-async def _generator(zeitraum: str, ziel: Path | None) -> dict:
+async def _generator(zeitraum: str, ziel: Path | None, *, zeitgrenze: float | None = None,
+                     pass_fds: tuple[int, ...] = ()) -> dict:
     ordner = settings.steuerpaket_generator_dir.resolve()
     argumente = ['--zeitraum', zeitraum]
     if ziel is not None:
@@ -136,7 +140,7 @@ async def _generator(zeitraum: str, ziel: Path | None) -> dict:
             str(ordner / 'venv/bin/python3'), 'scripts/steuerpaket_de.py', *argumente,
             cwd=ordner, env={**os.environ, 'DATEV_DATA_ROOT': str(settings.datev_data_root)},
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            limit=4 * 1024 * 1024, start_new_session=True,
+            limit=4 * 1024 * 1024, start_new_session=True, pass_fds=pass_fds,
         )
     except OSError:
         raise GeneratorFehler(502, 'Generator konnte nicht gestartet werden') from None
@@ -151,7 +155,7 @@ async def _generator(zeitraum: str, ziel: Path | None) -> dict:
 
     try:
         try:
-            await asyncio.wait_for(lesen(), timeout=ustva_paritaet.ZEITGRENZE)
+            await asyncio.wait_for(lesen(), timeout=zeitgrenze or ustva_paritaet.ZEITGRENZE)
         except asyncio.TimeoutError:
             raise GeneratorFehler(504, 'Zeitgrenze des Generators überschritten') from None
         except ValueError:
@@ -182,14 +186,46 @@ async def _probelauf(zeitraum: str) -> dict:
             return await _generator(zeitraum, ziel)
 
 
+def _sperrdatei() -> Path:
+    return settings.data_dir / settings.app_env / 'steuerpaket-echtlauf.lock'
+
+
+def _sperre_belegt() -> bool:
+    """Prozessübergreifend: hält ein (auch verwaister) Generator die Echtlauf-Sperre?"""
+    pfad = _sperrdatei()
+    if not pfad.exists():
+        return False
+    try:
+        with open(pfad, 'a') as datei:
+            fcntl.flock(datei, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(datei, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return True
+
+
 async def _echtlauf_ausführen(zeitraum: str, bestaetigung: str) -> dict:
     async with ustva_paritaet._LAUF_LOCK:
         await _echtlauf_prüfen(zeitraum, bestaetigung)
-        return await _generator(zeitraum, None)
+        pfad = _sperrdatei()
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(pfad, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise GeneratorFehler(409, 'Ein echter Steuerpaket-Lauf läuft bereits') from None
+            # Der Generator erbt die Sperre: stirbt die API (Neustart, Absturz), hält er sie
+            # weiter, und kein zweiter echter Lauf startet parallel.
+            return await _generator(zeitraum, None, zeitgrenze=ZEITGRENZE_ECHTLAUF, pass_fds=(fd,))
+        finally:
+            os.close(fd)
 
 
 def echtlauf_aktiv() -> bool:
-    return _ECHTLAUF is not None and not _ECHTLAUF.done()
+    return (_ECHTLAUF is not None and not _ECHTLAUF.done()) or _sperre_belegt()
 
 
 async def probelauf(zeitraum: str) -> dict:
