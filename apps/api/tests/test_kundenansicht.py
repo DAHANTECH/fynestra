@@ -314,6 +314,20 @@ async def test_viele_kunden_in_bloecken(umgebung, monkeypatch):
     assert daten['produkte'] == ['Produkt Alpha', 'Zubehör Beta']
 
 
+async def test_adressen_mit_formelzeichen_nie_exportiert(umgebung):
+    db = umgebung['db']
+    await _kunde(db, 'k12', email='+plus@example.com', plz='10115')
+    await db.commit()
+    res = await umgebung['client'].post(
+        '/api/kundenansicht/nachweise/import-csv',
+        files=_datei('email;status;quelle;datum\n+plus@example.com;einwilligung;Formular;2026-01-01\n'))
+    assert res.json()['abgelehnt'] == 1
+    daten = (await umgebung['client'].get('/api/kundenansicht')).json()
+    assert next(k for k in daten['kunden'] if k['id'] == 'k12')['grundlage'] == 'ohne_email'
+    export = await umgebung['client'].get('/api/kundenansicht/brevo-export.csv')
+    assert 'plus@example.com' not in export.text
+
+
 async def test_nachweis_import_nur_csv(umgebung):
     res = await umgebung['client'].post(
         '/api/kundenansicht/nachweise/import-csv',

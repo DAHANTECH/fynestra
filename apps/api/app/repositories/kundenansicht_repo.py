@@ -45,7 +45,9 @@ _UST_IDNR = re.compile(r'^(?:' + '|'.join((
     r'MT\d{8}', r'NL\d{9}B\d{2}', r'PL\d{10}', r'PT\d{9}', r'RO\d{2,10}', r'SE\d{12}',
     r'SI\d{8}', r'SK\d{10}', r'XI(?:\d{9}|\d{12}|GD\d{3}|HA\d{3})', r'CHE\d{9}(?:MWST|TVA|IVA)?',
 )) + r')$')
-_EMAIL = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+# Ein führendes =, +, - würde der Formelschutz im CSV verändern; solche Adressen gelten als
+# ungültig, statt verändert exportiert zu werden (Codex P2).
+_EMAIL = re.compile(r'^[^@\s=+\-][^@\s]*@[^@\s]+\.[^@\s]+$')
 
 GRUNDLAGEN = ('einwilligung', 'bestandskunde_7_3', 'widerspruch', 'grundlage_fehlt', 'ohne_email')
 EXPORTBEREIT = ('einwilligung', 'bestandskunde_7_3')
