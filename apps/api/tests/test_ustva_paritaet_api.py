@@ -17,6 +17,15 @@ from app.services import ustva_paritaet
 MONAT = '2031-04'
 NAME = 'Fantasiekunde Wolkenkeks'
 IST = {'81': 123, '66': 18.25, '46': None, '83': -777.123, '43': 0, '100': 5}
+FAELLE = [
+    {'bestellung': str(1001 + index), 'monat': MONAT, 'kz': kz,
+     'netto': 0.1, 'ust': None, 'brutto': -0.2, 'land': None, 'zahltag': None,
+     'quelle': 'automatik', 'zahltag_korrigiert': False, 'teilsendung': False, 'nachweis': None}
+    for index, kz in enumerate(['81', '86', '41', '43', 'AT', 'OSS', 'unklar', 'ohne_satz', 'unbekannt'])
+]
+FAELLE[1].update(quelle='pruefstand', land='DE', zahltag='2031-04-02', teilsendung=True, nachweis='Testnachweis')
+del FAELLE[1]['zahltag_korrigiert']
+FAELLE[2]['zahltag_korrigiert'] = True
 SOLL = {'21': '12', '81': '123.00', '66': '19.25', '83': '-777.123', '100': '5'}
 
 
@@ -44,9 +53,11 @@ def soll_schreiben(daten, werte):
     (daten / 'fristen.yaml').write_text(yaml.safe_dump({'fristen': [eintrag]}), encoding='utf-8')
 
 
-def fake_schreiben(generator, *, zeile=None, exit_code=0, pause=0):
+def fake_schreiben(generator, *, zeile=None, exit_code=0, pause=0, steuerfallzeile=None):
     if zeile is None:
         zeile = '__UVA_GENERATOR__:' + json.dumps({'monat': MONAT, 'kennzahlen': IST})
+    if steuerfallzeile is None:
+        steuerfallzeile = '__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': FAELLE}, sort_keys=True)
     skript = f'''
 import json, os, sys, time
 from pathlib import Path
@@ -58,6 +69,7 @@ for i in range(35):
     print({NAME!r} + str(i), flush=True)
 print('__UVA__:' + json.dumps({{'monat': {MONAT!r}, 'kennzahlen': {{'83': 9999}}}}), flush=True)
 print({zeile!r}, flush=True)
+print({steuerfallzeile!r}, flush=True)
 time.sleep({pause})
 sys.exit({exit_code})
 '''
@@ -197,7 +209,7 @@ async def test_läufe_sind_serialisiert(umgebung, monkeypatch):
         maximum = max(maximum, aktiv)
         await asyncio.sleep(0.02)
         aktiv -= 1
-        return {'81': Decimal('123')}, 0
+        return {'81': Decimal('123')}, 0, None, 'Generator liefert keine Steuerfälle'
 
     monkeypatch.setattr(ustva_paritaet, '_generator', generator)
     antworten = await asyncio.gather(*(klient.get(f'/api/ustva-paritaet/{MONAT}') for _ in range(3)))
@@ -275,3 +287,86 @@ async def test_lange_rauschzeile_verwirft_den_lauf_nicht(umgebung):
     skript.write_text("print('x' * 200000, flush=True)\n" + skript.read_text(encoding='utf-8'), encoding='utf-8')
     antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
     assert antwort.status_code == 200
+
+
+async def test_steuerfälle_aller_kennzahlarten_unverändert(umgebung):
+    klient, _, _ = umgebung
+    antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 200
+    assert antwort.json()['steuerfaelle_hinweis'] is None
+    assert antwort.json()['steuerfaelle'] == [
+        {**fall, 'netto': '0.1', 'brutto': '-0.2'} for fall in FAELLE
+    ]
+
+
+@pytest.mark.parametrize('fehler', [
+    'fehlt', 'kz', 'monat', 'fallmonat', 'doppelt', 'NaN', 'Infinity', '-Infinity',
+    'betrag_text', 'betrag_bool', 'quelle', 'text', 'bestellung', 'teilsendung',
+    'korrektur', 'korrektur_fehlt', 'liste', 'objekt', 'json', 'feld_fehlt', 'zusatzfeld',
+])
+async def test_steuerfallfehler_lässt_abgleich_gleich(umgebung, fehler):
+    klient, daten, generator = umgebung
+    soll_schreiben(daten, {'81': '123'})
+    fall = dict(FAELLE[0])
+    block = {'monat': MONAT, 'faelle': [fall]}
+    if fehler == 'kz':
+        fall['kz'] = '99'
+    elif fehler == 'monat':
+        block['monat'] = '2031-05'
+    elif fehler == 'fallmonat':
+        fall['monat'] = '2031-05'
+    elif fehler in ('NaN', 'Infinity', '-Infinity'):
+        fall['netto'] = float(fehler)
+    elif fehler == 'betrag_text':
+        fall['netto'] = '0.1'
+    elif fehler == 'betrag_bool':
+        fall['netto'] = True
+    elif fehler == 'quelle':
+        fall['quelle'] = 'andere'
+    elif fehler == 'text':
+        fall['land'] = 1
+    elif fehler == 'bestellung':
+        fall['bestellung'] = None
+    elif fehler == 'teilsendung':
+        fall['teilsendung'] = 1
+    elif fehler == 'korrektur':
+        fall['zahltag_korrigiert'] = 'ja'
+    elif fehler == 'korrektur_fehlt':
+        del fall['zahltag_korrigiert']
+    elif fehler == 'liste':
+        block['faelle'] = {}
+    elif fehler == 'objekt':
+        block['faelle'] = [None]
+    elif fehler == 'feld_fehlt':
+        del fall['nachweis']
+    elif fehler == 'zusatzfeld':
+        fall['zusatz'] = 'Test'
+    zeile = '__STEUERFAELLE__:' + json.dumps(block)
+    if fehler == 'doppelt':
+        zeile += '\n' + zeile
+    elif fehler == 'fehlt':
+        zeile = ''
+    elif fehler == 'json':
+        zeile = '__STEUERFAELLE__:{kaputt'
+    fake_schreiben(generator, steuerfallzeile=zeile,
+                   zeile='__UVA_GENERATOR__:' + json.dumps({'monat': MONAT, 'kennzahlen': {'81': 123}}))
+    antwort = await klient.get(f'/api/ustva-paritaet/{MONAT}')
+    assert antwort.status_code == 200
+    body = antwort.json()
+    assert body['ergebnis'] == 'gleich'
+    assert body['kennzahlen'] == [{'kz': '81', 'soll': '123', 'ist': '123', 'differenz': '0', 'status': 'gleich'}]
+    assert body['steuerfaelle'] is None
+    assert body['steuerfaelle_hinweis'] == (
+        'Generator liefert keine Steuerfälle' if fehler == 'fehlt' else 'Steuerfälle unlesbar')
+
+
+async def test_steuerfälle_dezimalpräzision_und_leere_liste(umgebung):
+    klient, _, generator = umgebung
+    zeile = '__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': [FAELLE[0]]})
+    zeile = zeile.replace('0.1', '123456789012345678901234567890.000000000003')
+    fake_schreiben(generator, steuerfallzeile=zeile)
+    body = (await klient.get(f'/api/ustva-paritaet/{MONAT}')).json()
+    assert body['steuerfaelle'][0]['netto'] == '123456789012345678901234567890.000000000003'
+    fake_schreiben(generator, steuerfallzeile='__STEUERFAELLE__:' + json.dumps({'monat': MONAT, 'faelle': []}))
+    body = (await klient.get(f'/api/ustva-paritaet/{MONAT}')).json()
+    assert body['steuerfaelle'] == [] and body['steuerfaelle_hinweis'] is None

@@ -3,6 +3,21 @@ import { apiClient } from './client'
 
 export type ParitaetStatus = 'gleich' | 'abweichend' | 'nicht_geprueft' | 'kein_soll' | 'fehlt_im_generator'
 export interface GeneratorStatus { generator_eingerichtet: boolean }
+export type SteuerfallKennzahl = '81' | '86' | '41' | '43' | 'AT' | 'OSS' | 'unklar' | 'ohne_satz' | 'unbekannt'
+export interface Steuerfall {
+  bestellung: string
+  monat: string
+  kz: SteuerfallKennzahl
+  netto: string | null
+  ust: string | null
+  brutto: string | null
+  land: string | null
+  zahltag: string | null
+  zahltag_korrigiert?: boolean
+  quelle: 'automatik' | 'pruefstand'
+  teilsendung: boolean
+  nachweis: string | null
+}
 export interface ParitaetAntwort {
   monat: string
   ergebnis: 'gleich' | 'abweichend' | 'kein_soll'
@@ -10,6 +25,8 @@ export interface ParitaetAntwort {
   kennzahlen: { kz: string; soll: string | null; ist: string | null; differenz: string | null; status: ParitaetStatus }[]
   /** Generator mit Exit 2 beendet: Paket nicht versandfertig, Kennzahlen trotzdem gerechnet. */
   paket_gate_rot: boolean
+  steuerfaelle: Steuerfall[] | null
+  steuerfaelle_hinweis: string | null
 }
 
 export function useGeneratorStatusQuery() {
