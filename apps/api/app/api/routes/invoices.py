@@ -76,6 +76,9 @@ class InvoiceRowOut(BaseModel):
     notes: Optional[str] = None
     is_cancelled: bool = False
     created_at: str
+    # Eigene Rechnung mit Stornorechnung (Original oder Gegenbeleg); der Beleg selbst bleibt unverändert.
+    storno_paar: bool = False
+    export_hinweis: Optional[str] = None
 
 
 class InvoiceDetailOut(InvoiceRowOut):
@@ -531,13 +534,14 @@ async def update_invoice_payment_status(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not found:
         raise HTTPException(status_code=404, detail='Rechnung nicht gefunden.')
+    hinweis = None
     if await ist_eigene_rechnung(db, invoice_id):
         # Zahltag bestimmt bei Ist-Versteuerung den Monat im Generator: Übergabe neu schreiben.
-        await schreibe_export_sicher(db)
+        hinweis = await schreibe_export_sicher(db)
     detail = await fetch_invoice_by_id(db, invoice_id)
     if detail is None:
         raise HTTPException(status_code=404, detail='Rechnung nicht gefunden.')
-    return InvoiceRowOut(**{k: v for k, v in vars(detail).items() if k != 'positions'})
+    return InvoiceRowOut(**{k: v for k, v in vars(detail).items() if k != 'positions'}, export_hinweis=hinweis)
 
 
 @router.post('/invoices/{invoice_id}/cancel', response_model=InvoiceRowOut)

@@ -45,6 +45,7 @@ class InvoiceRow:
     is_cancelled: bool
     created_at: str
     bezahlt_am: Optional[str] = field(default=None, kw_only=True)
+    storno_paar: bool = field(default=False, kw_only=True)
 
 
 @dataclass
@@ -117,12 +118,19 @@ _LIST_SQL = """
         bt.description,
         bt.notes,
         COALESCE(bt.is_cancelled, 0) AS is_cancelled,
-        bt.created_at
+        bt.created_at,
+        {paar} AS storno_paar
     FROM belegtransaktion bt
     JOIN customer c ON c.id = bt.customer_id
     WHERE bt.type   = 'income'
       AND bt.source = 'manual'
 """
+
+# Eigene Rechnung, die storniert ist oder selbst eine Stornorechnung ist (Migration 116).
+_STORNO_PAAR = """EXISTS (SELECT 1 FROM eigene_rechnung er WHERE er.belegtransaktion_id = bt.id
+        AND (er.art = 'storno' OR EXISTS (SELECT 1 FROM eigene_rechnung s
+                                          WHERE s.storno_von = er.belegtransaktion_id)))"""
+_LIST_SQL = _LIST_SQL.replace('{paar}', _STORNO_PAAR)
 
 _POSITIONS_SQL = """
     SELECT id, position_nr, description,
@@ -156,6 +164,7 @@ def _map_row(r) -> InvoiceRow:
         notes=r['notes'],
         is_cancelled=bool(r['is_cancelled']),
         created_at=str(r['created_at']),
+        storno_paar=bool(r['storno_paar']),
     )
 
 
@@ -202,9 +211,9 @@ async def fetch_invoices(
         conditions_extra.append('bt.customer_id = :customer_id')
         named['customer_id'] = customer_id
     if state == 'active':
-        conditions_extra.append('bt.is_cancelled = 0')
+        conditions_extra.append(f'bt.is_cancelled = 0 AND NOT {_STORNO_PAAR}')
     elif state == 'cancelled':
-        conditions_extra.append('bt.is_cancelled = 1')
+        conditions_extra.append(f'(bt.is_cancelled = 1 OR {_STORNO_PAAR})')
     elif state != 'all':
         raise ValueError(f'Ungueltiger Rechnungsfilter: {state!r}')
     if conditions_extra:

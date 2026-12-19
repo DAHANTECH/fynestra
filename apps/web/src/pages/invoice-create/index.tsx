@@ -45,7 +45,9 @@ const EMPTY_POS: DraftPosition = {
 }
 const CUSTOM_PRODUCT_VALUE = '__custom__'
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  // Lokales Datum: toISOString() liefert UTC und nach Mitternacht den Vortag.
+  const heute = new Date()
+  return `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, '0')}-${String(heute.getDate()).padStart(2, '0')}`
 }
 
 function fieldsetStyle(): CSSProperties {

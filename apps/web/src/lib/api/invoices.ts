@@ -30,6 +30,10 @@ export interface InvoiceRow {
   notes: string | null
   is_cancelled: boolean
   created_at: string
+  /** Eigene Rechnung mit Stornorechnung (Original oder Gegenbeleg). */
+  storno_paar?: boolean
+  /** Hinweis, wenn die Übergabe an den Steuerpaket-Generator nach einer Änderung fehlschlug. */
+  export_hinweis?: string | null
 }
 
 export interface InvoiceDetail extends InvoiceRow {

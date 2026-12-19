@@ -200,7 +200,7 @@ def vorlagen_daten(dok: dict) -> dict:
     """daten.json für die PDF-Vorlage (Stil Precision, `erstelle_rechnung.py`)."""
     v, k = dok['verkaeufer'], dok['kunde']
     storno = dok['art'] == 'storno'
-    zeile = ' · '.join(t for t in (v.get('inhaber'), v.get('rechtsform')) if t)
+    zeile = v.get('inhaber') or ''
     adresse = f'{v["strasse"]} · {v["plz"]} {v["ort"]}'
     ids = ' · '.join(t for t in (f'USt-IdNr. {v["ust_idnr"]}' if v.get('ust_idnr') else '',
                                   f'St-Nr. {v["st_nr"]}' if v.get('st_nr') else '') if t)
@@ -245,10 +245,88 @@ def vorlagen_daten(dok: dict) -> dict:
     }
 
 
+def _eur(wert) -> str:
+    return f'{_d(wert):,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _rendere_pdf_eingebaut(dok: dict) -> bytes:
+    """Schlichte Rechnung (reportlab) für Installationen ohne eigene Vorlage. Inhalt wie die Vorlage:
+    Pflichtangaben § 14 Abs. 4 UStG, Positionen, Netto und USt je Satz, Hinweise."""
+    from io import BytesIO
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas
+
+    v, k = dok['verkaeufer'], dok['kunde']
+    storno = dok['art'] == 'storno'
+    puffer = BytesIO()
+    c = canvas.Canvas(puffer, pagesize=A4)
+    breite, hoehe = A4
+    y = hoehe - 20 * mm
+
+    def zeile(text, x=20 * mm, schrift='Helvetica', groesse=9, rechts=False):
+        c.setFont(schrift, groesse)
+        (c.drawRightString if rechts else c.drawString)(x, y, str(text))
+
+    zeile(v['name'], schrift='Helvetica-Bold', groesse=12)
+    zeile(('Stornorechnung ' if storno else 'Rechnung ') + dok['nummer'], x=breite - 20 * mm,
+          schrift='Helvetica-Bold', groesse=12, rechts=True)
+    for text in (v.get('inhaber'), f'{v["strasse"]}, {v["plz"]} {v["ort"]}', v.get('email')):
+        if text:
+            y -= 5 * mm
+            zeile(text)
+    y -= 12 * mm
+    for text in (k['name'], k.get('zusatz'), k['strasse'], f'{k["plz"]} {k["ort"]}',
+                 k['land'] if k['land'] != 'DE' else None,
+                 f'USt-IdNr. {k["ust_idnr"]}' if k.get('ust_idnr') else None):
+        if text:
+            zeile(text)
+            y -= 5 * mm
+    y -= 4 * mm
+    zeile(f'Rechnungsdatum {_datum_de(dok["rechnungsdatum"])} · Leistungsdatum {_datum_de(dok["leistungsdatum"])}'
+          + ('' if storno else f' · fällig am {_datum_de(dok["faellig_am"])}'))
+    y -= 10 * mm
+    for p in dok['positionen']:
+        zeile(f'{p["nr"]}. {p["beschreibung"][:70]}')
+        zeile(f'{p["menge"]} {p["einheit"]} x {_eur(p["einzelpreis_netto"])} · USt {_d(p["ust_satz"]) * 100:g} %',
+              x=135 * mm, rechts=True)
+        zeile(f'{_eur(p["netto"])} EUR', x=breite - 20 * mm, rechts=True)
+        y -= 6 * mm
+    y -= 4 * mm
+    zeile('Nettobetrag', x=135 * mm)
+    zeile(f'{_eur(dok["summen"]["netto"])} EUR', x=breite - 20 * mm, rechts=True)
+    for g in dok['gruppen']:
+        y -= 5 * mm
+        zeile(f'USt {_d(g["ust_satz"]) * 100:g} % auf {_eur(g["netto"])}', x=135 * mm)
+        zeile(f'{_eur(g["ust"])} EUR', x=breite - 20 * mm, rechts=True)
+    y -= 6 * mm
+    zeile('Gesamtbetrag', x=135 * mm, schrift='Helvetica-Bold')
+    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=breite - 20 * mm, schrift='Helvetica-Bold', rechts=True)
+    y -= 12 * mm
+    texte = [t for t in (dok.get('hinweis'), dok.get('notiz')) if t]
+    if storno:
+        zu = dok['storno_zu']
+        texte.insert(0, f'Storno zu Rechnung {zu["nummer"]} vom {_datum_de(zu["rechnungsdatum"])}.')
+    if v.get('iban') and not storno:
+        texte.append(f'Bankverbindung: IBAN {v["iban"]}' + (f' · BIC {v["bic"]}' if v.get('bic') else ''))
+    for text in texte:
+        zeile(text[:110])
+        y -= 5 * mm
+    ids = ' · '.join(t for t in (f'USt-IdNr. {v["ust_idnr"]}' if v.get('ust_idnr') else '',
+                                  f'St-Nr. {v["st_nr"]}' if v.get('st_nr') else '') if t)
+    y = 15 * mm
+    zeile(f'{v["name"]} · {v["strasse"]}, {v["plz"]} {v["ort"]} · {ids}', groesse=7)
+    c.showPage()
+    c.save()
+    return puffer.getvalue()
+
+
 def _rendere_pdf(dok: dict) -> bytes:
     skript = settings.rechnung_pdf_skript
-    if not skript or not Path(skript).is_file():
-        raise DokumentFehler(503, 'PDF-Vorlage nicht eingerichtet (RECHNUNG_PDF_SKRIPT).')
+    if not skript:
+        return _rendere_pdf_eingebaut(dok)
+    if not Path(skript).is_file():
+        raise DokumentFehler(503, 'PDF-Vorlage (RECHNUNG_PDF_SKRIPT) nicht gefunden.')
     with tempfile.TemporaryDirectory(prefix='fynestra-rechnung-') as tmp:
         daten = Path(tmp) / 'daten.json'
         daten.write_text(json.dumps(vorlagen_daten(dok), ensure_ascii=False), encoding='utf-8')

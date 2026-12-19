@@ -10,6 +10,7 @@ schreibt die Datei vollständig neu (atomar), ebenso jeder Start der Anwendung.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -23,6 +24,8 @@ from app.core.config import settings
 FORMAT = 'fynestra-eigene-rechnungen'
 VERSION = 1
 _LOG = logging.getLogger(__name__)
+# Lesen und Veröffentlichen als ein Abschnitt: ein älterer Stand darf einen neueren nie überschreiben.
+_LOCK = asyncio.Lock()
 
 
 def export_aktiv() -> bool:
@@ -68,13 +71,16 @@ async def schreibe_export(db: aiosqlite.Connection) -> Path | None:
     """Schreibt die Übergabedatei neu, wenn der Export aktiv ist. Gibt den Pfad zurück."""
     if not export_aktiv():
         return None
-    inhalt = await export_inhalt(db)
-    ziel = export_pfad()
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ziel.with_name(f'.{ziel.name}.{os.getpid()}.tmp')
-    tmp.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding='utf-8')
-    os.replace(tmp, ziel)
-    return ziel
+    async with _LOCK:
+        if db.in_transaction:
+            await db.commit()
+        inhalt = await export_inhalt(db)
+        ziel = export_pfad()
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ziel.with_name(f'.{ziel.name}.{os.getpid()}.tmp')
+        tmp.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding='utf-8')
+        os.replace(tmp, ziel)
+        return ziel
 
 
 async def schreibe_export_sicher(db: aiosqlite.Connection) -> str | None:

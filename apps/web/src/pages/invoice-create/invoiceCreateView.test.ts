@@ -340,6 +340,7 @@ describe('Eigene Rechnungen in der Rechnungsliste', () => {
   const old = { ...own, id: 'alte-1', invoice_number: 'RE-2026-001' }
   const storno = vi.fn(), cancel = vi.fn(), remove = vi.fn()
   beforeEach(() => {
+    vi.spyOn(eigeneApi, 'useEigeneRechnungenQuery').mockReturnValue({ data: [] } as never)
     ui.slots = []; ui.index = 0; ui.effects = []; ui.changed = false
     storno.mockReset().mockResolvedValue({ rechnung: { id: 'storno-1' }, hinweis: null })
     cancel.mockReset(); remove.mockReset()
@@ -382,5 +383,15 @@ describe('Eigene Rechnungen in der Rechnungsliste', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(listElements().find(e => e.props.role === 'alert')?.props.children).toBe('Bereits storniert.')
     expect(cancel).not.toHaveBeenCalled()
+  })
+})
+
+describe('Entwurf: Einzelpreis mit vier Nachkommastellen', () => {
+  it('behält 0,0125 im Nettomodus und rechnet Brutto auf vier Stellen zurück', () => {
+    const basis = { customerId: 'k1', steuerfall: 'inland' as const, leistungsdatum: '2026-12-18', title: '', notes: '', zahlungszielTage: 14 }
+    const netto = buildEntwurfBody({ ...basis, mode: 'netto', positions: [{ description: 'Kleinteil', quantity: 1000, unit_price: 0.0125, ust_rate: 0.19 }] })
+    expect(netto.positionen[0].unit_price_netto).toBe(0.0125)
+    const brutto = buildEntwurfBody({ ...basis, mode: 'brutto', positions: [{ description: 'Teil', quantity: 1, unit_price: 10, ust_rate: 0.19 }] })
+    expect(brutto.positionen[0].unit_price_netto).toBe(8.4034)
   })
 })

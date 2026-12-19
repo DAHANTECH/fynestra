@@ -19,6 +19,8 @@ from app.repositories import eigene_rechnung_repo as repo
 from app.repositories.company_profile_repo import update_company_profile
 from app.services import eigene_rechnung_dokument as dokument
 
+dokument.__dict__.setdefault('_rendere_pdf_original', dokument._rendere_pdf)
+
 PROFIL = {
     'company_name': 'Muster Handel', 'inhaber': 'Max Muster', 'strasse': 'Teststr. 1', 'plz': '10115',
     'ort': 'Berlin', 'land': 'DE', 'email': 'rechnung@example.com', 'st_nr_de': '12/345/67890',
@@ -350,3 +352,34 @@ async def test_dublettenzusammenfuehrung_haengt_rechnung_um_inhalt_bleibt(umgebu
     await db.commit()
     neu = (await c.get(f'/api/eigene-rechnungen/{rechnung["id"]}')).json()
     assert neu['customer_id'] == 'ziel' and neu['dokument']['kunde']['name'] == 'Kunde de'
+
+
+async def test_eingebaute_pdf_ohne_vorlage(umgebung, monkeypatch):
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', None)
+    rechnung = await _finalisiert(umgebung['client'])
+    r = await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')
+    assert r.status_code == 200 and r.content.startswith(b'%PDF') and b'factur-x.xml' in r.content
+
+
+async def test_liste_zeigt_stornopaar_unter_storniert(umgebung):
+    c = umgebung['client']
+    original = await _finalisiert(c)
+    aktiv = await _finalisiert(c)
+    await c.post(f'/api/eigene-rechnungen/{original["id"]}/storno')
+    aktive = [r['invoice_number'] for r in (await c.get('/api/invoices', params={'state': 'active'})).json()]
+    storniert = (await c.get('/api/invoices', params={'state': 'cancelled'})).json()
+    assert aktive == [aktiv['nummer']]
+    assert sorted(r['invoice_number'] for r in storniert) == ['FYR-2026-0001', 'FYR-2026-0003']
+    assert all(r['storno_paar'] and not r['is_cancelled'] for r in storniert)
+
+
+async def test_zahlstatus_meldet_fehlende_uebergabe(umgebung, monkeypatch, tmp_path):
+    c = umgebung['client']
+    rechnung = await _finalisiert(c)
+    monkeypatch.setattr(settings, 'app_env', 'live')
+    monkeypatch.setattr(settings, 'steuerpaket_generator_dir', tmp_path)
+    monkeypatch.setattr(settings, 'datev_data_root', tmp_path / 'datei_statt_ordner.txt')
+    (tmp_path / 'datei_statt_ordner.txt').write_text('x')
+    r = await c.patch(f'/api/invoices/{rechnung["id"]}/payment-status', json={'status': 'paid', 'paid_on': '2026-12-19'})
+    assert r.status_code == 200 and r.json()['export_hinweis'].startswith('Übergabe an den Steuerpaket-Generator')

@@ -98,7 +98,10 @@ export function buildEntwurfBody(args: {
     notiz: args.notes.trim() || null,
     zahlungsziel_tage: args.zahlungszielTage,
     positionen: args.positions.map(position => {
-      const input = toPositionInput(position, args.mode)
+      // Einzelpreis mit bis zu vier Nachkommastellen (wie die API), damit ein Entwurf beim Speichern
+      // seinen Preis nicht verliert; die Zeile rundet erst der Server auf Cent.
+      const netto = args.mode === 'netto' ? position.unit_price : position.unit_price / (1 + position.ust_rate)
+      const input = { ...toPositionInput(position, args.mode), unit_price_netto: Math.round(netto * 10000) / 10000 }
       const rate = args.steuerfall === 'inland' ? input.ust_rate : 0
       if (![0, 0.07, 0.19].includes(rate)) throw new Error('Ungültiger Umsatzsteuersatz.')
       return { ...input, einheit: position.einheit?.trim() || 'Stk.', ust_rate: rate as UstSatz }

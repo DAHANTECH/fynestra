@@ -1,5 +1,5 @@
 import { apiUrl } from '@/lib/api/client'
-import { istEigeneNummer, useStorniereEigeneRechnung, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
+import { istEigeneNummer, useEigeneRechnungenQuery, useStorniereEigeneRechnung, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
 import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { AlertTriangle, Ban, Download, Eye, FileCode2, FileText, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react'
 import { useCancelInvoice, useDeleteInvoice, useInvoicesQuery, useInvoiceDetailQuery, useUpdatePaymentStatus } from '@/lib/api/invoices'
@@ -202,6 +202,9 @@ function StatusSelect({ invoiceId, currentStatus }: { invoiceId: string; current
           </option>
         ))}
       </select>
+      {updateMut.data?.export_hinweis && (
+        <span title={updateMut.data.export_hinweis} style={{ color: 'var(--color-warning)', fontSize: 13, lineHeight: 1, cursor: 'help' }}>!</span>
+      )}
       {hasError && (
         <span
           title="Fehler beim Speichern - bitte erneut versuchen"
@@ -384,6 +387,11 @@ export function InvoiceList() {
   const selectAllRef = useRef<HTMLInputElement | null>(null)
   const cancelMut = useCancelInvoice()
   const stornoMut = useStorniereEigeneRechnung()
+  const { data: eigeneRechnungen = [] } = useEigeneRechnungenQuery()
+  // Stornorechnungen und bereits stornierte eigene Rechnungen bekommen keinen Storno-Knopf.
+  const nichtStornierbar = useMemo(() => new Set(
+    eigeneRechnungen.filter(r => r.art === 'storno' || r.storniert_durch).map(r => r.id),
+  ), [eigeneRechnungen])
   const [actionError, setActionError] = useState<string | null>(null)
   const [stornoHinweis, setStornoHinweis] = useState<string | null>(null)
   const actionLock = useRef(false)
@@ -710,7 +718,7 @@ export function InvoiceList() {
                 </div>
                 <div style={{ padding: '6px 12px', fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                   {inv.invoice_number ?? <span style={{ color: 'var(--color-text-muted)' }}>-</span>}
-                  {inv.is_cancelled && <span style={{ display: 'block', marginTop: 2, color: 'var(--color-danger)', fontSize: 10, fontWeight: 700 }}>STORNIERT</span>}
+                  {(inv.is_cancelled || inv.storno_paar) && <span style={{ display: 'block', marginTop: 2, color: 'var(--color-danger)', fontSize: 10, fontWeight: 700 }}>STORNIERT</span>}
                 </div>
                 <div style={{ padding: '6px 12px', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {inv.customer_name}
@@ -782,10 +790,10 @@ export function InvoiceList() {
                       <FileCode2 size={13} />
                     </a>
                   )}
-                  {!inv.is_cancelled && (
+                  {!inv.is_cancelled && !nichtStornierbar.has(inv.id) && (
                     <button
                       type="button"
-                      onClick={() => { setActionError(null); setPendingAction({ kind: 'cancel', invoiceId: inv.id, invoiceNumber: inv.invoice_number }) }}
+                      onClick={() => { setActionError(null); setStornoHinweis(null); setPendingAction({ kind: 'cancel', invoiceId: inv.id, invoiceNumber: inv.invoice_number }) }}
                       title={istEigeneNummer(inv.invoice_number) ? 'Stornorechnung' : 'Rechnung stornieren'}
                       aria-label={istEigeneNummer(inv.invoice_number) ? 'Stornorechnung' : 'Rechnung stornieren'}
                       disabled={cancelMut.isPending || stornoMut.isPending}

@@ -261,7 +261,10 @@ def prüfe(*, steuerfall: str, leistungsdatum: Optional[str], positionen: list[d
     land = kunde.get('land') or ''
     saetze = {_d(p['ust_rate']) for p in positionen}
     if steuerfall == 'inland':
-        if land != 'DE':
+        if land in EU_OHNE_DE and not kunde.get('ust_idnr'):
+            fehler.append('EU-Privatkunde (OSS, Steuersatz des Ziellands) ist kein Steuerfall eigener '
+                          'Rechnungen; der Steuerpaket-Generator führt ihn nur über den Shop.')
+        elif land != 'DE':
             fehler.append('Inland nur für Kunden in Deutschland; sonst igL, Ausfuhr oder Reverse Charge wählen.')
         if not saetze <= set(INLAND_SAETZE):
             fehler.append('Inland: jede Position mit 19 % oder 7 %.')
