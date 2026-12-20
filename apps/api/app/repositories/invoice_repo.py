@@ -313,13 +313,15 @@ async def fetch_woocommerce_revenue_summary(
     # ausweist. EINE Quelle: income_realisierungs_filter (Alias bt). Stornos via is_cancelled.
     realis_filter = income_realisierungs_filter(await _has_order_snapshot(db), alias='bt', has_positions=await _table_exists(db, 'belegtransaktion_position'))
     quellen_filter = '' if alle_quellen else "AND bt.source = 'woocommerce'"
+    # Stornopaare eigener Rechnungen verrechnen sich im Umsatz, zählen aber nicht als Verkauf.
+    paar = STORNO_PAAR_SQL if alle_quellen and await _table_exists(db, 'eigene_rechnung') else '0'
 
     async with db.execute(
         f"""
         SELECT
             bt.month AS month,
             -- Bestellungen, nicht Zeilen: Teilbelege (Migration 104) teilen die Bestell-ID.
-            COUNT(DISTINCT COALESCE(bt.external_id, bt.id)) AS orders,
+            COUNT(DISTINCT CASE WHEN {paar} THEN NULL ELSE COALESCE(bt.external_id, bt.id) END) AS orders,
             COALESCE(SUM(bt.brutto), 0.0) AS brutto,
             COALESCE(SUM(bt.netto), 0.0) AS netto,
             COALESCE(SUM(bt.ust_amount), 0.0) AS ust_amount

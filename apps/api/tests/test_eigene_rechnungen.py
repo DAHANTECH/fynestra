@@ -681,3 +681,15 @@ async def test_bruttozeilen_passen_zum_rechnungskopf(umgebung):
             'SELECT bt.brutto, (SELECT ROUND(SUM(total_brutto), 2) FROM belegtransaktion_position p'
             ' WHERE p.belegtransaktion_id = bt.id) FROM belegtransaktion bt WHERE bt.id = ?', (bt_id,))).fetchone()
         assert abs(kopf) == 59.68 and round(kopf, 2) == zeilen
+
+
+async def test_cockpit_zaehlt_stornopaar_nicht_als_verkauf(umgebung):
+    """Cockpit-Verkaufszähler mit allen Quellen: Stornopaar zählt nicht, Umsatz verrechnet sich (Codex Runde 15)."""
+    from app.repositories.invoice_repo import fetch_woocommerce_revenue_summary
+    c, db = umgebung['client'], umgebung['db']
+    await _finalisiert(c)
+    storniert = await _finalisiert(c)
+    await c.post(f'/api/eigene-rechnungen/{storniert["id"]}/storno')
+    summe = await fetch_woocommerce_revenue_summary(db, 2026, alle_quellen=True)
+    assert sum(m.orders for m in summe.months) == 1
+    assert round(sum(m.netto for m in summe.months), 2) == 109.99
