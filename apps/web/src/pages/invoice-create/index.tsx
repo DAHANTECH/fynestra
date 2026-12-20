@@ -32,7 +32,6 @@ import {
   aufNullSatz,
   zurueckZuInland,
   INLAND_SAETZE,
-  type GemerkterSatz,
   type DraftPosition,
   type PriceMode,
 } from './invoiceCreateView'
@@ -160,7 +159,6 @@ export default function InvoiceCreatePage() {
   const [chosenSteuerfall, setChosenSteuerfall] = useState<Steuerfall | null>(null)
   const [befunde, setBefunde] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const gemerkteSaetze = useRef<GemerkterSatz[] | null>(null)
   const actionLock = useRef(false)
   const [hinweis, setHinweis] = useState<string | null>(null)
   const [pdfSha256, setPdfSha256] = useState<string | null>(null)
@@ -217,17 +215,7 @@ export default function InvoiceCreatePage() {
   }, [customerMode, selectedCustomer?.id, selectedCustomer?.ust_idnr])
 
   useEffect(() => {
-    if (steuerfall === 'inland') {
-      const gemerkt = gemerkteSaetze.current
-      gemerkteSaetze.current = null
-      setPositions(prev => zurueckZuInland(prev, priceMode, gemerkt))
-      return
-    }
-    setPositions(prev => {
-      const { positions: umgestellt, gemerkt } = aufNullSatz(prev, priceMode)
-      if (gemerkt) gemerkteSaetze.current = gemerkt
-      return umgestellt
-    })
+    setPositions(prev => steuerfall === 'inland' ? zurueckZuInland(prev, priceMode) : aufNullSatz(prev, priceMode))
   }, [steuerfall])
 
   function showError(error: unknown) {
@@ -286,11 +274,16 @@ export default function InvoiceCreatePage() {
     const unitPrice = priceMode === 'brutto'
       ? Math.round(product.default_price_netto * (1 + rate) * 100) / 100
       : product.default_price_netto
+    const inlandRate = INLAND_SAETZE.includes(product.ust_rate) ? product.ust_rate : 0.19
     updatePos(i, {
       description: product.name,
       einheit: product.unit,
       unit_price: unitPrice,
       ust_rate: rate,
+      // Steuerfrei gewählt: Inlandssatz des Artikels merken, damit ein Rückwechsel ihn nutzt.
+      inland_vorher: rate === 0 && steuerfall !== 'inland'
+        ? { ust_rate: inlandRate, unit_price: priceMode === 'brutto' ? Math.round(product.default_price_netto * (1 + inlandRate) * 100) / 100 : product.default_price_netto, modus: priceMode, netto: unitPrice }
+        : undefined,
     })
   }
 

@@ -420,23 +420,36 @@ describe('Entwurf: Einzelpreis mit vier Nachkommastellen', () => {
 })
 
 describe('Steuerfallwechsel', () => {
+  const start = [
+    { description: 'a', quantity: 1, unit_price: 9.99, ust_rate: 0.19 },
+    { description: 'b', quantity: 2, unit_price: 10.7, ust_rate: 0.07 },
+  ]
+
   it('stellt beim Rückwechsel zu Inland Sätze und unveränderte Preise exakt wieder her', () => {
-    const start = [
-      { description: 'a', quantity: 1, unit_price: 9.99, ust_rate: 0.19 },
-      { description: 'b', quantity: 2, unit_price: 10.7, ust_rate: 0.07 },
-    ]
-    const { positions: igl, gemerkt } = aufNullSatz(start, 'brutto')
+    const igl = aufNullSatz(start, 'brutto')
     expect(igl.map(p => [p.ust_rate, p.unit_price])).toEqual([[0, 8.395], [0, 10]])
-    expect(zurueckZuInland(igl, 'brutto', gemerkt)).toEqual(start)
+    expect(zurueckZuInland(aufNullSatz(igl, 'brutto'), 'brutto')).toEqual(start)  // igL -> Ausfuhr -> Inland
   })
 
-  it('rechnet geänderte Preise beim Rückwechsel um und nimmt ohne Gedächtnis 19 %', () => {
+  it('behält die Zuordnung nach dem Löschen einer Position (Codex Runde 4)', () => {
+    const ohneA = aufNullSatz(start, 'brutto').slice(1)
+    expect(zurueckZuInland(ohneA, 'brutto')).toEqual([start[1]])
+  })
+
+  it('rechnet nach Moduswechsel aus netto um (Codex Runde 4)', () => {
+    const igl = aufNullSatz([{ description: 'a', quantity: 1, unit_price: 119, ust_rate: 0.19 }], 'brutto')
+    expect(zurueckZuInland(igl, 'netto')).toEqual([{ description: 'a', quantity: 1, unit_price: 100, ust_rate: 0.19 }])
+    expect(zurueckZuInland(igl, 'brutto')[0].unit_price).toBe(119)
+  })
+
+  it('rechnet geänderte Preise um und nimmt ohne Gedächtnis 19 %', () => {
     const igl = [{ description: 'a', quantity: 1, unit_price: 100, ust_rate: 0 }]
-    expect(zurueckZuInland(igl, 'brutto', null)).toEqual([{ ...igl[0], ust_rate: 0.19, unit_price: 119 }])
-    expect(zurueckZuInland(igl, 'netto', [{ ust_rate: 0.07, unit_price: 5, umgerechnet: 5 }]))
-      .toEqual([{ ...igl[0], ust_rate: 0.07, unit_price: 100 }])
+    expect(zurueckZuInland(igl, 'brutto')).toEqual([{ ...igl[0], ust_rate: 0.19, unit_price: 119 }])
+    const geaendert = aufNullSatz([{ description: 'a', quantity: 1, unit_price: 5, ust_rate: 0.07 }], 'netto')
+      .map(p => ({ ...p, unit_price: 100 }))
+    expect(zurueckZuInland(geaendert, 'netto')).toEqual([{ description: 'a', quantity: 1, unit_price: 100, ust_rate: 0.07 }])
     const inland = [{ description: 'a', quantity: 1, unit_price: 1, ust_rate: 0.07 }]
-    expect(zurueckZuInland(inland, 'brutto', null)).toBe(inland)
+    expect(zurueckZuInland(inland, 'brutto')).toBe(inland)
     expect(INLAND_SAETZE).toEqual([0.07, 0.19])
   })
 })

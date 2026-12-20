@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import List, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,8 +23,22 @@ router = APIRouter(tags=['eigene-rechnungen'])
 _ERLAUBTE_SAETZE = (0.0, 0.07, 0.19)
 
 
+def _berlin_jetzt(jetzt_utc: datetime) -> datetime:
+    """Geschäftszeit Europe/Berlin; ohne Zeitzonendaten (schlankes Docker-Image) nach EU-Regel:
+    Sommerzeit vom letzten Sonntag im März bis zum letzten Sonntag im Oktober, je 01:00 UTC."""
+    try:
+        return jetzt_utc.astimezone(ZoneInfo('Europe/Berlin'))
+    except ZoneInfoNotFoundError:
+        def letzter_sonntag(monat: int) -> datetime:
+            tag = datetime(jetzt_utc.year, monat, 31, 1, tzinfo=timezone.utc)
+            return tag - timedelta(days=(tag.weekday() + 1) % 7)
+        sommer = letzter_sonntag(3) <= jetzt_utc < letzter_sonntag(10)
+        return jetzt_utc.astimezone(timezone(timedelta(hours=2 if sommer else 1)))
+
+
 def _heute() -> date:
-    return date.today()
+    """Rechnungsdatum und Nummernjahr nach deutscher Geschäftszeit, nicht nach der Serverzeitzone."""
+    return _berlin_jetzt(datetime.now(timezone.utc)).date()
 
 
 def _fehler(exc: Exception) -> HTTPException:

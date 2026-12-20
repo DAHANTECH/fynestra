@@ -445,3 +445,42 @@ async def test_archiv_pdf_erfuellt_pdfa3_grundlagen(umgebung, monkeypatch):
                             or schrift['/DescendantFonts'][0].get_object()['/FontDescriptor']).get_object()
             assert {'/FontFile', '/FontFile2', '/FontFile3'} & set(beschreibung), schrift['/BaseFont']
     assert 'factur-x.xml' in pdf.attachments
+
+
+@pytest.mark.parametrize('utc, erwartet', [
+    ('2026-12-31T23:30:00', '2027-01-01'),   # Neujahr in Berlin, UTC noch Vorjahr
+    ('2027-03-28T00:59:00', '2027-03-28'),   # vor der Umstellung (+1)
+    ('2027-06-30T22:30:00', '2027-07-01'),   # Sommerzeit (+2)
+    ('2027-10-30T22:30:00', '2027-10-31'),   # noch Sommerzeit
+    ('2027-10-31T23:30:00', '2027-11-01'),   # Winterzeit (+1)
+])
+@pytest.mark.parametrize('ohne_zeitzonendaten', [False, True])
+def test_rechnungsdatum_nach_berliner_geschaeftszeit(monkeypatch, utc, erwartet, ohne_zeitzonendaten):
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfoNotFoundError
+    if ohne_zeitzonendaten:
+        def fehlt(_name):
+            raise ZoneInfoNotFoundError('Europe/Berlin')
+        monkeypatch.setattr(routen, 'ZoneInfo', fehlt)
+    jetzt = datetime.fromisoformat(utc).replace(tzinfo=timezone.utc)
+    assert routen._berlin_jetzt(jetzt).date().isoformat() == erwartet
+
+
+async def test_eingebaute_pdf_kopf_ueberlappt_nicht(umgebung, monkeypatch):
+    """Langer Firmenname wird links umbrochen und endet vor der Rechnungsnummer (Codex Runde 4)."""
+    from pypdf import PdfReader
+    from reportlab.pdfbase import pdfmetrics
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', None)
+    name = 'Muster Dienstleistungen und Beratung für Handel und Handwerk GmbH'
+    await update_company_profile(umgebung['db'], {'company_name': name})
+    await umgebung['db'].commit()
+    rechnung = await _finalisiert(umgebung['client'])
+    seite = PdfReader(BytesIO((await umgebung['client'].get(
+        f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')).content)).pages[0]
+    stuecke = []
+    seite.extract_text(visitor_text=lambda t, cm, tm, *_: stuecke.append((t.strip(), tm[4], tm[5])) if t.strip() else None)
+    titel = next(s for s in stuecke if s[0] == f'Rechnung {rechnung["nummer"]}')
+    nachbarn = [s for s in stuecke if abs(s[2] - titel[2]) < 1 and s is not titel]
+    assert nachbarn and all(x + pdfmetrics.stringWidth(t, 'FyVeraBd', 12) < titel[1] for t, x, _ in nachbarn)
+    assert name in ' '.join(seite.extract_text().split())

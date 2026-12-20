@@ -21,6 +21,7 @@ Betreiberdaten werden lokal konfiguriert und gehören nicht ins Repository. Für
 | `DATEV_ANNUAL_YEARS` | Kommagetrennte vierstellige Jahre für den Jahresabschlussfilter; leer = alle Jahre |
 | `FYNESTRA_SHIPMENT_REVIEW_FILE` | Private JSON-Datei geprüfter Versandherkunft; als Umgebungsvariable exportieren |
 | `FYNESTRA_FRONTEND_ORIGIN` | Rücksprungziel der Integrationsanmeldung |
+| `RECHNUNG_PDF_SKRIPT` | Optionales Python-Skript für das Layout eigener Rechnungen (`--daten <json> --out <ordner>`, genau eine PDF). Ohne Angabe erzeugt FYNESTRA eine schlichte eingebaute PDF. In beiden Fällen wird die E-Rechnung (Factur-X EN 16931) eingebettet und die Datei PDF/A-3-tauglich gemacht. |
 | `BACKEND_HOST`, `BACKEND_PORT`, `LOG_LEVEL` | Bindung und Protokollierung des Backends |
 
 Die Regeldatei unterstützt `owner_names`, `stopwords`, `own_domains`, `private_bank_markers`, `other_account_markers` und `de_vat_bank_markers` als Listen von Suchtexten. `issuer_aliases` und `card_merchants` enthalten Suchtext-/Namenspaare; `vendor_countries` enthält Suchtext, Land und Begründung. `vendor_categories` enthält `contains`, `category`, `receipt_status`, `note` und `direction`. Ohne Datei gelten keine Betreiberregeln. Generische Privatmarker für Tankstellen, Krankenkassen und Kfz-Steuer bleiben aktiv; diese bestehende Heuristik behandelt Kraftstoff bei Abrechnung über die Kilometerpauschale als privat. Firmenname und Inhaber aus dem Profil ergänzen automatisch die Matcher-Stoppwörter. Eigene Regeln vor dem Echtbetrieb fachlich prüfen.

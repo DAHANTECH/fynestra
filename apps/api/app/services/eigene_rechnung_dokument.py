@@ -317,6 +317,7 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.lib.utils import simpleSplit
+    from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfgen import canvas
 
     _schriften_registrieren()
@@ -354,18 +355,23 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
         zeile(f'{titel} (Fortsetzung)', schrift='FyVeraBd', groesse=10)
         y -= 10 * mm
 
-    zeile(v['name'], schrift='FyVeraBd', groesse=12)
+    # Kopf: Rechnungsnummer rechts, Firmenname links in der Restbreite umbrochen (nie überlappend).
     zeile(titel, x=rechts_rand, schrift='FyVeraBd', groesse=12, rechts=True)
+    titel_breite = pdfmetrics.stringWidth(titel, 'FyVeraBd', 12)
+    for i, teil in enumerate(umbruch(v['name'], rechts_rand - links - titel_breite - 8 * mm, 'FyVeraBd', 12)):
+        if i:
+            y -= 5.5 * mm
+        zeile(teil, schrift='FyVeraBd', groesse=12)
     for text in (v.get('inhaber'), f'{v["strasse"]}, {v["plz"]} {v["ort"]}', v.get('email')):
-        if text:
+        for teil in umbruch(text, rechts_rand - links) if text else []:
             y -= 5 * mm
-            zeile(text)
+            zeile(teil)
     y -= 12 * mm
     for text in (k['name'], k.get('zusatz'), k['strasse'], f'{k["plz"]} {k["ort"]}',
                  k['land'] if k['land'] != 'DE' else None,
                  f'USt-IdNr. {k["ust_idnr"]}' if k.get('ust_idnr') else None):
-        if text:
-            zeile(text)
+        for teil in umbruch(text, rechts_rand - links) if text else []:
+            zeile(teil)
             y -= 5 * mm
     y -= 4 * mm
     zeile(f'Rechnungsdatum {_datum_de(dok["rechnungsdatum"])} · Leistungsdatum {_datum_de(dok["leistungsdatum"])}'

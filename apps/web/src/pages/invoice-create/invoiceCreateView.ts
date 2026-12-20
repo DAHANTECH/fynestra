@@ -10,7 +10,12 @@ export interface DraftPosition {
   quantity: number
   unit_price: number
   ust_rate: number
+  /** Inlandssatz und Preis vor einem Wechsel auf einen steuerfreien Fall; hängt an der Position,
+   *  damit Löschen oder Umsortieren die Zuordnung nicht verschiebt. Geht nicht an die API. */
+  inland_vorher?: InlandVorher
 }
+
+export interface InlandVorher { ust_rate: number; unit_price: number; modus: PriceMode; netto: number }
 
 export interface DraftSummary {
   netto: number
@@ -46,31 +51,28 @@ export function entwurfNettoPreis(position: Pick<DraftPosition, 'unit_price' | '
 /** Sätze, die der Server für Inland annimmt (`INLAND_SAETZE` in `eigene_rechnung_repo`). */
 export const INLAND_SAETZE = [0.07, 0.19]
 
-export interface GemerkterSatz { ust_rate: number; unit_price: number; umgerechnet: number }
-
 function auf4(n: number): number {
   return Number((Math.round(Number((n * 10000).toPrecision(15))) / 10000).toFixed(4))
 }
 
 /** Wechsel weg von Inland: alle Positionen auf 0 %, Preis netto (bei 0 % ist brutto = netto).
- *  Liefert die vorherigen Sätze und Preise, damit ein Rückwechsel sie wiederherstellt. */
-export function aufNullSatz(positions: DraftPosition[], mode: PriceMode): { positions: DraftPosition[]; gemerkt: GemerkterSatz[] | null } {
-  const umgestellt = positions.map(p => ({ ...p, unit_price: entwurfNettoPreis(p, mode), ust_rate: 0 }))
-  const gemerkt = positions.some(p => p.ust_rate !== 0)
-    ? positions.map((p, i) => ({ ust_rate: p.ust_rate, unit_price: p.unit_price, umgerechnet: umgestellt[i].unit_price }))
-    : null
-  return { positions: umgestellt, gemerkt }
+ *  Jede Position merkt sich Satz, Preis und Preismodus für einen späteren Rückwechsel. */
+export function aufNullSatz(positions: DraftPosition[], mode: PriceMode): DraftPosition[] {
+  return positions.map(p => {
+    const netto = entwurfNettoPreis(p, mode)
+    const inland_vorher = p.ust_rate !== 0 ? { ust_rate: p.ust_rate, unit_price: p.unit_price, modus: mode, netto } : p.inland_vorher
+    return { ...p, unit_price: netto, ust_rate: 0, inland_vorher }
+  })
 }
 
 /** Rückwechsel zu Inland: jede Position ohne gültigen Inlandssatz bekommt ihren gemerkten Satz
- *  (sonst 19 %); unveränderte Preise kommen exakt zurück, geänderte werden aus netto umgerechnet. */
-export function zurueckZuInland(positions: DraftPosition[], mode: PriceMode, gemerkt: GemerkterSatz[] | null): DraftPosition[] {
-  if (positions.every(p => INLAND_SAETZE.includes(p.ust_rate))) return positions
-  return positions.map((p, i) => {
+ *  (sonst 19 %). Unveränderter Preis im selben Modus kommt exakt zurück, sonst aus netto umgerechnet. */
+export function zurueckZuInland(positions: DraftPosition[], mode: PriceMode): DraftPosition[] {
+  if (positions.every(p => INLAND_SAETZE.includes(p.ust_rate) && !p.inland_vorher)) return positions
+  return positions.map(({ inland_vorher: alt, ...p }) => {
     if (INLAND_SAETZE.includes(p.ust_rate)) return p
-    const alt = gemerkt?.[i]
     const rate = alt && INLAND_SAETZE.includes(alt.ust_rate) ? alt.ust_rate : 0.19
-    if (alt && rate === alt.ust_rate && alt.umgerechnet === p.unit_price) return { ...p, ust_rate: rate, unit_price: alt.unit_price }
+    if (alt && alt.netto === p.unit_price && alt.modus === mode) return { ...p, ust_rate: rate, unit_price: alt.unit_price }
     return { ...p, ust_rate: rate, unit_price: mode === 'brutto' ? auf4(p.unit_price * (1 + rate)) : p.unit_price }
   })
 }

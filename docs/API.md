@@ -74,6 +74,27 @@ Datum;Betrag;Gegenpartei;Verwendungszweck
 - Ein `year` in der Abfrage markiert Zeilen außerhalb dieses Jahres; ohne `year` wird nichts
   ausgeschlossen.
 
+## Eigene Rechnungen (Nummernkreis FYR)
+
+Eigene Rechnungen entstehen als Entwurf ohne Nummer und zählen erst nach dem Finalisieren:
+
+| Schritt | Aufruf |
+| --- | --- |
+| Steuerfälle mit Sperrhinweis | `GET /api/eigene-rechnungen/steuerfaelle` |
+| Entwurf anlegen, ändern, löschen | `POST /api/eigene-rechnungen/entwuerfe`, `PUT` bzw. `DELETE .../entwuerfe/{id}` |
+| Finalisieren (vergibt `FYR-JJJJ-NNNN`, je Jahr lückenlos) | `POST /api/eigene-rechnungen/entwuerfe/{id}/finalisieren` |
+| Liste und Einzelrechnung | `GET /api/eigene-rechnungen`, `GET /api/eigene-rechnungen/{id}` |
+| Storno als Gegenbeleg im selben Nummernkreis | `POST /api/eigene-rechnungen/{id}/storno` |
+| PDF mit eingebetteter E-Rechnung, XML | `GET .../{id}/pdf`, `GET .../{id}/zugferd.xml` |
+| Versand als `.eml`-Entwurf (kein Versand) | `GET .../{id}/versand-vorgaben`, `POST .../{id}/versand-entwurf.eml`, Protokoll `GET .../{id}/versand` |
+
+Steuerfälle: `inland` (je Position 19 % oder 7 %), `igl` (EU-Unternehmen mit USt-IdNr.),
+`ausfuhr` (Drittland), `reverse_charge` (im Echtbetrieb gesperrt). EU-Privatkunden (OSS)
+sind kein Steuerfall eigener Rechnungen. Einzelpreise haben bis zu vier Nachkommastellen;
+jede Zeile wird auf Cent gerundet, die Umsatzsteuer je Satz auf die Gruppensumme.
+Im Echtbetrieb (`APP_ENV=live` mit Steuerpaket-Generator) schreibt FYNESTRA jede Änderung nach
+`<DATEV_DATA_ROOT>/fynestra/eigene_rechnungen.json`; der Generator bucht daraus Kz 81/86/41/43.
+
 ## Ausgangsrechnung anlegen
 
 ```bash
