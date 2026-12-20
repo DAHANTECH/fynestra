@@ -45,6 +45,7 @@ class InvoiceRow:
     is_cancelled: bool
     created_at: str
     bezahlt_am: Optional[str] = field(default=None, kw_only=True)
+    storno_paar: bool = field(default=False, kw_only=True)
 
 
 @dataclass
@@ -117,12 +118,21 @@ _LIST_SQL = """
         bt.description,
         bt.notes,
         COALESCE(bt.is_cancelled, 0) AS is_cancelled,
-        bt.created_at
+        bt.created_at,
+        {paar} AS storno_paar
     FROM belegtransaktion bt
     JOIN customer c ON c.id = bt.customer_id
     WHERE bt.type   = 'income'
       AND bt.source = 'manual'
 """
+
+# Eigene Rechnung, die storniert ist oder selbst eine Stornorechnung ist (Migration 116).
+# Original oder Gegenbeleg eines Stornopaars eigener Rechnungen (Alias `bt` = belegtransaktion).
+# Beide bleiben für die Umsatzverrechnung gebucht, zählen aber nicht als Bestellung.
+STORNO_PAAR_SQL = """EXISTS (SELECT 1 FROM eigene_rechnung er WHERE er.belegtransaktion_id = bt.id
+        AND (er.art = 'storno' OR EXISTS (SELECT 1 FROM eigene_rechnung s
+                                          WHERE s.storno_von = er.belegtransaktion_id)))"""
+_LIST_SQL = _LIST_SQL.replace('{paar}', STORNO_PAAR_SQL)
 
 _POSITIONS_SQL = """
     SELECT id, position_nr, description,
@@ -156,6 +166,7 @@ def _map_row(r) -> InvoiceRow:
         notes=r['notes'],
         is_cancelled=bool(r['is_cancelled']),
         created_at=str(r['created_at']),
+        storno_paar=bool(r['storno_paar']),
     )
 
 
@@ -202,9 +213,9 @@ async def fetch_invoices(
         conditions_extra.append('bt.customer_id = :customer_id')
         named['customer_id'] = customer_id
     if state == 'active':
-        conditions_extra.append('bt.is_cancelled = 0')
+        conditions_extra.append(f'bt.is_cancelled = 0 AND NOT {STORNO_PAAR_SQL}')
     elif state == 'cancelled':
-        conditions_extra.append('bt.is_cancelled = 1')
+        conditions_extra.append(f'(bt.is_cancelled = 1 OR {STORNO_PAAR_SQL})')
     elif state != 'all':
         raise ValueError(f'Ungueltiger Rechnungsfilter: {state!r}')
     if conditions_extra:
@@ -302,13 +313,15 @@ async def fetch_woocommerce_revenue_summary(
     # ausweist. EINE Quelle: income_realisierungs_filter (Alias bt). Stornos via is_cancelled.
     realis_filter = income_realisierungs_filter(await _has_order_snapshot(db), alias='bt', has_positions=await _table_exists(db, 'belegtransaktion_position'))
     quellen_filter = '' if alle_quellen else "AND bt.source = 'woocommerce'"
+    # Stornopaare eigener Rechnungen verrechnen sich im Umsatz, zählen aber nicht als Verkauf.
+    paar = STORNO_PAAR_SQL if alle_quellen and await _table_exists(db, 'eigene_rechnung') else '0'
 
     async with db.execute(
         f"""
         SELECT
             bt.month AS month,
             -- Bestellungen, nicht Zeilen: Teilbelege (Migration 104) teilen die Bestell-ID.
-            COUNT(DISTINCT COALESCE(bt.external_id, bt.id)) AS orders,
+            COUNT(DISTINCT CASE WHEN {paar} THEN NULL ELSE COALESCE(bt.external_id, bt.id) END) AS orders,
             COALESCE(SUM(bt.brutto), 0.0) AS brutto,
             COALESCE(SUM(bt.netto), 0.0) AS netto,
             COALESCE(SUM(bt.ust_amount), 0.0) AS ust_amount

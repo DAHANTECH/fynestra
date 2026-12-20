@@ -26,6 +26,7 @@ FAELLE = [
 FAELLE[1].update(quelle='pruefstand', land='DE', zahltag='2031-04-02', teilsendung=True, nachweis='Testnachweis')
 del FAELLE[1]['zahltag_korrigiert']
 FAELLE[2]['zahltag_korrigiert'] = True
+FAELLE[3].update(quelle='fynestra', bestellung='FYR-2031-0001', nachweis='Storno zu FYR-2031-0000')
 SOLL = {'21': '12', '81': '123.00', '66': '19.25', '83': '-777.123', '100': '5'}
 
 

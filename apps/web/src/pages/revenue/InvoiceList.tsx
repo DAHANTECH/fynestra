@@ -1,4 +1,5 @@
 import { apiUrl } from '@/lib/api/client'
+import { istEigeneNummer, useEigeneRechnungenQuery, useStorniereEigeneRechnung, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
 import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { AlertTriangle, Ban, Download, Eye, FileCode2, FileText, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react'
 import { useCancelInvoice, useDeleteInvoice, useInvoicesQuery, useInvoiceDetailQuery, useUpdatePaymentStatus } from '@/lib/api/invoices'
@@ -201,6 +202,9 @@ function StatusSelect({ invoiceId, currentStatus }: { invoiceId: string; current
           </option>
         ))}
       </select>
+      {updateMut.data?.export_hinweis && (
+        <span title={updateMut.data.export_hinweis} style={{ color: 'var(--color-warning)', fontSize: 13, lineHeight: 1, cursor: 'help' }}>!</span>
+      )}
       {hasError && (
         <span
           title="Fehler beim Speichern - bitte erneut versuchen"
@@ -249,9 +253,17 @@ function StatusSelect({ invoiceId, currentStatus }: { invoiceId: string; current
   )
 }
 
+function invoicePdfUrl(invoice: InvoiceRow) {
+  return istEigeneNummer(invoice.invoice_number) ? eigeneRechnungPdfUrl(invoice.id) : apiUrl(`/invoices/${invoice.id}/pdf`)
+}
+
+function invoiceXmlUrl(invoice: InvoiceRow) {
+  return istEigeneNummer(invoice.invoice_number) ? eigeneRechnungXmlUrl(invoice.id) : apiUrl(`/invoices/${invoice.id}/zugferd.xml`)
+}
+
 function InvoicePreviewModal({ invoice, onClose }: { invoice: InvoiceRow; onClose: () => void }) {
-  const pdfUrl = apiUrl(`/invoices/${invoice.id}/pdf`)
-  const xmlUrl = apiUrl(`/invoices/${invoice.id}/zugferd.xml`)
+  const pdfUrl = invoicePdfUrl(invoice)
+  const xmlUrl = invoiceXmlUrl(invoice)
   const invoiceLabel = invoice.invoice_number ?? 'ohne Rechnungsnummer'
 
   useEffect(() => {
@@ -272,7 +284,7 @@ function InvoicePreviewModal({ invoice, onClose }: { invoice: InvoiceRow; onClos
         position: 'fixed',
         inset: 0,
         zIndex: 1150,
-        background: 'rgba(10, 18, 18, 0.54)',
+        background: 'var(--color-overlay-scrim)',
         display: 'grid',
         placeItems: 'center',
         padding: 20,
@@ -285,7 +297,7 @@ function InvoicePreviewModal({ invoice, onClose }: { invoice: InvoiceRow; onClos
           borderRadius: 'var(--radius-card)',
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
-          boxShadow: '0 24px 70px rgba(0,0,0,0.28)',
+          boxShadow: 'var(--shadow-card)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -301,13 +313,13 @@ function InvoicePreviewModal({ invoice, onClose }: { invoice: InvoiceRow; onClos
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <PrintButton
+            {istEigeneNummer(invoice.invoice_number) ? <a href={pdfUrl} target="_blank" rel="noreferrer" style={invoicePreviewActionStyle}><Printer size={15} /> Drucken</a> : <PrintButton
               invoiceId={invoice.id}
               title="Rechnung drucken"
               style={invoicePreviewActionStyle}
             >
               <Printer size={15} /> Drucken
-            </PrintButton>
+            </PrintButton>}
             <a
               href={pdfUrl}
               download
@@ -374,6 +386,15 @@ export function InvoiceList() {
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const selectAllRef = useRef<HTMLInputElement | null>(null)
   const cancelMut = useCancelInvoice()
+  const stornoMut = useStorniereEigeneRechnung()
+  const { data: eigeneRechnungen = [] } = useEigeneRechnungenQuery()
+  // Stornorechnungen und bereits stornierte eigene Rechnungen bekommen keinen Storno-Knopf.
+  const nichtStornierbar = useMemo(() => new Set(
+    eigeneRechnungen.filter(r => r.art === 'storno' || r.storniert_durch).map(r => r.id),
+  ), [eigeneRechnungen])
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [stornoHinweis, setStornoHinweis] = useState<string | null>(null)
+  const actionLock = useRef(false)
   const deleteMut = useDeleteInvoice()
 
   useEffect(() => {
@@ -429,12 +450,25 @@ export function InvoiceList() {
   }
 
   async function confirmCancelInvoice(invoiceId: string) {
-    await cancelMut.mutateAsync({ invoiceId, reason: 'Manuell im Finanzdashboard storniert.' })
-    if (editInvoiceId === invoiceId) setEditInvoiceId(null)
-    setPendingAction(null)
+    if (actionLock.current) return
+    actionLock.current = true
+    setActionError(null)
+    try {
+      if (istEigeneNummer(pendingAction?.invoiceNumber)) {
+        const result = await stornoMut.mutateAsync(invoiceId)
+        setStornoHinweis(result.hinweis)
+      } else {
+        await cancelMut.mutateAsync({ invoiceId, reason: 'Manuell im Finanzdashboard storniert.' })
+      }
+      if (editInvoiceId === invoiceId) setEditInvoiceId(null)
+      setPendingAction(null)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Storno konnte nicht erstellt werden.')
+    } finally { actionLock.current = false }
   }
 
   async function confirmDeleteInvoice(invoiceId: string) {
+    if (istEigeneNummer(invoices.find(invoice => invoice.id === invoiceId)?.invoice_number)) return
     await deleteMut.mutateAsync(invoiceId)
     if (editInvoiceId === invoiceId) setEditInvoiceId(null)
     setSelectedInvoiceIds(prev => {
@@ -482,21 +516,21 @@ export function InvoiceList() {
   function downloadSelectedInvoices(kind: 'pdf' | 'einvoice') {
     selectedInvoices.forEach(invoice => {
       if (kind === 'pdf') {
-        triggerDownload(apiUrl(`/invoices/${invoice.id}/pdf`), `${invoiceFileStem(invoice)}.pdf`)
+        triggerDownload(invoicePdfUrl(invoice), `${invoiceFileStem(invoice)}.pdf`)
       } else {
-        triggerDownload(apiUrl(`/invoices/${invoice.id}/zugferd.xml`), `${invoiceFileStem(invoice)}-erechnung.xml`)
+        triggerDownload(invoiceXmlUrl(invoice), `${invoiceFileStem(invoice)}-erechnung.xml`)
       }
     })
   }
 
   function printSelectedInvoices() {
     selectedInvoices.forEach(invoice => {
-      window.open(apiUrl(`/invoices/${invoice.id}/pdf`), '_blank', 'noopener,noreferrer')
+      window.open(invoicePdfUrl(invoice), '_blank', 'noopener,noreferrer')
     })
   }
 
   async function deleteSelectedInvoices() {
-    if (selectedInvoices.length === 0) return
+    if (selectedInvoices.length === 0 || selectedInvoices.some(invoice => istEigeneNummer(invoice.invoice_number))) return
     const confirmed = window.confirm(`${selectedInvoices.length} Rechnung(en) endgültig löschen? Dieser Schritt kann nicht rückgängig gemacht werden.`)
     if (!confirmed) return
     setBulkDeleting(true)
@@ -514,6 +548,7 @@ export function InvoiceList() {
 
   return (
     <div>
+      {stornoHinweis && <p style={{ color: 'var(--color-warning)' }}>{stornoHinweis}</p>}
       {/* Toolbar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -610,7 +645,7 @@ export function InvoiceList() {
               style={invoicePreviewActionStyle}>
               <FileCode2 size={15} /> E-Rechnung
             </button>
-            <button type="button" onClick={() => void deleteSelectedInvoices()} disabled={bulkDeleting || deleteMut.isPending}
+            <button type="button" onClick={() => void deleteSelectedInvoices()} title={selectedInvoices.some(invoice => istEigeneNummer(invoice.invoice_number)) ? 'Eigene Rechnungen können nur storniert werden.' : undefined} disabled={bulkDeleting || deleteMut.isPending || selectedInvoices.some(invoice => istEigeneNummer(invoice.invoice_number))}
               style={{ ...invoicePreviewActionStyle, color: 'var(--color-danger)', cursor: bulkDeleting || deleteMut.isPending ? 'wait' : 'pointer' }}>
               <Trash2 size={15} /> Löschen
             </button>
@@ -683,7 +718,7 @@ export function InvoiceList() {
                 </div>
                 <div style={{ padding: '6px 12px', fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                   {inv.invoice_number ?? <span style={{ color: 'var(--color-text-muted)' }}>-</span>}
-                  {inv.is_cancelled && <span style={{ display: 'block', marginTop: 2, color: 'var(--color-danger)', fontSize: 10, fontWeight: 700 }}>STORNIERT</span>}
+                  {(inv.is_cancelled || inv.storno_paar) && <span style={{ display: 'block', marginTop: 2, color: 'var(--color-danger)', fontSize: 10, fontWeight: 700 }}>STORNIERT</span>}
                 </div>
                 <div style={{ padding: '6px 12px', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {inv.customer_name}
@@ -716,7 +751,7 @@ export function InvoiceList() {
                     <Eye size={13} />
                   </button>
                   <a
-                    href={apiUrl(`/invoices/${inv.id}/pdf`)}
+                    href={invoicePdfUrl(inv)}
                     target="_blank"
                     rel="noreferrer"
                     title="PDF öffnen"
@@ -727,7 +762,7 @@ export function InvoiceList() {
                   >
                     <Download size={13} />
                   </a>
-                  <button
+                  {!istEigeneNummer(inv.invoice_number) && <button
                     type="button"
                     onClick={() => setEditInvoiceId(inv.id)}
                     title="Rechnung bearbeiten"
@@ -740,11 +775,11 @@ export function InvoiceList() {
                     }}
                   >
                     <Pencil size={13} />
-                  </button>
-                  {!inv.is_cancelled && <PrintButton invoiceId={inv.id} />}
+                  </button>}
+                  {!inv.is_cancelled && !istEigeneNummer(inv.invoice_number) && <PrintButton invoiceId={inv.id} />}
                   {!inv.is_cancelled && (
                     <a
-                      href={apiUrl(`/invoices/${inv.id}/zugferd.xml`)}
+                      href={invoiceXmlUrl(inv)}
                       download
                       title="E-Rechnung als ZUGFeRD/Factur-X XML herunterladen"
                       aria-label="E-Rechnung XML herunterladen"
@@ -755,13 +790,13 @@ export function InvoiceList() {
                       <FileCode2 size={13} />
                     </a>
                   )}
-                  {!inv.is_cancelled && (
+                  {!inv.is_cancelled && !nichtStornierbar.has(inv.id) && (
                     <button
                       type="button"
-                      onClick={() => setPendingAction({ kind: 'cancel', invoiceId: inv.id, invoiceNumber: inv.invoice_number })}
-                      title="Rechnung stornieren"
-                      aria-label="Rechnung stornieren"
-                      disabled={cancelMut.isPending}
+                      onClick={() => { setActionError(null); setStornoHinweis(null); setPendingAction({ kind: 'cancel', invoiceId: inv.id, invoiceNumber: inv.invoice_number }) }}
+                      title={istEigeneNummer(inv.invoice_number) ? 'Stornorechnung' : 'Rechnung stornieren'}
+                      aria-label={istEigeneNummer(inv.invoice_number) ? 'Stornorechnung' : 'Rechnung stornieren'}
+                      disabled={cancelMut.isPending || stornoMut.isPending}
                       style={{
                         ...compactInvoiceActionStyle,
                         color: 'var(--color-danger)',
@@ -771,7 +806,7 @@ export function InvoiceList() {
                       <Ban size={13} />
                     </button>
                   )}
-                  <button
+                  {!istEigeneNummer(inv.invoice_number) && <button
                     type="button"
                     onClick={() => setPendingAction({ kind: 'delete', invoiceId: inv.id, invoiceNumber: inv.invoice_number })}
                     title="Rechnung komplett löschen"
@@ -784,7 +819,7 @@ export function InvoiceList() {
                     }}
                   >
                     <Trash2 size={13} />
-                  </button>
+                  </button>}
                 </div>
               </div>
             ))}
@@ -816,16 +851,16 @@ export function InvoiceList() {
 
       {pendingAction ? (
         <div
-          style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.45)', display: 'grid', placeItems: 'center', padding: 20 }}
+          style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'var(--color-overlay-scrim)', display: 'grid', placeItems: 'center', padding: 20 }}
           onClick={event => { if (event.target === event.currentTarget) setPendingAction(null) }}
         >
-          <div style={{ width: 'min(520px, 100%)', borderRadius: 'var(--radius-card)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: '0 18px 44px rgba(0,0,0,0.18)', overflow: 'hidden' }}>
+          <div style={{ width: 'min(520px, 100%)', borderRadius: 'var(--radius-card)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-card)', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '16px 18px', borderBottom: '1px solid var(--color-border)' }}>
               <div style={{ display: 'grid', gap: 4 }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <AlertTriangle size={16} style={{ color: pendingAction.kind === 'delete' ? 'var(--color-danger)' : 'var(--color-warning, #d97706)' }} />
+                  <AlertTriangle size={16} style={{ color: pendingAction.kind === 'delete' ? 'var(--color-danger)' : 'var(--color-warning)' }} />
                   <strong style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>
-                    {pendingAction.kind === 'delete' ? 'Rechnung endgültig löschen' : 'Rechnung stornieren'}
+                    {pendingAction.kind === 'delete' ? 'Rechnung endgültig löschen' : istEigeneNummer(pendingAction.invoiceNumber) ? 'Stornorechnung erstellen' : 'Rechnung stornieren'}
                   </strong>
                 </div>
                 <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
@@ -837,15 +872,16 @@ export function InvoiceList() {
               </button>
             </div>
             <div style={{ padding: '16px 18px', display: 'grid', gap: 12 }}>
+              {actionError && <p role="alert" style={{ color: 'var(--color-danger)' }}>{actionError}</p>}
               <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-primary)', lineHeight: 1.5 }}>
                 {pendingAction.kind === 'delete'
                   ? 'Diese Aktion entfernt die Rechnung vollständig aus dem System. PDF, Positionen und Ableitungen stehen danach nicht mehr zur Verfügung.'
-                  : 'Die Rechnung bleibt nachvollziehbar gespeichert, wird aber aus aktiven Summen entfernt und als storniert markiert.'}
+                  : istEigeneNummer(pendingAction.invoiceNumber) ? 'Eine eigene Stornorechnung mit neuer Nummer hebt die ursprüngliche Rechnung auf.' : 'Die Rechnung bleibt nachvollziehbar gespeichert, wird aber aus aktiven Summen entfernt und als storniert markiert.'}
               </p>
               <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', background: 'var(--color-surface-raised)' }}>
                 {pendingAction.kind === 'delete'
                   ? 'Nur manuelle Rechnungen können hier gelöscht werden. Dieser Schritt ist nicht rückgängig zu machen.'
-                  : 'Storno ist reversibel nachvollziehbar, Bearbeiten und Statuspflege sind danach jedoch nicht mehr aktiv.'}
+                  : istEigeneNummer(pendingAction.invoiceNumber) ? 'Die ursprüngliche Rechnung und ihre archivierten Dateien bleiben erhalten.' : 'Storno ist reversibel nachvollziehbar, Bearbeiten und Statuspflege sind danach jedoch nicht mehr aktiv.'}
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '14px 18px', borderTop: '1px solid var(--color-border)', background: 'var(--color-surface-raised)' }}>
@@ -862,12 +898,12 @@ export function InvoiceList() {
                   if (pendingAction.kind === 'delete') void confirmDeleteInvoice(pendingAction.invoiceId)
                   else void confirmCancelInvoice(pendingAction.invoiceId)
                 }}
-                disabled={cancelMut.isPending || deleteMut.isPending}
-                style={{ minHeight: 34, padding: '0 14px', borderRadius: 'var(--radius-md)', border: 'none', background: pendingAction.kind === 'delete' ? 'var(--color-danger)' : 'var(--color-warning, #d97706)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: cancelMut.isPending || deleteMut.isPending ? 'wait' : 'pointer' }}
+                disabled={cancelMut.isPending || deleteMut.isPending || stornoMut.isPending}
+                style={{ minHeight: 34, padding: '0 14px', borderRadius: 'var(--radius-md)', border: 'none', background: pendingAction.kind === 'delete' ? 'var(--color-danger)' : 'var(--color-warning)', color: 'var(--color-cta-fg)', fontSize: 13, fontWeight: 700, cursor: cancelMut.isPending || deleteMut.isPending ? 'wait' : 'pointer' }}
               >
                 {pendingAction.kind === 'delete'
                   ? (deleteMut.isPending ? 'Löscht...' : 'Endgültig löschen')
-                  : (cancelMut.isPending ? 'Storniert...' : 'Storno bestätigen')}
+                  : (cancelMut.isPending || stornoMut.isPending ? 'Storniert...' : istEigeneNummer(pendingAction.invoiceNumber) ? 'Stornorechnung erstellen' : 'Storno bestätigen')}
               </button>
             </div>
           </div>

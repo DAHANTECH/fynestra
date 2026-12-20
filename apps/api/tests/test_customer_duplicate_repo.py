@@ -86,6 +86,8 @@ async def _db():
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(source, external_response_id, customer_id)
         );
+        -- Stornopaare eigener Rechnungen (Migration 116) fließen in die Kundenaggregate ein.
+        CREATE TABLE eigene_rechnung (belegtransaktion_id TEXT PRIMARY KEY, art TEXT NOT NULL, storno_von TEXT);
         CREATE TABLE belegtransaktion (
             id TEXT PRIMARY KEY,
             type TEXT NOT NULL,

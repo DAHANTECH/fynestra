@@ -23,6 +23,8 @@ from app.repositories.invoice_repo import (
     _ALLOWED_STATUSES,
 )
 from app.repositories.customer_repo import fetch_customer_by_id
+from app.repositories.eigene_rechnung_repo import ist_eigene_nummer, ist_eigene_rechnung
+from app.services.eigene_rechnung_export import schreibe_export_sicher
 from app.repositories.company_profile_repo import fetch_company_profile
 from app.services.zugferd import (
     build_zugferd_xml,
@@ -74,6 +76,9 @@ class InvoiceRowOut(BaseModel):
     notes: Optional[str] = None
     is_cancelled: bool = False
     created_at: str
+    # Eigene Rechnung mit Stornorechnung (Original oder Gegenbeleg); der Beleg selbst bleibt unverändert.
+    storno_paar: bool = False
+    export_hinweis: Optional[str] = None
 
 
 class InvoiceDetailOut(InvoiceRowOut):
@@ -289,6 +294,32 @@ async def _build_zugferd_xml_for_invoice(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+async def _keine_eigene_rechnung(db: aiosqlite.Connection, invoice_id: str) -> None:
+    """Eigene Rechnungen (Nummernkreis FYR) sind unveränderlich; Korrektur nur per Storno."""
+    if await ist_eigene_rechnung(db, invoice_id):
+        raise HTTPException(
+            status_code=409,
+            detail='Finalisierte eigene Rechnung: unveränderlich, Korrektur nur als Stornorechnung.',
+        )
+
+
+async def _keine_eigene_ausgabe(db: aiosqlite.Connection, invoice_id: str) -> None:
+    """PDF, E-Rechnung und Versand eigener Rechnungen nur aus dem gespeicherten Rechnungsinhalt."""
+    if await ist_eigene_rechnung(db, invoice_id):
+        raise HTTPException(
+            status_code=409,
+            detail=f'Eigene Rechnung: Dokumente unter /api/eigene-rechnungen/{invoice_id}/.',
+        )
+
+
+def _keine_eigene_nummer(invoice_number: Optional[str]) -> None:
+    if ist_eigene_nummer(invoice_number):
+        raise HTTPException(
+            status_code=422,
+            detail='Nummern FYR-… vergibt nur das Finalisieren eigener Rechnungen.',
+        )
+
+
 # -----------------------------------------------------------------------
 # Endpoints
 # -----------------------------------------------------------------------
@@ -433,6 +464,7 @@ async def get_invoice_pdf(
     invoice_id: str,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> Response:
+    await _keine_eigene_ausgabe(db, invoice_id)
     detail, profile, customer = await _delivery_context(db, invoice_id)
     try:
         pdf_bytes = build_invoice_pdf(detail, profile, customer)
@@ -452,6 +484,7 @@ async def create_invoice_email_draft(
     body: InvoiceEmailDraftBody,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> Response:
+    await _keine_eigene_ausgabe(db, invoice_id)
     detail, profile, customer = await _delivery_context(db, invoice_id)
     if customer and customer.email and body.to_email.strip().lower() != customer.email.strip().lower():
         # Erlaubt bewusst andere Empfaenger, aber validiert einfache Header-Injection-Vektoren unten.
@@ -501,10 +534,14 @@ async def update_invoice_payment_status(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if not found:
         raise HTTPException(status_code=404, detail='Rechnung nicht gefunden.')
+    hinweis = None
+    if await ist_eigene_rechnung(db, invoice_id):
+        # Zahltag bestimmt bei Ist-Versteuerung den Monat im Generator: Übergabe neu schreiben.
+        hinweis = await schreibe_export_sicher(db)
     detail = await fetch_invoice_by_id(db, invoice_id)
     if detail is None:
         raise HTTPException(status_code=404, detail='Rechnung nicht gefunden.')
-    return InvoiceRowOut(**{k: v for k, v in vars(detail).items() if k != 'positions'})
+    return InvoiceRowOut(**{k: v for k, v in vars(detail).items() if k != 'positions'}, export_hinweis=hinweis)
 
 
 @router.post('/invoices/{invoice_id}/cancel', response_model=InvoiceRowOut)
@@ -513,6 +550,7 @@ async def cancel_invoice_endpoint(
     body: CancelInvoiceBody,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> InvoiceRowOut:
+    await _keine_eigene_rechnung(db, invoice_id)
     try:
         found = await cancel_invoice(db, invoice_id, body.reason)
     except Exception as exc:
@@ -530,6 +568,7 @@ async def delete_invoice_endpoint(
     invoice_id: str,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> Response:
+    await _keine_eigene_rechnung(db, invoice_id)
     try:
         deleted = await delete_invoice(db, invoice_id)
     except Exception as exc:
@@ -545,6 +584,8 @@ async def update_invoice_endpoint(
     body: InvoiceCreateBody,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> InvoiceDetailOut:
+    await _keine_eigene_rechnung(db, invoice_id)
+    _keine_eigene_nummer(body.invoice_number)
     try:
         parts = body.date.split('-')
         year = int(parts[0])
@@ -599,6 +640,7 @@ async def create_invoice_endpoint(
     body: InvoiceCreateBody,
     db: aiosqlite.Connection = Depends(get_v2_db),
 ) -> InvoiceDetailOut:
+    _keine_eigene_nummer(body.invoice_number)
     # Datum parsen -> month/year ableiten
     try:
         parts = body.date.split('-')
@@ -660,6 +702,7 @@ async def get_invoice_zugferd(
     Nur manuelle Rechnungen (source='manual') sind exportierbar.
     Zahlungsziel: Rechnungsdatum + 14 Tage (§286-BGB-Default, kein due_date-Feld im Schema).
     """
+    await _keine_eigene_ausgabe(db, invoice_id)
     try:
         detail = await fetch_invoice_by_id(db, invoice_id)
     except Exception as exc:

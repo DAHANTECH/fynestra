@@ -75,7 +75,7 @@ export function ParitaetAbgleich({ monat }: { monat: string }) {
                               <td key={index} className="p-2 text-right tabular-nums whitespace-nowrap">{kennzahlAnzeige(wert)}</td>
                             ))}
                             <td className="p-2 whitespace-nowrap">{fall.zahltag ?? '–'}{fall.zahltag_korrigiert ? ' (korrigiert)' : ''}</td>
-                            <td className="p-2">{fall.quelle === 'automatik' ? 'Automatik' : 'Prüfstand'}</td>
+                            <td className="p-2">{fall.quelle === 'automatik' ? 'Automatik' : fall.quelle === 'fynestra' ? 'Eigene Rechnung' : 'Prüfstand'}</td>
                             <td className="p-2">{fall.teilsendung ? 'Teilsendung' : '–'}</td>
                             <td className="p-2"><span className="block max-w-64 truncate" title={fall.nachweis ?? undefined}>{fall.nachweis ?? '–'}</span></td>
                           </tr>

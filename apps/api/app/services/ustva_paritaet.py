@@ -132,7 +132,7 @@ def _steuerfaelle(zeilen: list[str], monat: str) -> tuple[list[dict] | None, str
                 raise ValueError('Ungültige Bestellung oder Monat')
             if fall['kz'] not in ('81', '86', '41', '43', 'AT', 'OSS', 'unklar', 'ohne_satz', 'unbekannt'):
                 raise ValueError('Ungültige Kennzahl')
-            if fall['quelle'] not in ('automatik', 'pruefstand'):
+            if fall['quelle'] not in ('automatik', 'pruefstand', 'fynestra'):
                 raise ValueError('Ungültige Quelle')
             for feld in ('land', 'zahltag', 'nachweis'):
                 if fall[feld] is not None and not isinstance(fall[feld], str):

@@ -14,7 +14,7 @@ export interface Steuerfall {
   land: string | null
   zahltag: string | null
   zahltag_korrigiert?: boolean
-  quelle: 'automatik' | 'pruefstand'
+  quelle: 'automatik' | 'pruefstand' | 'fynestra'
   teilsendung: boolean
   nachweis: string | null
 }
