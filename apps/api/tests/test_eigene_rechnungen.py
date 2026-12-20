@@ -589,3 +589,39 @@ async def test_igl_storno_verlangt_eigene_ustidnr(umgebung):
     r = await c.post(f'/api/eigene-rechnungen/{rechnung["id"]}/storno')
     assert r.status_code == 422 and 'eigene USt-IdNr fehlt' in r.text
     assert await _anzahl(db, "SELECT COUNT(*) FROM eigene_rechnung WHERE art = 'storno'") == 0
+
+
+async def test_archivierung_parallel_aus_zwei_prozessen_bleibt_konsistent(umgebung, monkeypatch):
+    """Zwei Worker (eigene Verbindung, kein gemeinsamer asyncio-Lock) archivieren dieselbe Rechnung
+    gleichzeitig: eine PDF gewinnt, beide liefern sie, Datei und Hash stimmen (Codex Runde 11)."""
+    import time
+    rechnung = await _finalisiert(umgebung['client'])
+    dok = (await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}')).json()['dokument']
+    zaehler = {'n': 0}
+
+    def langsame_pdf(_dok):
+        zaehler['n'] += 1
+        time.sleep(0.2)
+        return _pdf_attrappe(_dok).replace(b'Testrechnung', f'Testrechnung {zaehler["n"]}'.encode())
+    monkeypatch.setattr(dokument, '_rendere_pdf', langsame_pdf)
+
+    class OhneSperre:
+        async def __aenter__(self):
+            return None
+
+        async def __aexit__(self, *_):
+            return False
+    monkeypatch.setattr(dokument, '_LOCK', OhneSperre())
+    zweite = await aiosqlite.connect(str(umgebung['pfad']))
+    zweite.row_factory = aiosqlite.Row
+    await _apply_pragmas(zweite)
+    try:
+        (pdf1, h1), (pdf2, h2) = await asyncio.gather(
+            dokument.archiv_pdf(umgebung['db'], rechnung['id'], dok),
+            dokument.archiv_pdf(zweite, rechnung['id'], dok))
+    finally:
+        await zweite.close()
+    assert zaehler['n'] == 2 and h1 == h2 and pdf1 == pdf2
+    row = await dokument._gespeichert(umgebung['db'], rechnung['id'])
+    assert dokument._lies_archiv(row) == pdf1
+    assert not list(dokument.archiv_ordner().glob('*.tmp'))

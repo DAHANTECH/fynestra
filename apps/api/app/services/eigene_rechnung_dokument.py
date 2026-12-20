@@ -17,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import date
 from decimal import Decimal
 from email.message import EmailMessage
@@ -518,16 +519,31 @@ async def archiv_pdf(db: aiosqlite.Connection, bt_id: str, dok: dict) -> tuple[b
         ordner = archiv_ordner()
         ordner.mkdir(parents=True, exist_ok=True)
         name = f'{dok["nummer"]}.pdf'
-        tmp = ordner / f'.{name}.{os.getpid()}.tmp'
+        tmp = ordner / f'.{name}.{os.getpid()}.{uuid.uuid4().hex}.tmp'
         tmp.write_bytes(pdf)
-        os.replace(tmp, ordner / name)
         hash_pdf = sha256(pdf)
-        if db.in_transaction:
-            await db.commit()
-        await db.execute(
-            'INSERT INTO eigene_rechnung_dokument (belegtransaktion_id, pdf_datei, pdf_sha256, xml_sha256)'
-            ' VALUES (?, ?, ?, ?)', (bt_id, name, hash_pdf, sha256(xml)))
-        await db.commit()
+        # Prozessübergreifend (mehrere API-Worker): die SQLite-Schreibsperre entscheidet, wer archiviert.
+        # Erneuter Lookup, Veröffentlichen der Datei und Eintrag geschehen unter derselben Sperre; wer
+        # verliert, verwirft seine PDF und liefert die archivierte.
+        try:
+            if db.in_transaction:
+                await db.commit()
+            await db.execute('BEGIN IMMEDIATE')
+            try:
+                row = await _gespeichert(db, bt_id)
+                if row is None:
+                    os.replace(tmp, ordner / name)
+                    await db.execute(
+                        'INSERT INTO eigene_rechnung_dokument (belegtransaktion_id, pdf_datei, pdf_sha256, xml_sha256)'
+                        ' VALUES (?, ?, ?, ?)', (bt_id, name, hash_pdf, sha256(xml)))
+                await db.commit()
+            except BaseException:
+                await db.rollback()
+                raise
+        finally:
+            tmp.unlink(missing_ok=True)
+        if row is not None:
+            return _lies_archiv(row), row['pdf_sha256']
         return pdf, hash_pdf
 
 
