@@ -8,6 +8,7 @@ from typing import Optional
 import aiosqlite
 
 from app.repositories.audit_repo import append_audit, gesperrter_stand, lies_felder
+from app.repositories.invoice_repo import STORNO_PAAR_SQL
 
 
 _CUSTOMER_SCOPE_FILTER = """
@@ -230,14 +231,15 @@ async def _fetch_customer_rows(db: aiosqlite.Connection) -> list[CustomerDuplica
             c.merged_into_customer_id
         FROM customer c
         LEFT JOIN (
-            SELECT customer_id, COUNT(*) AS order_count,
-                   SUM(COALESCE(brutto, 0)) AS revenue_brutto,
-                   MAX(date) AS last_order_date
-              FROM belegtransaktion
-             WHERE type = 'income'
-               AND customer_id IS NOT NULL
-               AND is_cancelled = 0
-             GROUP BY customer_id
+            SELECT bt.customer_id,
+                   SUM(CASE WHEN {STORNO_PAAR_SQL} THEN 0 ELSE 1 END) AS order_count,
+                   SUM(COALESCE(bt.brutto, 0)) AS revenue_brutto,
+                   MAX(CASE WHEN {STORNO_PAAR_SQL} THEN NULL ELSE bt.date END) AS last_order_date
+              FROM belegtransaktion bt
+             WHERE bt.type = 'income'
+               AND bt.customer_id IS NOT NULL
+               AND bt.is_cancelled = 0
+             GROUP BY bt.customer_id
         ) agg ON agg.customer_id = c.id
         WHERE {_CUSTOMER_SCOPE_FILTER}
         ORDER BY LOWER(COALESCE(c.display_name, c.name)) ASC

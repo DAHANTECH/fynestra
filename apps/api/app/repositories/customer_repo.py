@@ -16,6 +16,7 @@ import re
 import uuid
 from app.core.operator_rules import rule_list, rule_strings
 from app.repositories.audit_repo import append_audit, gesperrter_stand, lies_felder
+from app.repositories.invoice_repo import STORNO_PAAR_SQL
 
 
 VALID_CUSTOMER_STATUS = {'active', 'inactive', 'blocked'}
@@ -151,19 +152,21 @@ _SELECT_SQL = """
     FROM customer c
     LEFT JOIN (
         SELECT
-            customer_id,
+            bt.customer_id,
             -- Bestellungen, nicht Zeilen: Teilbelege (Migration 104) teilen die Bestell-ID.
-            COUNT(DISTINCT CASE WHEN source = 'woocommerce' AND external_id IS NOT NULL
-                                THEN 'woocommerce:' || external_id ELSE id END) AS order_count,
-            SUM(COALESCE(netto,  0)) AS revenue_netto,
-            SUM(COALESCE(brutto, 0)) AS revenue_brutto,
-            MAX(date)                AS last_order_date
-        FROM belegtransaktion
-        WHERE type = 'income'
-          AND customer_id IS NOT NULL
-          AND is_cancelled = 0
+            -- Stornopaare eigener Rechnungen verrechnen sich im Umsatz, zählen aber nicht als Kauf.
+            COUNT(DISTINCT CASE WHEN {storno_paar} THEN NULL
+                                WHEN bt.source = 'woocommerce' AND bt.external_id IS NOT NULL
+                                THEN 'woocommerce:' || bt.external_id ELSE bt.id END) AS order_count,
+            SUM(COALESCE(bt.netto,  0)) AS revenue_netto,
+            SUM(COALESCE(bt.brutto, 0)) AS revenue_brutto,
+            MAX(CASE WHEN {storno_paar} THEN NULL ELSE bt.date END) AS last_order_date
+        FROM belegtransaktion bt
+        WHERE bt.type = 'income'
+          AND bt.customer_id IS NOT NULL
+          AND bt.is_cancelled = 0
           {year_filter}
-        GROUP BY customer_id
+        GROUP BY bt.customer_id
     ) agg ON agg.customer_id = c.id
 """
 
@@ -511,8 +514,8 @@ async def fetch_customers(
     sort: str = 'revenue_brutto',
     direction: str = 'desc',
 ) -> List[CustomerResult]:
-    year_filter = 'AND year = :year' if year else ''
-    sql = _SELECT_SQL.format(year_filter=year_filter)
+    year_filter = 'AND bt.year = :year' if year else ''
+    sql = _SELECT_SQL.format(year_filter=year_filter, storno_paar=STORNO_PAAR_SQL)
 
     conditions: List[str] = []
     named: dict = {}
@@ -597,8 +600,8 @@ async def fetch_customer_by_id(
     customer_id: str,
     year: Optional[int] = None,
 ) -> Optional[CustomerResult]:
-    year_filter = 'AND year = :year' if year else ''
-    sql = _SELECT_SQL.format(year_filter=year_filter)
+    year_filter = 'AND bt.year = :year' if year else ''
+    sql = _SELECT_SQL.format(year_filter=year_filter, storno_paar=STORNO_PAAR_SQL)
     sql += ' WHERE c.id = :cid'
     named: dict = {'cid': customer_id}
     if year:

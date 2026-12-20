@@ -339,7 +339,17 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
         (c.drawRightString if rechts else c.drawString)(x, y if hoehe_y is None else hoehe_y, str(text))
 
     def umbruch(text, weite, schrift='FyVera', groesse=9):
-        return simpleSplit(str(text), schrift, groesse, weite) or ['']
+        # simpleSplit trennt nur an Leerzeichen; überlange Wörter (URLs, Artikelcodes) zeichenweise teilen.
+        zeilen = []
+        for teil in simpleSplit(str(text), schrift, groesse, weite) or ['']:
+            while len(teil) > 1 and pdfmetrics.stringWidth(teil, schrift, groesse) > weite:
+                n = len(teil) - 1
+                while n > 1 and pdfmetrics.stringWidth(teil[:n], schrift, groesse) > weite:
+                    n -= 1
+                zeilen.append(teil[:n])
+                teil = teil[n:]
+            zeilen.append(teil)
+        return zeilen
 
     def seite_abschliessen():
         for i, teil in enumerate(reversed(umbruch(fuss, rechts_rand - links, groesse=7))):

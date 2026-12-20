@@ -127,10 +127,12 @@ _LIST_SQL = """
 """
 
 # Eigene Rechnung, die storniert ist oder selbst eine Stornorechnung ist (Migration 116).
-_STORNO_PAAR = """EXISTS (SELECT 1 FROM eigene_rechnung er WHERE er.belegtransaktion_id = bt.id
+# Original oder Gegenbeleg eines Stornopaars eigener Rechnungen (Alias `bt` = belegtransaktion).
+# Beide bleiben für die Umsatzverrechnung gebucht, zählen aber nicht als Bestellung.
+STORNO_PAAR_SQL = """EXISTS (SELECT 1 FROM eigene_rechnung er WHERE er.belegtransaktion_id = bt.id
         AND (er.art = 'storno' OR EXISTS (SELECT 1 FROM eigene_rechnung s
                                           WHERE s.storno_von = er.belegtransaktion_id)))"""
-_LIST_SQL = _LIST_SQL.replace('{paar}', _STORNO_PAAR)
+_LIST_SQL = _LIST_SQL.replace('{paar}', STORNO_PAAR_SQL)
 
 _POSITIONS_SQL = """
     SELECT id, position_nr, description,
@@ -211,9 +213,9 @@ async def fetch_invoices(
         conditions_extra.append('bt.customer_id = :customer_id')
         named['customer_id'] = customer_id
     if state == 'active':
-        conditions_extra.append(f'bt.is_cancelled = 0 AND NOT {_STORNO_PAAR}')
+        conditions_extra.append(f'bt.is_cancelled = 0 AND NOT {STORNO_PAAR_SQL}')
     elif state == 'cancelled':
-        conditions_extra.append(f'(bt.is_cancelled = 1 OR {_STORNO_PAAR})')
+        conditions_extra.append(f'(bt.is_cancelled = 1 OR {STORNO_PAAR_SQL})')
     elif state != 'all':
         raise ValueError(f'Ungueltiger Rechnungsfilter: {state!r}')
     if conditions_extra:

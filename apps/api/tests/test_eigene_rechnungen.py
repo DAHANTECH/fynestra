@@ -484,3 +484,21 @@ async def test_eingebaute_pdf_kopf_ueberlappt_nicht(umgebung, monkeypatch):
     nachbarn = [s for s in stuecke if abs(s[2] - titel[2]) < 1 and s is not titel]
     assert nachbarn and all(x + pdfmetrics.stringWidth(t, 'FyVeraBd', 12) < titel[1] for t, x, _ in nachbarn)
     assert name in ' '.join(seite.extract_text().split())
+
+
+async def test_stornopaar_zaehlt_nicht_als_kauf(umgebung):
+    """Kundenstatistik: Original und Gegenbeleg verrechnen sich im Umsatz, zählen aber nicht als Kauf
+    und verschieben das letzte Kaufdatum nicht (Codex Runde 5); gilt auch für die Dublettenansicht."""
+    from app.repositories.customer_duplicate_repo import _fetch_customer_rows
+    from app.repositories.customer_repo import fetch_customer_by_id
+    c, db = umgebung['client'], umgebung['db']
+    await _finalisiert(c)
+    umgebung['heute']['wert'] = date(2026, 12, 20)
+    storniert = await _finalisiert(c)
+    umgebung['heute']['wert'] = date(2026, 12, 21)
+    assert (await c.post(f'/api/eigene-rechnungen/{storniert["id"]}/storno')).status_code == 201
+    kunde = await fetch_customer_by_id(db, 'de')
+    assert kunde.order_count == 1 and kunde.last_order_date == '2026-12-19'
+    assert round(kunde.revenue_brutto, 2) == 129.69  # nur die bleibende Rechnung
+    zeile = next(r for r in await _fetch_customer_rows(db) if r.id == 'de')
+    assert zeile.order_count == 1 and zeile.last_order_date == '2026-12-19'
