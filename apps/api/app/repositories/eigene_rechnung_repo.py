@@ -232,10 +232,26 @@ def _ustidnr_passt(ust_idnr: Optional[str], land: str) -> bool:
     return ust_idnr.startswith(_UST_PRAEFIX.get(land, land))
 
 
+# In XML 1.0 unzulässige Steuerzeichen (Tab, Zeilenumbruch und Wagenrücklauf sind erlaubt).
+_STEUERZEICHEN = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]')
+
+
+def _steuerzeichen_befunde(**gruppen: Any) -> list[str]:
+    """Texte, die eine E-Rechnung unerzeugbar machen, solange der Entwurf noch korrigierbar ist."""
+    befunde = []
+    for gruppe, werte in gruppen.items():
+        if any(isinstance(w, str) and _STEUERZEICHEN.search(w) for w in werte):
+            befunde.append(f'{gruppe}: enthält ein unzulässiges Steuerzeichen (für die E-Rechnung entfernen).')
+    return befunde
+
+
 def prüfe(*, steuerfall: str, leistungsdatum: Optional[str], positionen: list[dict], kunde: dict,
-           verkaeufer: dict, reverse_charge_gesperrt: bool) -> list[str]:
+           verkaeufer: dict, reverse_charge_gesperrt: bool, freitexte: tuple = ()) -> list[str]:
     """Alle Gründe, warum der Entwurf so nicht finalisiert werden darf. Leer = finalisierbar."""
-    fehler: list[str] = []
+    fehler: list[str] = _steuerzeichen_befunde(
+        **{'Unternehmensprofil': verkaeufer.values(), 'Kunde': kunde.values(),
+           'Positionen': [w for p in positionen for w in (p.get('description'), p.get('einheit'))],
+           'Titel oder Nachbemerkung': freitexte})
     for feld, label in (('name', 'Name'), ('strasse', 'Straße'), ('plz', 'PLZ'), ('ort', 'Ort')):
         if not verkaeufer.get(feld):
             fehler.append(f'Unternehmensprofil: {label} fehlt (§ 14 Abs. 4 Nr. 1 UStG).')
@@ -307,7 +323,8 @@ async def entwurf_prüfen(db: aiosqlite.Connection, entwurf_id: str, *,
     fehler = prüfe(steuerfall=entwurf['steuerfall'], leistungsdatum=entwurf['leistungsdatum'],
                     positionen=entwurf['positionen'], kunde=kunde_aus_stamm(kunde_row),
                     verkaeufer=verkaeufer_aus_profil(await fetch_company_profile(db)),
-                    reverse_charge_gesperrt=reverse_charge_gesperrt)
+                    reverse_charge_gesperrt=reverse_charge_gesperrt,
+                    freitexte=(entwurf['titel'], entwurf['notiz']))
     if kunde_row and kunde_row.get('merged_into_customer_id'):
         fehler.insert(0, 'Kunde wurde zusammengeführt; bitte den Zielkunden wählen.')
     return fehler
@@ -421,6 +438,16 @@ async def _beleg_anlegen(db: aiosqlite.Connection, *, dok: dict, customer_id: st
     return bt_id
 
 
+def _ausgebbar(dok: dict) -> None:
+    """Letzte Sperre vor dem unveränderlichen Anlegen: die E-Rechnung muss sich erzeugen lassen, sonst
+    bliebe eine Rechnung ohne PDF/XML zurück. Der Entwurf bleibt bei 422 erhalten (Rollback)."""
+    from app.services.eigene_rechnung_dokument import baue_xml
+    try:
+        baue_xml(dok)
+    except Exception as exc:  # Schema-, Zeichen- oder Wertefehler der E-Rechnung
+        raise RechnungFehler(422, [f'E-Rechnung nicht erzeugbar: {str(exc)[:200]}']) from None
+
+
 async def finalisiere(db: aiosqlite.Connection, entwurf_id: str, *, heute: date,
                       reverse_charge_gesperrt: bool) -> str:
     """Prüft den Entwurf, vergibt die Nummer und legt die Rechnung an. Gibt die Beleg-ID zurück."""
@@ -436,7 +463,8 @@ async def finalisiere(db: aiosqlite.Connection, entwurf_id: str, *, heute: date,
         verkaeufer = verkaeufer_aus_profil(await fetch_company_profile(db))
         fehler = prüfe(steuerfall=entwurf['steuerfall'], leistungsdatum=entwurf['leistungsdatum'],
                         positionen=entwurf['positionen'], kunde=kunde, verkaeufer=verkaeufer,
-                        reverse_charge_gesperrt=reverse_charge_gesperrt)
+                        reverse_charge_gesperrt=reverse_charge_gesperrt,
+                        freitexte=(entwurf['titel'], entwurf['notiz']))
         if fehler:
             raise RechnungFehler(422, fehler)
         nummer, laufnummer = await _naechste_nummer(db, heute.year)
@@ -446,6 +474,7 @@ async def finalisiere(db: aiosqlite.Connection, entwurf_id: str, *, heute: date,
                         steuerfall=entwurf['steuerfall'], titel=entwurf['titel'], notiz=entwurf['notiz'],
                         verkaeufer=verkaeufer, kunde=kunde, positionen=entwurf['positionen'],
                         vorzeichen=1, storno_zu=None)
+        _ausgebbar(dok)
         bt_id = await _beleg_anlegen(db, dok=dok, customer_id=entwurf['customer_id'],
                                      positionen=entwurf['positionen'], art='rechnung', storno_von=None,
                                      entwurf_id=entwurf_id, jahr=heute.year, laufnummer=laufnummer)
@@ -491,6 +520,7 @@ async def storniere(db: aiosqlite.Connection, bt_id: str, *, heute: date) -> str
                         verkaeufer=verkaeufer, kunde=alt['kunde'], positionen=positionen,
                         vorzeichen=-1,
                         storno_zu={'nummer': alt['nummer'], 'rechnungsdatum': alt['rechnungsdatum']})
+        _ausgebbar(dok)
         neu_id = await _beleg_anlegen(db, dok=dok, customer_id=original['customer_id'],
                                       positionen=positionen, art='storno', storno_von=bt_id,
                                       entwurf_id=None, jahr=heute.year, laufnummer=laufnummer)

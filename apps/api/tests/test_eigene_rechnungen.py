@@ -520,3 +520,29 @@ async def test_belegtitel_und_kundenname_in_der_rechnung(umgebung, monkeypatch):
     daten = dokument.vorlagen_daten(dok)
     assert ['Projektreferenz', 'Projekt Wartung Dezember'] in daten['meta']
     assert daten['empfaenger']['firma'] == 'Korrigierte Firma'
+
+
+async def test_steuerzeichen_sperren_finalisieren_solange_entwurf_korrigierbar(umgebung, monkeypatch):
+    """XML-unzulässige Zeichen: Befund im Entwurf, Finalisieren 422 ohne Nummer, Entwurf bleibt (Codex Runde 8).
+    Zusätzlich sperrt jede nicht erzeugbare E-Rechnung das Anlegen (letzte Sperre vor dem Commit)."""
+    c, db = umgebung['client'], umgebung['db']
+    r = await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf(positionen=[
+        {'description': 'Gerät\x0bModell', 'quantity': 1, 'unit_price_netto': 10, 'ust_rate': 0.19}],
+        notiz='Danke\x01'))
+    assert r.status_code == 201
+    befunde = r.json()['befunde']
+    assert any(b.startswith('Positionen: enthält ein unzulässiges Steuerzeichen') for b in befunde)
+    assert any(b.startswith('Titel oder Nachbemerkung') for b in befunde)
+    f = await c.post(f'/api/eigene-rechnungen/entwuerfe/{r.json()["id"]}/finalisieren')
+    assert f.status_code == 422
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM eigene_rechnung') == 0
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_entwurf') == 1
+
+    def kaputt(_dok):
+        raise ValueError('Schema verletzt')
+    monkeypatch.setattr(dokument, 'baue_xml', kaputt)
+    r2 = await c.post('/api/eigene-rechnungen/entwuerfe', json=_entwurf())
+    f2 = await c.post(f'/api/eigene-rechnungen/entwuerfe/{r2.json()["id"]}/finalisieren')
+    assert f2.status_code == 422 and 'E-Rechnung nicht erzeugbar' in f2.text
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM eigene_rechnung') == 0
+    assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_entwurf') == 2
