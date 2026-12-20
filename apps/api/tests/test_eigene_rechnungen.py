@@ -546,3 +546,34 @@ async def test_steuerzeichen_sperren_finalisieren_solange_entwurf_korrigierbar(u
     assert f2.status_code == 422 and 'E-Rechnung nicht erzeugbar' in f2.text
     assert await _anzahl(db, 'SELECT COUNT(*) FROM eigene_rechnung') == 0
     assert await _anzahl(db, 'SELECT COUNT(*) FROM rechnung_entwurf') == 2
+
+
+async def test_eingebaute_pdf_ohne_ueberlappung_bei_grenzwerten(umgebung, monkeypatch):
+    """Kein Text überdeckt einen anderen auf derselben Zeile: lange Einheit, Höchstpreise, lange Texte
+    (Codex Runde 9). Breiten aus den eingebetteten Schriftmetriken."""
+    from pypdf import PdfReader
+    from reportlab.pdfbase import pdfmetrics
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', None)
+    positionen = [
+        {'description': 'Beratung und technische Projektunterstützung ABC', 'quantity': 100,
+         'einheit': 'Personentage', 'unit_price_netto': 100, 'ust_rate': 0.19},
+        {'description': 'Großauftrag ' * 20, 'quantity': 999999, 'einheit': 'Lizenz-Pakete-Gold',
+         'unit_price_netto': 999999.9999, 'ust_rate': 0.07},
+        {'description': 'Kurz', 'quantity': 1, 'unit_price_netto': 0.0125, 'ust_rate': 0.19}]
+    rechnung = await _finalisiert(umgebung['client'], _entwurf(positionen=positionen, titel='Projekt ' * 24))
+    pdf = PdfReader(BytesIO((await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')).content))
+    for seite in pdf.pages:
+        stuecke = []
+
+        def sammle(text, cm, tm, schrift, groesse):
+            if text.strip():
+                name = 'FyVeraBd' if 'Bold' in str((schrift or {}).get('/BaseFont', '')) else 'FyVera'
+                stuecke.append((round(tm[5], 1), tm[4], tm[4] + pdfmetrics.stringWidth(text.strip(), name, groesse), text))
+        seite.extract_text(visitor_text=sammle)
+        assert stuecke
+        for i, (y1, a1, b1, t1) in enumerate(stuecke):
+            assert b1 <= 595.3 - 19 * 72 / 25.4, t1  # rechter Rand
+            for y2, a2, b2, t2 in stuecke[i + 1:]:
+                if y1 == y2:
+                    assert b1 <= a2 + 0.5 or b2 <= a1 + 0.5, (t1, t2)

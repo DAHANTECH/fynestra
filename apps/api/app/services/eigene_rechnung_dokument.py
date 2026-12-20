@@ -392,28 +392,44 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
         y -= 5 * mm
         zeile(teil, schrift='FyVeraBd')
     y -= 10 * mm
-    # Spalten: Beschreibung 20-108 mm, Menge x Preis rechtsbündig bis 160 mm, Zeilensumme bis 190 mm.
+    breite_von = lambda text, schrift='FyVera': pdfmetrics.stringWidth(text, schrift, 9)  # noqa: E731
+    abstand = 4 * mm
+    # Spalten aus den tatsächlichen Textbreiten: Betrag rechtsbündig am Rand, davor Menge x Preis,
+    # Beschreibung in der Restbreite. Reicht sie nicht (lange Einheit), steht Menge x Preis darunter.
     for p in dok['positionen']:
-        teile = umbruch(f'{p["nr"]}. {p["beschreibung"]}', 88 * mm)
-        platz(len(teile) * 4.5 * mm + 1.5 * mm)
-        zeile(f'{_zahl_de(p["menge"])} {p["einheit"]} x {_preis(p["einzelpreis_netto"])} · USt {_zahl_de(_d(p["ust_satz"]) * 100)} %',
-              x=160 * mm, rechts=True)
-        zeile(f'{_eur(p["netto"])} EUR', x=rechts_rand, rechts=True)
+        betrag = f'{_eur(p["netto"])} EUR'
+        detail = (f'{_zahl_de(p["menge"])} {p["einheit"]} x {_preis(p["einzelpreis_netto"])}'
+                  f' · USt {_zahl_de(_d(p["ust_satz"]) * 100)} %')
+        betrag_links = rechts_rand - breite_von(betrag)
+        detail_rechts = betrag_links - abstand
+        rest = detail_rechts - breite_von(detail) - abstand - links
+        eigene_zeile = rest < 60 * mm
+        teile = umbruch(f'{p["nr"]}. {p["beschreibung"]}', (betrag_links - abstand - links) if eigene_zeile else rest)
+        details = umbruch(detail, detail_rechts - links - 10 * mm) if eigene_zeile else []
+        platz((len(teile) + len(details)) * 4.5 * mm + 1.5 * mm)
+        zeile(betrag, x=rechts_rand, rechts=True)
+        if not eigene_zeile:
+            zeile(detail, x=detail_rechts, rechts=True)
         for teil in teile:
             zeile(teil)
             y -= 4.5 * mm
+        for teil in details:
+            zeile(teil, x=detail_rechts, rechts=True)
+            y -= 4.5 * mm
         y -= 1.5 * mm
     y -= 4 * mm
-    platz((len(dok['gruppen']) + 3) * 6 * mm)
-    zeile('Nettobetrag', x=115 * mm)
-    zeile(f'{_eur(dok["summen"]["netto"])} EUR', x=rechts_rand, rechts=True)
-    for g in dok['gruppen']:
-        y -= 5 * mm
-        zeile(f'USt {_zahl_de(_d(g["ust_satz"]) * 100)} % auf {_eur(g["netto"])}', x=115 * mm)
-        zeile(f'{_eur(g["ust"])} EUR', x=rechts_rand, rechts=True)
-    y -= 6 * mm
-    zeile('Gesamtbetrag', x=115 * mm, schrift='FyVeraBd')
-    zeile(f'{_eur(dok["summen"]["brutto"])} EUR', x=rechts_rand, schrift='FyVeraBd', rechts=True)
+    summen = [('Nettobetrag', f'{_eur(dok["summen"]["netto"])} EUR', 'FyVera', 5 * mm)]
+    summen += [(f'USt {_zahl_de(_d(g["ust_satz"]) * 100)} % auf {_eur(g["netto"])}', f'{_eur(g["ust"])} EUR',
+                'FyVera', 5 * mm) for g in dok['gruppen']]
+    summen.append(('Gesamtbetrag', f'{_eur(dok["summen"]["brutto"])} EUR', 'FyVeraBd', 6 * mm))
+    # Beschriftung startet bei 115 mm, rückt aber nach links, wenn der Betrag breiter ist (nie überlappend).
+    label_x = min(115 * mm, *(rechts_rand - breite_von(b, f) - abstand - breite_von(t, f) for t, b, f, _ in summen))
+    platz(sum(v for *_, v in summen) + 5 * mm)
+    for i, (text, betrag, schrift, vorschub) in enumerate(summen):
+        if i:
+            y -= vorschub
+        zeile(text, x=max(links, label_x), schrift=schrift)
+        zeile(betrag, x=rechts_rand, schrift=schrift, rechts=True)
     y -= 12 * mm
     texte = [t for t in (dok.get('hinweis'), dok.get('notiz')) if t]
     if storno:
