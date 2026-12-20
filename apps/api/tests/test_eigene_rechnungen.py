@@ -502,3 +502,19 @@ async def test_stornopaar_zaehlt_nicht_als_kauf(umgebung):
     assert round(kunde.revenue_brutto, 2) == 129.69  # nur die bleibende Rechnung
     zeile = next(r for r in await _fetch_customer_rows(db) if r.id == 'de')
     assert zeile.order_count == 1 and zeile.last_order_date == '2026-12-19'
+
+
+@pytest.mark.parametrize('vorlage', [False, True])
+async def test_belegtitel_steht_in_der_pdf(umgebung, monkeypatch, vorlage):
+    """Der im Formular erfasste Belegtitel erscheint als Projektreferenz in beiden PDF-Pfaden (Codex Runde 6)."""
+    from pathlib import Path
+    from pypdf import PdfReader
+    skript = Path.home() / '.claude/skills/buchh-dokumente/scripts/erstelle_rechnung.py'
+    if vorlage and not skript.is_file():
+        pytest.skip('PDF-Vorlage nicht installiert')
+    monkeypatch.setattr(dokument, '_rendere_pdf', dokument.__dict__['_rendere_pdf_original'])
+    monkeypatch.setattr(settings, 'rechnung_pdf_skript', skript if vorlage else None)
+    rechnung = await _finalisiert(umgebung['client'], _entwurf(titel='Projekt Wartung Dezember'))
+    pdf = PdfReader(BytesIO((await umgebung['client'].get(f'/api/eigene-rechnungen/{rechnung["id"]}/pdf')).content))
+    text = ' '.join(' '.join(s.extract_text() for s in pdf.pages).split())
+    assert 'Projekt Wartung Dezember' in text

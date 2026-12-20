@@ -212,6 +212,8 @@ def vorlagen_daten(dok: dict) -> dict:
         meta.append(['Originalrechnung vom', _datum_de(zu['rechnungsdatum'])])
     else:
         rechts = {'label': 'Fällig am', 'wert': _datum_de(dok['faellig_am'])}
+    if dok.get('titel'):
+        meta.append(['Projektreferenz', dok['titel']])
     hinweise = [t for t in (dok.get('hinweis'), dok.get('notiz')) if t]
     if storno:
         zu = dok['storno_zu']
@@ -386,6 +388,9 @@ def _rendere_pdf_eingebaut(dok: dict) -> bytes:
     y -= 4 * mm
     zeile(f'Rechnungsdatum {_datum_de(dok["rechnungsdatum"])} · Leistungsdatum {_datum_de(dok["leistungsdatum"])}'
           + ('' if storno else f' · fällig am {_datum_de(dok["faellig_am"])}'))
+    for teil in umbruch(f'Projektreferenz: {dok["titel"]}', rechts_rand - links, 'FyVeraBd') if dok.get('titel') else []:
+        y -= 5 * mm
+        zeile(teil, schrift='FyVeraBd')
     y -= 10 * mm
     # Spalten: Beschreibung 20-108 mm, Menge x Preis rechtsbündig bis 160 mm, Zeilensumme bis 190 mm.
     for p in dok['positionen']:
