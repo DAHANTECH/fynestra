@@ -625,3 +625,32 @@ async def test_archivierung_parallel_aus_zwei_prozessen_bleibt_konsistent(umgebu
     row = await dokument._gespeichert(umgebung['db'], rechnung['id'])
     assert dokument._lies_archiv(row) == pdf1
     assert not list(dokument.archiv_ordner().glob('*.tmp'))
+
+
+async def test_export_liest_und_schreibt_unter_der_schreibsperre(umgebung, monkeypatch, tmp_path):
+    """Kein anderer Worker kann zwischen Lesen und Veröffentlichen des Exports schreiben (Codex Runde 12)."""
+    from app.services import eigene_rechnung_export as export
+    c = umgebung['client']
+    await _finalisiert(c)
+    monkeypatch.setattr(settings, 'app_env', 'live')
+    monkeypatch.setattr(settings, 'steuerpaket_generator_dir', tmp_path)
+    original = export.export_inhalt
+    beobachtet = {}
+
+    async def mit_probe(db):
+        inhalt = await original(db)
+        zweite = await aiosqlite.connect(str(umgebung['pfad']), timeout=0)
+        try:
+            await zweite.execute('BEGIN IMMEDIATE')
+            beobachtet['gesperrt'] = False
+            await zweite.rollback()
+        except sqlite3.OperationalError as exc:
+            beobachtet['gesperrt'] = 'locked' in str(exc)
+        finally:
+            await zweite.close()
+        return inhalt
+    monkeypatch.setattr(export, 'export_inhalt', mit_probe)
+    ziel = await export.schreibe_export(umgebung['db'])
+    assert beobachtet == {'gesperrt': True}
+    assert len(json.loads(ziel.read_text(encoding='utf-8'))['rechnungen']) == 1
+    assert not umgebung['db'].in_transaction and not list(ziel.parent.glob('*.tmp'))

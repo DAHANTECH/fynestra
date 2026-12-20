@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import os
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from app.core.config import settings
 FORMAT = 'fynestra-eigene-rechnungen'
 VERSION = 1
 _LOG = logging.getLogger(__name__)
-# Lesen und Veröffentlichen als ein Abschnitt: ein älterer Stand darf einen neueren nie überschreiben.
+# Innerhalb eines Prozesses; prozessübergreifend sichert BEGIN IMMEDIATE in schreibe_export.
 _LOCK = asyncio.Lock()
 
 
@@ -74,12 +75,22 @@ async def schreibe_export(db: aiosqlite.Connection) -> Path | None:
     async with _LOCK:
         if db.in_transaction:
             await db.commit()
-        inhalt = await export_inhalt(db)
-        ziel = export_pfad()
-        ziel.parent.mkdir(parents=True, exist_ok=True)
-        tmp = ziel.with_name(f'.{ziel.name}.{os.getpid()}.tmp')
-        tmp.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding='utf-8')
-        os.replace(tmp, ziel)
+        # Prozessübergreifend: Lesen und Veröffentlichen unter der SQLite-Schreibsperre. Solange sie
+        # gehalten wird, kann kein anderer Worker eine Rechnung anlegen oder seinen Export schreiben;
+        # ein älterer Stand überschreibt so nie einen neueren.
+        await db.execute('BEGIN IMMEDIATE')
+        try:
+            inhalt = await export_inhalt(db)
+            ziel = export_pfad()
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            tmp = ziel.with_name(f'.{ziel.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp')
+            try:
+                tmp.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1), encoding='utf-8')
+                os.replace(tmp, ziel)
+            finally:
+                tmp.unlink(missing_ok=True)
+        finally:
+            await db.rollback()  # nur gelesen; gibt die Sperre frei
         return ziel
 
 

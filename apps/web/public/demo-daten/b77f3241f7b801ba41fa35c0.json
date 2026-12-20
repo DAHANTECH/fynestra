@@ -1,0 +1,29 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "inland",
+      "label": "Inland (19 % oder 7 % je Position)",
+      "hinweis": null,
+      "gesperrt": false
+    },
+    {
+      "id": "igl",
+      "label": "Innergemeinschaftliche Lieferung (steuerfrei)",
+      "hinweis": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b i. V. m. § 6a UStG).",
+      "gesperrt": false
+    },
+    {
+      "id": "ausfuhr",
+      "label": "Ausfuhr in ein Drittland (steuerfrei)",
+      "hinweis": "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a i. V. m. § 6 UStG).",
+      "gesperrt": false
+    },
+    {
+      "id": "reverse_charge",
+      "label": "Reverse Charge (Steuerschuldnerschaft des Leistungsempfängers)",
+      "hinweis": "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge).",
+      "gesperrt": false
+    }
+  ]
+}
