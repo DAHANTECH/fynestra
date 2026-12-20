@@ -467,6 +467,9 @@ describe('zeilenBrutto', () => {
     const fuenf = Array.from({ length: 5 }, () => ({ description: 'x', quantity: 1, unit_price: 10.03, ust_rate: 0.19 }))
     expect(zeilenBrutto(fuenf, 'netto')).toEqual([11.93, 11.93, 11.94, 11.94, 11.94])
     expect(summarizeDraft(fuenf, 'netto').brutto).toBe(59.68)
+    // Gleichstand mathematisch gleicher Reste nach Positionsindex (Codex Runde 14, Server: 5,98/9,56).
+    const staffel = [4.03, 5.03, 6.03, 7.03, 8.03].map(preis => ({ description: 'x', quantity: 1, unit_price: preis, ust_rate: 0.19 }))
+    expect(zeilenBrutto(staffel, 'netto')).toEqual([4.79, 5.98, 7.18, 8.37, 9.56])  // = zeilen_ust auf dem Server
     const gemischt = [
       ...Array.from({ length: 5 }, () => ({ description: 'a', quantity: 1, unit_price: 0.02, ust_rate: 0.19 })),
       { description: 'b', quantity: 3, unit_price: 3.33, ust_rate: 0.07 },

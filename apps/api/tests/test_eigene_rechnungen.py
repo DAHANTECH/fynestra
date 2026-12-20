@@ -665,6 +665,9 @@ def test_zeilen_ust_summiert_sich_zur_gruppensteuer():
     gemischt = [(D('0.02'), D('0.19'))] * 5 + [(D('3.33'), D('0.07'))] * 3
     ust = repo.zeilen_ust(gemischt)
     assert sum(ust[:5]) == D('0.02') and sum(ust[5:]) == D('0.70')
+    staffel = [D(x) for x in ('4.03', '5.03', '6.03', '7.03', '8.03')]  # gleiche Reste: Index entscheidet
+    assert [str(n + u) for n, u in zip(staffel, repo.zeilen_ust([(n, D('0.19')) for n in staffel]))] == \
+        ['4.79', '5.98', '7.18', '8.37', '9.56']  # gleiche Werte prüft der Frontend-Test zeilenBrutto
 
 
 async def test_bruttozeilen_passen_zum_rechnungskopf(umgebung):

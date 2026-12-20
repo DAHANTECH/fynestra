@@ -109,7 +109,9 @@ export function zeilenBrutto(positions: DraftPosition[], mode: PriceMode): numbe
     const diff = Math.round((centHalfUp(gruppe * satz) - idx.reduce((summe, i) => summe + ust[i], 0)) * 100)
     if (!diff) continue
     const r = diff > 0 ? 1 : -1
-    const rest = (i: number) => -r * (netto[i] * satz - ust[i])
+    // Ganzzahlig (Cent x Basispunkte), damit gleiche Reste exakt gleich sind wie im Decimal-Server.
+    const bp = Math.round(satz * 10000)
+    const rest = (i: number) => -r * (Math.round(netto[i] * 100) * bp - Math.round(ust[i] * 100) * 10000)
     const reihenfolge = [...idx].sort((a, b) => rest(a) - rest(b) || a - b)
     for (let k = 0; k < Math.abs(diff); k++) {
       const i = reihenfolge[k % reihenfolge.length]
