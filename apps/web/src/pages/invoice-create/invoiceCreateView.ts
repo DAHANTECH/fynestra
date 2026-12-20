@@ -37,6 +37,11 @@ export function toPositionInput(pos: DraftPosition, mode: PriceMode): PositionIn
   }
 }
 
+/** Einzelpreis mit gespeicherter Genauigkeit (2 bis 4 Nachkommastellen); Geldsummen bleiben bei `fmtEur`. */
+export function fmtEinzelpreis(n: number): string {
+  return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' €'
+}
+
 /** Cent kaufmännisch (ROUND_HALF_UP) wie `eigene_rechnung_repo.cent`; toPrecision entfernt Gleitkommarauschen. */
 export function centHalfUp(n: number): number {
   const scaled = Number((Math.abs(n) * 100).toPrecision(15))

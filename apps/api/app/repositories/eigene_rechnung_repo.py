@@ -214,7 +214,8 @@ def kunde_aus_stamm(row: Optional[dict]) -> dict:
     k = row or {}
     return {
         'id': k.get('id'),
-        'name': _text(k.get('name')) or _text(k.get('display_name')),
+        # Gleiche Präzedenz wie fetch_customer_by_id/fetch_entwurf: korrigierter Anzeigename vor Importname.
+        'name': _text(k.get('display_name')) or _text(k.get('name')),
         'zusatz': _text(k.get('contact_person')) or None,
         'strasse': _text(k.get('strasse')),
         'plz': _text(k.get('plz')),

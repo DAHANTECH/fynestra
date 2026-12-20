@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft, aufNullSatz, zurueckZuInland, INLAND_SAETZE } from './invoiceCreateView'
+import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft, aufNullSatz, zurueckZuInland, INLAND_SAETZE, fmtEinzelpreis } from './invoiceCreateView'
 
 import { apiClient } from '@/lib/api/client'
 import { istEigeneNummer, finalisiereEntwurf, ladeVersandEntwurf, invalidiereEigeneRechnungen, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
@@ -451,5 +451,13 @@ describe('Steuerfallwechsel', () => {
     const inland = [{ description: 'a', quantity: 1, unit_price: 1, ust_rate: 0.07 }]
     expect(zurueckZuInland(inland, 'brutto')).toBe(inland)
     expect(INLAND_SAETZE).toEqual([0.07, 0.19])
+  })
+})
+
+describe('fmtEinzelpreis', () => {
+  it('zeigt die gespeicherte Genauigkeit bis vier Stellen (Codex Runde 7)', () => {
+    expect(fmtEinzelpreis(0.0125)).toBe('0,0125 €')
+    expect(fmtEinzelpreis(8.395)).toBe('8,395 €')
+    expect(fmtEinzelpreis(1004.2)).toBe('1.004,20 €')
   })
 })

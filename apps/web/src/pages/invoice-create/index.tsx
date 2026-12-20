@@ -29,6 +29,7 @@ import {
   steuerfallAusVatBasis,
   canCreateInvoice,
   summarizeDraft,
+  fmtEinzelpreis,
   aufNullSatz,
   zurueckZuInland,
   INLAND_SAETZE,
@@ -607,7 +608,7 @@ export default function InvoiceCreatePage() {
                     <input value={pos.description} onChange={e => updatePos(i, { description: e.target.value })} placeholder="Bezeichnung auf der Rechnung" style={inputStyle} />
                   </div>
                   <input aria-label={`Menge für Position ${i + 1}`} type="number" min={0.001} step={0.001} value={pos.quantity} onChange={e => updatePos(i, { quantity: Number(e.target.value) || 1 })} style={{ ...inputStyle, textAlign: 'right' }} />
-                  <input aria-label={`Einzelpreis für Position ${i + 1}`} type="number" min={0} step={0.01} value={pos.unit_price} onChange={e => updatePos(i, { unit_price: Number(e.target.value) || 0 })} style={{ ...inputStyle, textAlign: 'right' }} />
+                  <input aria-label={`Einzelpreis für Position ${i + 1}`} type="number" min={0} step="any" value={pos.unit_price} onChange={e => updatePos(i, { unit_price: Number(e.target.value) || 0 })} style={{ ...inputStyle, textAlign: 'right' }} />
                   <select aria-label={`Umsatzsteuer für Position ${i + 1}`} value={pos.ust_rate} onChange={e => updatePos(i, { ust_rate: Number(e.target.value) })} style={{ ...inputStyle, cursor: 'pointer' }}>
                     {vatOptions.map(option => (
                       <option key={option.value} value={option.value}>{option.label}</option>
@@ -679,7 +680,7 @@ export default function InvoiceCreatePage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead><tr><th>Position</th><th>Menge</th><th>Einheit</th><th>Einzelpreis netto</th><th>USt.</th></tr></thead>
               <tbody>{draft.positionen.map((pos, i) => <tr key={i} style={{ borderTop: '1px solid var(--color-border)' }}>
-                <td style={{ padding: '10px 0' }}>{pos.description}</td><td>{pos.quantity}</td><td>{pos.einheit}</td><td>{fmtEur(pos.unit_price_netto)}</td><td>{formatVatRate(pos.ust_rate)}</td>
+                <td style={{ padding: '10px 0' }}>{pos.description}</td><td>{pos.quantity}</td><td>{pos.einheit}</td><td>{fmtEinzelpreis(pos.unit_price_netto)}</td><td>{formatVatRate(pos.ust_rate)}</td>
               </tr>)}</tbody>
             </table>
           </div>
