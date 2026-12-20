@@ -577,3 +577,15 @@ async def test_eingebaute_pdf_ohne_ueberlappung_bei_grenzwerten(umgebung, monkey
             for y2, a2, b2, t2 in stuecke[i + 1:]:
                 if y1 == y2:
                     assert b1 <= a2 + 0.5 or b2 <= a1 + 0.5, (t1, t2)
+
+
+async def test_igl_storno_verlangt_eigene_ustidnr(umgebung):
+    """Storno prüft die Verkäuferangaben nach dem Steuerfall des Originals (Codex Runde 10)."""
+    c, db = umgebung['client'], umgebung['db']
+    rechnung = await _finalisiert(c, _entwurf(kunde='fr', fall='igl', positionen=[
+        {'description': 'Gerät', 'quantity': 1, 'unit_price_netto': 100, 'ust_rate': 0}]))
+    await update_company_profile(db, {'ust_idnr': None})
+    await db.commit()
+    r = await c.post(f'/api/eigene-rechnungen/{rechnung["id"]}/storno')
+    assert r.status_code == 422 and 'eigene USt-IdNr fehlt' in r.text
+    assert await _anzahl(db, "SELECT COUNT(*) FROM eigene_rechnung WHERE art = 'storno'") == 0

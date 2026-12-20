@@ -504,7 +504,8 @@ async def storniere(db: aiosqlite.Connection, bt_id: str, *, heute: date) -> str
             raise RechnungFehler(409, f'Bereits storniert durch {schon["nummer"]}.')
         alt = json.loads(original['dokument_json'])
         verkaeufer = verkaeufer_aus_profil(await fetch_company_profile(db))
-        fehler = [f for f in prüfe(steuerfall='inland', leistungsdatum=alt['leistungsdatum'],
+        # Verkäuferpflichtangaben nach dem Steuerfall des Originals (igL/RC verlangen die eigene USt-IdNr).
+        fehler = [f for f in prüfe(steuerfall=alt['steuerfall'], leistungsdatum=alt['leistungsdatum'],
                                     positionen=[], kunde=alt['kunde'], verkaeufer=verkaeufer,
                                     reverse_charge_gesperrt=False)
                   if f.startswith('Unternehmensprofil')]
