@@ -29,6 +29,7 @@ import {
   steuerfallAusVatBasis,
   canCreateInvoice,
   summarizeDraft,
+  zeilenBrutto,
   fmtEinzelpreis,
   aufNullSatz,
   zurueckZuInland,
@@ -189,6 +190,7 @@ export default function InvoiceCreatePage() {
   const steuerfallOption = steuerfaelle.find(option => option.id === steuerfall)
   const vatOptions = (steuerfall === 'inland' ? INLAND_SAETZE : [0]).map(value => ({ value, label: formatVatRate(value) }))
   const summary = useMemo(() => summarizeDraft(positions, priceMode), [positions, priceMode])
+  const zeilen = useMemo(() => zeilenBrutto(positions, priceMode), [positions, priceMode])
   const customerReady = customerMode === 'new' ? newCustomer.name.trim() : customerId
   const reverseChargeNeedsVatId = steuerfall === 'igl'
   const canSubmit = canCreateInvoice({ customerId: customerReady, date, positions }) && !!steuerfallOption && !steuerfallOption.gesperrt && Number.isInteger(zahlungszielTage) && zahlungszielTage >= 0 && zahlungszielTage <= 365
@@ -614,7 +616,7 @@ export default function InvoiceCreatePage() {
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
-                  <div style={{ textAlign: 'right', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtEur(summarizeDraft([pos], priceMode).brutto)}</div>
+                  <div style={{ textAlign: 'right', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtEur(zeilen[i] ?? 0)}</div>
                   <IconButton title="Position löschen" variant="danger" disabled={positions.length === 1} onClick={() => setPositions(prev => prev.filter((_, idx) => idx !== i))}>
                     <Trash2 size={15} />
                   </IconButton>

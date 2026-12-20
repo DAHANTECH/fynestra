@@ -654,3 +654,27 @@ async def test_export_liest_und_schreibt_unter_der_schreibsperre(umgebung, monke
     assert beobachtet == {'gesperrt': True}
     assert len(json.loads(ziel.read_text(encoding='utf-8'))['rechnungen']) == 1
     assert not umgebung['db'].in_transaction and not list(ziel.parent.glob('*.tmp'))
+
+
+def test_zeilen_ust_summiert_sich_zur_gruppensteuer():
+    D = Decimal
+    fuenf = [(D('10.03'), D('0.19'))] * 5
+    assert repo.zeilen_ust(fuenf) == [D('1.90'), D('1.90'), D('1.91'), D('1.91'), D('1.91')]
+    storno = [(-n, s) for n, s in fuenf]
+    assert repo.zeilen_ust(storno) == [-x for x in repo.zeilen_ust(fuenf)]
+    gemischt = [(D('0.02'), D('0.19'))] * 5 + [(D('3.33'), D('0.07'))] * 3
+    ust = repo.zeilen_ust(gemischt)
+    assert sum(ust[:5]) == D('0.02') and sum(ust[5:]) == D('0.70')
+
+
+async def test_bruttozeilen_passen_zum_rechnungskopf(umgebung):
+    """Gespeicherte Bruttozeilen summieren sich zum Kopf, auch beim Storno (Codex Runde 13)."""
+    c, db = umgebung['client'], umgebung['db']
+    pos = [{'description': f'Teil {i}', 'quantity': 1, 'unit_price_netto': 10.03, 'ust_rate': 0.19} for i in range(5)]
+    rechnung = await _finalisiert(c, _entwurf(positionen=pos))
+    storno = (await c.post(f'/api/eigene-rechnungen/{rechnung["id"]}/storno')).json()
+    for bt_id in (rechnung['id'], storno.get('id') or storno['rechnung']['id']):
+        kopf, zeilen = await (await db.execute(
+            'SELECT bt.brutto, (SELECT ROUND(SUM(total_brutto), 2) FROM belegtransaktion_position p'
+            ' WHERE p.belegtransaktion_id = bt.id) FROM belegtransaktion bt WHERE bt.id = ?', (bt_id,))).fetchone()
+        assert abs(kopf) == 59.68 and round(kopf, 2) == zeilen

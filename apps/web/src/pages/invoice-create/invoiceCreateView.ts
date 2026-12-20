@@ -98,6 +98,27 @@ export function summarizeDraft(positions: DraftPosition[], mode: PriceMode): Dra
   return { netto, ust, brutto: centHalfUp(netto + ust) }
 }
 
+/** Brutto je Zeile wie der Server speichert (`zeilen_ust`): USt je Satz auf die Gruppe gerundet und
+ *  centgenau auf die Zeilen verteilt, damit die Zeilen zusammen genau den Gesamtbetrag ergeben. */
+export function zeilenBrutto(positions: DraftPosition[], mode: PriceMode): number[] {
+  const netto = positions.map(p => centHalfUp(p.quantity * entwurfNettoPreis(p, mode)))
+  const ust = positions.map((p, i) => centHalfUp(netto[i] * p.ust_rate))
+  for (const satz of new Set(positions.map(p => p.ust_rate))) {
+    const idx = positions.flatMap((p, i) => (p.ust_rate === satz ? [i] : []))
+    const gruppe = idx.reduce((summe, i) => centHalfUp(summe + netto[i]), 0)
+    const diff = Math.round((centHalfUp(gruppe * satz) - idx.reduce((summe, i) => summe + ust[i], 0)) * 100)
+    if (!diff) continue
+    const r = diff > 0 ? 1 : -1
+    const rest = (i: number) => -r * (netto[i] * satz - ust[i])
+    const reihenfolge = [...idx].sort((a, b) => rest(a) - rest(b) || a - b)
+    for (let k = 0; k < Math.abs(diff); k++) {
+      const i = reihenfolge[k % reihenfolge.length]
+      ust[i] = centHalfUp(ust[i] + r * 0.01)
+    }
+  }
+  return positions.map((_, i) => centHalfUp(netto[i] + ust[i]))
+}
+
 export function buildInvoiceBody(args: {
   customerId: string
   date: string

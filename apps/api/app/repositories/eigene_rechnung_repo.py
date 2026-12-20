@@ -83,6 +83,23 @@ def _geld(wert: Decimal) -> str:
     return str(abs(betrag) if betrag == 0 else betrag)
 
 
+def zeilen_ust(zeilen: list[tuple[Decimal, Decimal]]) -> list[Decimal]:
+    """USt je Zeile aus (Netto, Satz), so verteilt, dass jede Satzgruppe genau die gruppenweise
+    gerundete USt aus `berechne` ergibt (Kopf = Summe der Zeilen). Restcent gehen an die Zeilen, deren
+    Einzelrundung am weitesten in Richtung der Differenz lag; bei Gleichstand an die frühere Zeile."""
+    ergebnis = [cent(n * satz) for n, satz in zeilen]
+    for satz in dict.fromkeys(satz for _, satz in zeilen):
+        idx = [i for i, (_, s) in enumerate(zeilen) if s == satz]
+        diff = cent(sum((zeilen[i][0] for i in idx), NULL) * satz) - sum((ergebnis[i] for i in idx), NULL)
+        if not diff:
+            continue
+        richtung = 1 if diff > 0 else -1
+        reihenfolge = sorted(idx, key=lambda i: -richtung * (zeilen[i][0] * satz - ergebnis[i]))
+        for k in range(int(abs(diff) / CENT)):
+            ergebnis[reihenfolge[k % len(reihenfolge)]] += richtung * CENT
+    return ergebnis
+
+
 def berechne(positionen: list[dict]) -> dict:
     """Positionen mit `quantity`, `unit_price_netto`, `ust_rate` -> Netto je Position, Gruppen
     je Satz, Summen. Alle Beträge als Decimal, auf Cent gerundet."""
@@ -418,9 +435,9 @@ async def _beleg_anlegen(db: aiosqlite.Connection, *, dok: dict, customer_id: st
         (bt_id, customer_id, rd, int(rd[5:7]), int(rd[:4]), dok['nummer'], float(summen['brutto']),
          float(summen['netto']), float(summen['ust']), float(positionen[0]['ust_rate']),
          dok.get('titel'), notes, dok['kunde'].get('land') or None))
-    for pos in dok['positionen']:
+    ust_je_zeile = zeilen_ust([(_d(p['netto']), _d(p['ust_satz'])) for p in dok['positionen']])
+    for pos, ust in zip(dok['positionen'], ust_je_zeile):
         netto = _d(pos['netto'])
-        ust = cent(netto * _d(pos['ust_satz']))
         await db.execute(
             'INSERT INTO belegtransaktion_position (id, belegtransaktion_id, position_nr, description,'
             ' quantity, unit_price_netto, ust_rate, total_netto, total_brutto)'

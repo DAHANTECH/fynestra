@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft, aufNullSatz, zurueckZuInland, INLAND_SAETZE, fmtEinzelpreis } from './invoiceCreateView'
+import { buildInvoiceBody, buildEntwurfBody, steuerfallAusVatBasis, canCreateInvoice, composeInvoiceNotes, netPriceFromInput, summarizeDraft, aufNullSatz, zurueckZuInland, INLAND_SAETZE, fmtEinzelpreis, zeilenBrutto } from './invoiceCreateView'
 
 import { apiClient } from '@/lib/api/client'
 import { istEigeneNummer, finalisiereEntwurf, ladeVersandEntwurf, invalidiereEigeneRechnungen, eigeneRechnungPdfUrl, eigeneRechnungXmlUrl } from '@/lib/api/eigeneRechnungen'
@@ -459,5 +459,19 @@ describe('fmtEinzelpreis', () => {
     expect(fmtEinzelpreis(0.0125)).toBe('0,0125 €')
     expect(fmtEinzelpreis(8.395)).toBe('8,395 €')
     expect(fmtEinzelpreis(1004.2)).toBe('1.004,20 €')
+  })
+})
+
+describe('zeilenBrutto', () => {
+  it('verteilt die Gruppensteuer wie der Server, Zeilen ergeben den Gesamtbetrag (Codex Runde 13)', () => {
+    const fuenf = Array.from({ length: 5 }, () => ({ description: 'x', quantity: 1, unit_price: 10.03, ust_rate: 0.19 }))
+    expect(zeilenBrutto(fuenf, 'netto')).toEqual([11.93, 11.93, 11.94, 11.94, 11.94])
+    expect(summarizeDraft(fuenf, 'netto').brutto).toBe(59.68)
+    const gemischt = [
+      ...Array.from({ length: 5 }, () => ({ description: 'a', quantity: 1, unit_price: 0.02, ust_rate: 0.19 })),
+      { description: 'b', quantity: 3, unit_price: 3.33, ust_rate: 0.07 },
+    ]
+    const summe = zeilenBrutto(gemischt, 'netto').reduce((a, b) => a + b, 0)
+    expect(Math.round(summe * 100) / 100).toBe(summarizeDraft(gemischt, 'netto').brutto)
   })
 })
