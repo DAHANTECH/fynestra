@@ -232,7 +232,7 @@ export default function CostImportDialog({ kind, year, onClose }: { kind: Kind; 
   }
 
   const overlay: React.CSSProperties = {
-    position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,0.4)',
+    position: 'fixed', inset: 0, zIndex: 80, background: 'var(--color-overlay-scrim)',
     display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '5vh 16px',
   }
   const card: React.CSSProperties = {
