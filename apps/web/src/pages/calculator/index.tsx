@@ -3,9 +3,12 @@ import { useLocation } from 'react-router-dom'
 import { PageContainer } from '@/components/layout/PageContainer'
 import KernRechner from './KernRechner'
 import LexikonContent from './LexikonContent'
+import { useAppStore } from '@/app/store/appStore'
+import { tarifFuer } from '@/lib/tax/estimate2026'
 
 
 export default function Page() {
+  const tarif = tarifFuer(useAppStore(s => s.selectedYear))
   const location = useLocation()
   const lexikonRef = useRef<HTMLDivElement>(null)
 
@@ -27,7 +30,7 @@ export default function Page() {
       {/* Seitentitel */}
       <PageContainer
         title="Finanzrechner"
-        description="Steuerliche Rücklagen (EU / GmbH), Budget-Planung und Steuerprogression"
+        description={`Steuerliche Rücklagen (EU / GmbH), Budget-Planung und Steuerprogression · ${tarif.hinweis}`}
       >
       </PageContainer>
 

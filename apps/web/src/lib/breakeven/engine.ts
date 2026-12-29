@@ -25,6 +25,9 @@ import {
   calcSoli,
   calcKiSt,
   calcKvPv,
+  calcEstGrenzsatzExakt,
+  aktiverTarif,
+  TARIFE,
 } from '@/lib/tax/estimate2026'
 
 // ---- Datenmodell (byte-treu zum Tool: Firm-Item m24/m25/m26, Jahr als '24'|'25'|'26') ----
@@ -88,7 +91,7 @@ export interface ThresholdInput {
  *  vor 2020 war es 3,8). BEWUSSTE ABWEICHUNG vom byte-treuen Tool-Isolat (das noch 3,8 nutzte) -
  *  4,0 ist der fuer 2026 korrekte Wert; der Differential-Vergleich gegen das Isolat divergiert
  *  dadurch absichtlich (Korrektheit vor Byte-Treue, Fachregel). */
-export const ANR35_FAKTOR = 4.0
+export const ANR35_FAKTOR = TARIFE[2026].faktor35
 
 /** Summe der aktiven Firmen-Fixkosten pro Monat fuer das gewaehlte Jahr. */
 export function firmYearSum(firm: FirmCost[], year: YearKey): number {
@@ -122,10 +125,11 @@ export function calcErtragSteuer(gewinn: number, params: BreakEvenTaxParams): Er
   const g = Math.max(0, gewinn)
   const estT = calcEStMitSplitting(g, params.verheiratet)
   const gewSt = calcGewSt(g, params.hebesatz, params.gewStOn)
-  const messbetrag = Math.max(0, g - 24500) * 0.035
-  const anrechnung = Math.round(Math.min(gewSt, ANR35_FAKTOR * messbetrag, estT))
+  const t = aktiverTarif()
+  const messbetrag = Math.max(0, g - t.gewstFreibetrag) * t.gewstMesszahl
+  const anrechnung = Math.round(Math.min(gewSt, t.faktor35 * messbetrag, estT))
   const est = estT - anrechnung
-  const soli = calcSoli(est, params.soliOn)
+  const soli = calcSoli(est, params.soliOn, params.verheiratet)
   const kiSt = calcKiSt(est, params.kiStSatz)
   const sum = est + gewSt + soli + kiSt
   return {
@@ -147,11 +151,8 @@ export function calcErtragSteuer(gewinn: number, params: BreakEvenTaxParams): Er
  * Fuer die Progressions-/Steuerfallen-Warnung (taxWarn).
  */
 export function calcEstGrenzsatz(g: number): number {
-  if (g <= 12348) return 0
-  if (g <= 17799) { const y = (g - 12348) / 10000; return Math.min(100, (2 * 914.51 * y + 1400) / 100) }
-  if (g <= 69878) { const x = (g - 17799) / 10000; return Math.min(100, (2 * 173.10 * x + 2397) / 100) }
-  if (g <= 277825) return 42
-  return 45
+  // Gleiche Formel wie die Engine (ungerundet), mit dem aktiven Tarifjahr.
+  return calcEstGrenzsatzExakt(g)
 }
 
 /** Grenzsteuersatz mit Splitting (verheiratet -> halber Gewinn in den Tarif). Byte-treu. */

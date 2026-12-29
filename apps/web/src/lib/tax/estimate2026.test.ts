@@ -436,3 +436,25 @@ describe('estimateUstMon - byte-treu zur USt-Auto-Schaetzung (renderRuecklagen)'
     expect(estimateUstMon(-5000, 19)).toBe(0)
   })
 })
+
+describe('Splitting bei Tarifzone und Grenzsatz', () => {
+  // Handrechnung § 32a Abs. 5 EStG: Zone und Grenzsatz am halben Einkommen ablesen.
+  // 105.000 verheiratet -> 52.500: z = (52.500 - 17.799) / 10.000 = 3,4701;
+  // Grenzsatz = (2 * 173,10 * 3,4701 + 2.397) / 100 = 35,98 % -> Anzeige 36,0 (Zone 3).
+  it('EU: 105.000 verheiratet zeigt Zone 3 / 36 %, ledig Zone 4 / 42 %', () => {
+    const basis = { gewinn: 105000, hebesatz: 410, kiStSatz: 0, soliOn: true, gewStOn: true, kinder: 2 }
+    const ledig = computeEU({ ...basis, verheiratet: false })
+    const verheiratet = computeEU({ ...basis, verheiratet: true })
+    expect(ledig.zone.zone).toBe(4)
+    expect(ledig.grenzsatz).toBe(42)
+    expect(verheiratet.zone).toEqual({ zone: 3, name: 'Obere Progression', grenz: 36 })
+    expect(verheiratet.grenzsatz).toBe(36)
+    expect(verheiratet.est).toBe(calcEStMitSplitting(105000, true))
+  })
+  // GF-Gehalt 80.000 verheiratet -> 40.000: z = 2,2201; (2 * 173,10 * 2,2201 + 2.397) / 100 = 31,66 -> 31,7.
+  it('GmbH: GF-Gehalt 80.000 verheiratet zeigt Zone 3 / 31,7 %', () => {
+    const r = computeGmbH({ gewinn: 150000, hebesatz: 410, gfGehalt: 80000, verheiratet: true, kiStSatz: 0, soliOn: true, kinder: 0 })
+    expect(r.zone).toEqual({ zone: 3, name: 'Obere Progression', grenz: 31.7 })
+    expect(computeGmbH({ gewinn: 150000, hebesatz: 410, gfGehalt: 80000, verheiratet: false, kiStSatz: 0, soliOn: true, kinder: 0 }).zone.zone).toBe(4)
+  })
+})

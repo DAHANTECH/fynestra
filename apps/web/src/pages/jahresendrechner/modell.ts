@@ -1,4 +1,4 @@
-import { anrechnung35, calcEStGesetzlich, calcGewStGesetzlich, calcSoli } from '../../lib/tax/estimate2026'
+import { anrechnung35, calcEStGesetzlich, calcGewStGesetzlich, calcSoli, tarifFuer, type Tarif } from '../../lib/tax/estimate2026'
 
 export interface JahresendPosition {
   id: string
@@ -60,12 +60,12 @@ const vorsorge = (p: JahresendPosition) => p.art === 'vorsorge'
 const summe = (s: JahresendEingaben, wann: 'jetzt' | 'folgejahr', filter = (_p: JahresendPosition) => true) =>
   s.positionen.filter(p => zeit(p) === wann && filter(p)).reduce((a, p) => a + p.betrag, 0)
 
-export function steuer(gewinn: number, vorsorgeAbzug: number, hebesatz = 438, pauschale = 36) {
-  const { messbetrag, gewst } = calcGewStGesetzlich(gewinn, hebesatz)
-  const tarifEst = calcEStGesetzlich(gewinn - vorsorgeAbzug - pauschale)
-  const anrechnung = anrechnung35(messbetrag, gewst, tarifEst)
+export function steuer(gewinn: number, vorsorgeAbzug: number, hebesatz = 438, pauschale = 36, t: Tarif = tarifFuer(2026)) {
+  const { messbetrag, gewst } = calcGewStGesetzlich(gewinn, hebesatz, t)
+  const tarifEst = calcEStGesetzlich(gewinn - vorsorgeAbzug - pauschale, t)
+  const anrechnung = anrechnung35(messbetrag, gewst, tarifEst, t)
   const est = tarifEst - anrechnung
-  const soli = calcSoli(est, true)
+  const soli = calcSoli(est, true, false, t)
   return { messbetrag, gewst, tarifEst, anrechnung, est, soli, summe: gewst + est + soli }
 }
 
@@ -88,23 +88,25 @@ export function leer(start: number, v: Verlauf): LeerMarker | null {
   return { x: i - 1 + anteil, text: `ca. ${stufe} ${m.name}`, monat: m.monat, stufe }
 }
 
-/** Reine Projektion mit Tarifstand 2026 für beide Jahre; keine Tarifprognose. */
+/** Planjahr mit dem Tarif des Planjahres, Folgejahr mit dem Tarif des Folgejahres (`tarifFuer`);
+ *  nicht amtliche Jahre rechnen mit dem letzten amtlichen Stand, keine Tarifprognose. */
 export function rechne(s: JahresendEingaben) {
+  const tJahr = tarifFuer(s.jahr), tFolge = tarifFuer(s.jahr + 1)
   const anteil = s.abzugsanteilKrankenkasse ?? 0.96
   const hebesatz = s.hebesatz ?? 438
   const pauschale = s.sonderausgabenPauschale ?? 36
   const gewinn = (e: JahresendEingaben) => e.gewinnOhneEntscheidungen - e.familienLizenz.betragJahr
     - summe(e, 'jetzt', betrieb) - e.material - e.investitionsabzug - e.zusatzAbschreibung
   const abzug = (e: JahresendEingaben) => (e.krankenkasseJahr + summe(e, 'jetzt', vorsorge)) * anteil
-  const berechne = (e: JahresendEingaben) => steuer(gewinn(e), abzug(e), hebesatz, pauschale)
+  const berechne = (e: JahresendEingaben) => steuer(gewinn(e), abzug(e), hebesatz, pauschale, tJahr)
   const g = gewinn(s), st = berechne(s)
-  const grenzsteuersatz = (st.summe - steuer(g - 1000, abzug(s), hebesatz, pauschale).summe) / 1000
-  const empfaengerSteuer = (betrag: number) => {
-    const vorher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE)
-    const nachher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE + betrag)
-    return nachher - vorher + calcSoli(nachher, true) - calcSoli(vorher, true)
+  const grenzsteuersatz = (st.summe - steuer(g - 1000, abzug(s), hebesatz, pauschale, tJahr).summe) / 1000
+  const empfaengerSteuer = (betrag: number, t: Tarif) => {
+    const vorher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE, t)
+    const nachher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE + betrag, t)
+    return nachher - vorher + calcSoli(nachher, true, false, t) - calcSoli(vorher, true, false, t)
   }
-  const familienSteuer = empfaengerSteuer(s.familienLizenz.betragJahr)
+  const familienSteuer = empfaengerSteuer(s.familienLizenz.betragJahr, tJahr)
   const nachGewst = st.gewst - s.vorauszahlungenGewst
   const nachEst = st.est + st.soli - s.vorauszahlungenEst
   const nach = nachGewst + nachEst
@@ -127,8 +129,8 @@ export function rechne(s: JahresendEingaben) {
   const betriebFolgejahr = summe(s, 'folgejahr', betrieb), vorsorgeFolgejahr = summe(s, 'folgejahr', vorsorge)
   const gewinnFolgejahr = 12 * (s.ueberschussPlanMonat - s.fixkostenMonat - s.lizenzMonat) - betriebFolgejahr
   const abzugFolgejahr = (12 * s.krankenkasseMonat + vorsorgeFolgejahr) * anteil
-  const steuerFolgejahr = steuer(Math.max(0, gewinnFolgejahr), abzugFolgejahr, hebesatz, pauschale)
-  const ohneVerschoben = steuer(Math.max(0, gewinnFolgejahr + betriebFolgejahr), abzugFolgejahr - vorsorgeFolgejahr * anteil, hebesatz, pauschale)
+  const steuerFolgejahr = steuer(Math.max(0, gewinnFolgejahr), abzugFolgejahr, hebesatz, pauschale, tFolge)
+  const ohneVerschoben = steuer(Math.max(0, gewinnFolgejahr + betriebFolgejahr), abzugFolgejahr - vorsorgeFolgejahr * anteil, hebesatz, pauschale, tFolge)
   const entlastungFolgejahr = ohneVerschoben.summe - steuerFolgejahr.summe
   const vz = s.vorauszahlungenFolgejahr
   const vzFest = 4 * (vz.gewstQuartal + vz.estQuartal)
@@ -165,12 +167,12 @@ export function rechne(s: JahresendEingaben) {
   const vorgezogeneEntlastung = -wirkung.investitionsabzug - wirkung.zusatzAbschreibung
   const familienNetto = s.familienLizenz.betragJahr - familienSteuer
   const lizenzJahr = 12 * s.lizenzMonat
-  const lizenzSteuer = empfaengerSteuer(lizenzJahr)
+  const lizenzSteuer = empfaengerSteuer(lizenzJahr, tFolge)
   const firmaSpart = lizenzJahr * grenzsteuersatz
   const reichweite = (v: Verlauf) => v.reichtBis === null ? `ganz ${s.jahr + 1}`
     : v.reichtBis === 0 ? 'nicht durch den Januar' : `bis Ende ${MONATE[v.reichtBis - 1]}`
   return {
-    jahr: s.jahr, tarifjahr: 2026, gewinn: g, steuer: st, nach, nachGewst, nachEst,
+    jahr: s.jahr, tarifjahr: tJahr.jahr, tarif: tJahr, tarifFolgejahr: tFolge, gewinn: g, steuer: st, nach, nachGewst, nachEst,
     ruecklage, ungedeckt, kontoEnde, frei, wirkung, kategorien, grenzsteuersatz,
     gewinnFolgejahr, steuerFolgejahr, entlastungFolgejahr, offenFolgejahr, vzFest, vzLuecke, vzZuviel,
     start, plan, ruhig, notfall, leer: { plan: leer(start, plan), ruhig: leer(start, ruhig), notfall: leer(start, notfall) },
