@@ -104,14 +104,17 @@ html.dark {
   --color-surface-overlay: #343937;
   --color-surface-sidebar: #0d0f0e;
 
-  --color-border:          #2a2e2d;
+  /* Rahmen heller als surface-raised, sonst verschwinden sie auf grauen Flächen (1,2:1 statt 1,0:1). */
+  --color-border:          #363b39;
   --color-border-strong:   #3d4341;
 
   --color-text-primary:    #f4f6f5;
   --color-text-secondary:  #b8bcbd;
   /* Heller als gray-400, damit text-xs Muted-Beträge auch auf den transluzenten
      Status-Karten (StatCard success/warn) >=4.5:1 halten (Codex P2). */
-  --color-text-muted:      #a3a8a6;
+  /* Abstufung wie im Hellmodus deutlicher unter text-secondary; #969c99 ist der dunkelste Wert,
+     der auf den getönten Statuskarten noch >=4,5:1 hält (gemessen 4,57:1). */
+  --color-text-muted:      #969c99;
   --color-text-placeholder:#575e5c;
 
   --color-nav-item:        #b8bcbd;
