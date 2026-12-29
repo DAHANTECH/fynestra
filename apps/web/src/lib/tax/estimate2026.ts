@@ -494,6 +494,12 @@ export function pvBeitragssatz(kinder: number, t: Tarif = aktiv): number {
   return Math.round((t.pvSatz - t.pvAbschlagJeKind * (Math.min(kinder, 5) - 1)) * 100) / 100
 }
 
+/** Beitrag in Euro, centgenau kaufmännisch gerundet. Ganzzahlig in Cent x Basispunkten rechnen, sonst
+ *  kippt z. B. 6.375 x 16,9 % = 1.077,375 durch Gleitkomma-Reste auf 1.077,37. */
+function centBeitrag(bmgMon: number, satzProzent: number): number {
+  return Math.round((Math.round(bmgMon * 100) * Math.round(satzProzent * 100)) / 10000) / 100
+}
+
 export interface KvPvResult {
   /** Bemessungsgrundlage KV pro Monat. */
   bmgMon: number
@@ -514,8 +520,8 @@ export function calcKvPv(jahreseinkommen: number, kinder: number, mitKrankengeld
   const pvBmgMon = Math.min(t.pvBbgMon, basis)
   const kvSatz = (mitKrankengeld ? t.kvAllg : t.kvErm) + t.kvZusatzAvg
   const pvSatz = pvBeitragssatz(kinder, t)
-  const kvMon = Math.round((bmgMon * kvSatz) / 100 * 100) / 100
-  const pvMon = Math.round((pvBmgMon * pvSatz) / 100 * 100) / 100
+  const kvMon = centBeitrag(bmgMon, kvSatz)
+  const pvMon = centBeitrag(pvBmgMon, pvSatz)
   return {
     bmgMon,
     pvBmgMon,

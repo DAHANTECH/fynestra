@@ -114,7 +114,7 @@ describe('Tarif 2027: Kranken- und Pflegeversicherung (amtliche Werte 2027)', ()
     const r = calcKvPv(120000, 1, false, T)
     expect(r.bmgMon).toBe(6375)
     expect(r.pvBmgMon).toBe(6075)
-    expect(r.kvMon).toBeCloseTo(1077.38, 1) // 6.375 · 0,169 = 1.077,375
+    expect(r.kvMon).toBe(1077.38) // 6.375 · 0,169 = 1.077,375 -> kaufmännisch 1.077,38
     expect(r.pvMon).toBe(218.7) // 6.075 · 0,036
   })
   it('PV-Sätze 2027 nach Kinderzahl: 4,2 / 3,6 / 3,35 / 3,1 / 2,85 / 2,6', () => {

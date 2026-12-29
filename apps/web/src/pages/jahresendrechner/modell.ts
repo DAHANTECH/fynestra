@@ -102,8 +102,8 @@ export function rechne(s: JahresendEingaben) {
   const g = gewinn(s), st = berechne(s)
   const grenzsteuersatz = (st.summe - steuer(g - 1000, abzug(s), hebesatz, pauschale, tJahr).summe) / 1000
   const empfaengerSteuer = (betrag: number, t: Tarif) => {
-    const vorher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE)
-    const nachher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE + betrag)
+    const vorher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE, t)
+    const nachher = calcEStGesetzlich(s.familienLizenz.empfaengerUebrigesZvE + betrag, t)
     return nachher - vorher + calcSoli(nachher, true, false, t) - calcSoli(vorher, true, false, t)
   }
   const familienSteuer = empfaengerSteuer(s.familienLizenz.betragJahr, tJahr)
