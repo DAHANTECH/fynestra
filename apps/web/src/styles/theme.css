@@ -112,9 +112,9 @@ html.dark {
   --color-text-secondary:  #b8bcbd;
   /* Heller als gray-400, damit text-xs Muted-Beträge auch auf den transluzenten
      Status-Karten (StatCard success/warn) >=4.5:1 halten (Codex P2). */
-  /* Abstufung wie im Hellmodus deutlicher unter text-secondary; #969c99 ist der dunkelste Wert,
-     der auf den getönten Statuskarten noch >=4,5:1 hält (gemessen 4,57:1). */
-  --color-text-muted:      #969c99;
+  /* Etwas deutlicher unter text-secondary als bisher (#a3a8a6). #9da3a0 ist der dunkelste Wert, der
+     auf allen Flächen >=4,5:1 hält: Dialog/Overlay #343937 4,58:1, getönte Statuskarten >=4,8:1. */
+  --color-text-muted:      #9da3a0;
   --color-text-placeholder:#575e5c;
 
   --color-nav-item:        #b8bcbd;

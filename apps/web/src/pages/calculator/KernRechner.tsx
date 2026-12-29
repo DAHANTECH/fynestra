@@ -887,7 +887,7 @@ export default function KernRechner() {
               {/* KV/PV Panel */}
               {view.showKv && (
                 <div style={{ flex: 1, minWidth: 200, border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)', borderBottom: '1px solid var(--color-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'rgba(0,0,0,.03)', borderBottom: '1px solid var(--color-border)' }}>
                     <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 4, background: 'color-mix(in srgb, var(--color-primary-500) 14%, transparent)', color: 'var(--color-text-primary)' }}>GKV&nbsp;{aktiverTarif().jahr}</span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-primary)' }}>KV&nbsp;/&nbsp;PV</span>
                     <span style={{ fontSize: 10, color: 'var(--color-text-muted)', marginLeft: 'auto' }}>{view.kvSub}</span>
@@ -920,7 +920,7 @@ export default function KernRechner() {
               {/* Zone-Info Panel */}
               {view.showZone && (
                 <div style={{ flex: 1, minWidth: 200, border: '1px solid var(--color-border)', borderRadius: 10, overflow: 'hidden', background: 'var(--color-surface)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)', borderBottom: '1px solid var(--color-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'rgba(0,0,0,.03)', borderBottom: '1px solid var(--color-border)' }}>
                     <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 4, background: 'color-mix(in srgb, var(--color-primary-500) 14%, transparent)', color: 'var(--color-text-primary)' }}>{view.zoneBadge}</span>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-primary)' }} data-testid="kern-zone-name">{view.zoneName}</span>
                     <span style={{ fontSize: 10, color: 'var(--color-text-muted)', marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4 }}>
