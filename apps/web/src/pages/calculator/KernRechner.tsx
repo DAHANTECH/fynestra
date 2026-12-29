@@ -1,5 +1,6 @@
 import { appStorage } from '@/lib/storage'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useAppStore } from '@/app/store/appStore'
 import {
   buildKernView, buildUmsatzView, effectiveGewinn, reverseResult, DEFAULT_KERN_INPUT,
   gfSweetSpot, bilanzInfo, sparrateView, HEBESATZ_STAEDTE,
@@ -292,6 +293,9 @@ function BoxRow({ label, value, color, strong }: { label: string; value: string;
 
 export default function KernRechner() {
   const [input, setInput] = useState<KernInput>(DEFAULT_KERN_INPUT)
+  // Jahreswechsel: Tarif wechselt (AppShell), alle aus `input` abgeleiteten Werte neu rechnen.
+  const jahr = useAppStore(s => s.selectedYear)
+  useEffect(() => { setInput(i => ({ ...i })) }, [jahr])
   const view = useMemo(() => buildKernView(input), [input])
   const umsatzView = useMemo(() => buildUmsatzView(input), [input])
   const set = <K extends keyof KernInput>(k: K, v: KernInput[K]) => setInput((s) => ({ ...s, [k]: v }))

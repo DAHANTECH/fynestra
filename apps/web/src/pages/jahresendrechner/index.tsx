@@ -154,7 +154,7 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
     </section>
       <details className="grundlagen"><summary>Ist-Werte und weitere Grundlagen</summary>
         {istFehler && <p role="alert">Ist-Werte konnten nicht geladen werden. Bitte Werte manuell eintragen.</p>}
-        <p className="je-klein">Fehlende Werte werden rechnerisch mit 0 angesetzt. Gewinn bisher ist keine Jahreshochrechnung. Steuerrechnung mit Tarifstand 2026 für beide Jahre.</p>
+        <p className="je-klein">Fehlende Werte werden rechnerisch mit 0 angesetzt. Gewinn bisher ist keine Jahreshochrechnung. Steuerrechnung {jahr} mit Einkommensteuer-Tarifstand {r.tarif.estStand}, {jahr + 1} mit Tarifstand {r.tarifFolgejahr.estStand}{r.tarifFolgejahr.estStand !== jahr + 1 ? ` (${jahr + 1} noch nicht amtlich)` : ''}.</p>
         <div className="je-istfelder">
           {istFelder.map(([feld, quelle, label]) => {
             const daten = ist?.[quelle]
@@ -192,7 +192,7 @@ function Arbeitsfläche({ jahr, gespeichert, ist, istFehler, neuLaden }: {
             ändern={v => patch({ familienLizenz: { ...plan.familienLizenz, empfaengerUebrigesZvE: v } })} /></label>
         </div>
       </details>
-    <p className="fakten">Grundlage: Kontostand {euro(s.kontostand)}, Gewinn bisher ohne die Entscheidungen {euro(s.gewinnOhneEntscheidungen)}, Vorauszahlungen {jahr} ESt {euro(s.vorauszahlungenEst)} und GewSt {euro(s.vorauszahlungenGewst)}, Hebesatz {s.hebesatz} %. Rücklage = Nachzahlung {jahr} + Puffer + weitere offene Steuern. Gewinn bisher ist keine Jahreshochrechnung; Tarifstand 2026.</p>
+    <p className="fakten">Grundlage: Kontostand {euro(s.kontostand)}, Gewinn bisher ohne die Entscheidungen {euro(s.gewinnOhneEntscheidungen)}, Vorauszahlungen {jahr} ESt {euro(s.vorauszahlungenEst)} und GewSt {euro(s.vorauszahlungenGewst)}, Hebesatz {s.hebesatz} %. Rücklage = Nachzahlung {jahr} + Puffer + weitere offene Steuern. Gewinn bisher ist keine Jahreshochrechnung; Einkommensteuer-Tarifstand {r.tarif.estStand}.</p>
   </div>
 }
 

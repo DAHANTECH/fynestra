@@ -18,6 +18,8 @@ import DecisionDashboard from './DecisionDashboard'
 import KostenAuditOverview from './KostenAuditOverview'
 import { SegmentedToggle } from './SegmentedToggle'
 import { useBreakevenSeed, useBreakevenAuditSync } from './useBreakevenSeed'
+import { useAppStore } from '@/app/store/appStore'
+import { tarifFuer } from '@/lib/tax/estimate2026'
 
 type View = 'standard' | 'dashboard'
 
@@ -34,6 +36,8 @@ const YEAR_STYLE = (active: boolean): React.CSSProperties => ({
 })
 
 export default function Page() {
+  // Abonniert das Jahr, damit die Seite nach einem Tarifwechsel (AppShell) neu rechnet.
+  const tarif = tarifFuer(useAppStore(s => s.selectedYear))
   // View-Praeferenzen persistiert (usePersistedState/localStorage) -> ueberleben Reload. Jeder Wert
   // mit Guard gegen STALE/ungueltige gespeicherte Werte (sonst Default).
   const [view, setView] = usePersistedState<View>('view', 'standard', (v) => v === 'standard' || v === 'dashboard')
@@ -105,7 +109,7 @@ export default function Page() {
     <>
       <PageContainer
         title="Fixkosten & Break-Even"
-        description="Kosten-Basis und Gewinnschwelle"
+        description={`Kosten-Basis und Gewinnschwelle · ${tarif.hinweis}`}
       >
       </PageContainer>
 

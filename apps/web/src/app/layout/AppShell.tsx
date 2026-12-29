@@ -4,6 +4,8 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { DemoBanner } from './DemoBanner'
 import { isDemo } from '@/lib/api/client'
+import { useAppStore } from '@/app/store/appStore'
+import { setzeTarifjahr } from '@/lib/tax/estimate2026'
 
 // Ermöglicht Child-Seiten (z.B. Finanzrechner) die Sidebar zu steuern
 export const SidebarContext = createContext<{ setCollapsed: (v: boolean) => void }>({
@@ -16,6 +18,8 @@ export function useSidebarControl() {
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false)
+  // Rechner rechnen mit dem Tarif des gewählten Jahres; vor dem Rendern der Seiten setzen.
+  setzeTarifjahr(useAppStore(s => s.selectedYear))
 
   return (
     <SidebarContext.Provider value={{ setCollapsed }}>
