@@ -3,7 +3,7 @@ import type { BreakEvenTaxParams } from '@/lib/breakeven/engine'
 import { EduBox } from './EduBox'
 import { IabRechner } from './IabRechner'
 import { GmbhVergleichTable } from './GmbhVergleichTable'
-import { SteuerTippsVideoModal } from './SteuerTippsVideoModal'
+import { useSteuerTippsPlayer } from './SteuerTippsPlayer'
 import { Play, ExternalLink, ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
@@ -79,7 +79,7 @@ function highlightNums(text: string): React.ReactNode {
 export function SteuerTippsBerater({ position, params }: { position: Position; params: BreakEvenTaxParams }) {
   const advices = matchAdvice(position)
   const ns = naechsterSchritt(position)
-  const [activeVideo, setActiveVideo] = useState<{ embedUrl: string; titel: string } | null>(null)
+  const setActiveVideo = useSteuerTippsPlayer((s) => s.setAktiv)
   // Master-Auf/Zu der grauen EduBox-Akkordeons. Gespeichert werden die ZUGEKLAPPTEN ids (leer =
   // alle offen, byte-treu zum bisherigen Default); so erscheinen auch neu passende Tipps offen.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
@@ -185,13 +185,6 @@ export function SteuerTippsBerater({ position, params }: { position: Position; p
         </div>
       )}
 
-      {activeVideo && (
-        <SteuerTippsVideoModal
-          embedUrl={activeVideo.embedUrl}
-          titel={activeVideo.titel}
-          onClose={() => setActiveVideo(null)}
-        />
-      )}
     </>
   )
 }

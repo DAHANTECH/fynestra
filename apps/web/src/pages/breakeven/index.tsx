@@ -11,6 +11,7 @@ import Schwellen from './Schwellen'
 import ExportBar from './ExportBar'
 import ParameterPanel from './ParameterPanel'
 import HebelPanel from './HebelPanel'
+import { SteuerTippsPlayer } from './SteuerTippsPlayer'
 import FirmCostList from './FirmCostList'
 import PrivCostList from './PrivCostList'
 import HeroFlow from './HeroFlow'
@@ -490,6 +491,9 @@ export default function Page() {
           {/* G3 Slice 1/2: Import-Dialog (Firma/Privat aus CSV) - modal, ausserhalb des Flusses. */}
           {importKind && <CostImportDialog kind={importKind} year={year} onClose={() => setImportKind(null)} />}
         </div>
+
+      {/* SteuerTipps-Video-Player außerhalb der Schritte: läuft minimiert weiter, auch wenn Schritt 3 zuklappt. */}
+      <SteuerTippsPlayer />
 
     </>
   )
